@@ -44,17 +44,17 @@ static const f32 PLAYER_NEAR = 40.0f;
 static const f32 PLAYER_DISTANCE = 20.0f;
 
 //! Vertices of a block (1.14 fixed point)
-static const s16 sBlockPositions[8][3] ALIGN(32) = {
+ALIGN(32) static const s16 sBlockPositions[8][3] = {
     {-0x2000, 0x2000, 0x2000},   {0x2000, 0x2000, 0x2000},
     {0x2000, 0x2000, -0x2000},   {-0x2000, 0x2000, -0x2000},
     {0x2000, -0x2000, -0x2000},  {-0x2000, -0x2000, -0x2000},
     {-0x2000, -0x2000, 0x2000},  {0x2000, -0x2000, 0x2000},
 };
-static const s16 sBlockNormals[6][3] ALIGN(32) = {
+ALIGN(32) static const s16 sBlockNormals[6][3] = {
     {0, 0x4000, 0},  {0, 0, 0x4000},  {0x4000, 0, 0},
     {-0x4000, 0, 0}, {0, 0, -0x4000}, {0, -0x4000, 0},
 };
-static const s16 sBlockTexCoords[12][2] ALIGN(32) = {
+ALIGN(32) static const s16 sBlockTexCoords[12][2] = {
     {0, 0},           {0x1555, 0},      {0x2AAA, 0},      {0x4000, 0},
     {0, 0x2000},      {0x1555, 0x2000}, {0x2AAA, 0x2000}, {0x4000, 0x2000},
     {0, 0x4000},      {0x1555, 0x4000}, {0x2AAA, 0x4000}, {0x4000, 0x4000},
@@ -986,7 +986,7 @@ static inline void BlockVertex(u8 pos, u8 nrm, u8 tex) {
  * @details Each of the six faces has its own sixth of the texture.
  */
 void RPTnsWall::CreateDisplayList() {
-    u8 buffer[1024] ALIGN(32);
+    ALIGN(32) u8 buffer[1024];
     std::memset(buffer, 0, sizeof(buffer));
     DCInvalidateRange(buffer, sizeof(buffer));
 

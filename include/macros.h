@@ -84,15 +84,25 @@
  *
  ******************************************************************************/
 
-// Alignment attribute
+// Alignment attribute. Put it in front of the declaration, or between "struct"
+// and the name: MSVC accepts it nowhere else.
+#ifdef _MSC_VER
+#define ALIGN(x) __declspec(align(x))
+#else
 #define ALIGN(x) __attribute__((aligned(x)))
+#endif
 
 // Place a symbol in a specific ELF section
 // (the PC has no use for the sections of the Wii executable)
 #define DECL_SECTION(x)
 
 // Give a symbol weak linkage
+// (MSVC cannot do this for functions, and nothing here replaces one)
+#if defined(_MSC_VER) && !defined(__clang__)
+#define DECL_WEAK
+#else
 #define DECL_WEAK __attribute__((weak))
+#endif
 
 /******************************************************************************
  *

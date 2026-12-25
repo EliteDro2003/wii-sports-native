@@ -13,7 +13,7 @@ This is a source port, not a static recompilation.
 ## State
 
 - The source is imported from the decompilation at `4c655feb`. The shared headers are changed for the PC, see below.
-- Nothing is built yet. There is no build system, no platform code and no `main` for the PC.
+- CMake with MSVC compiles Bowling and `RPUtility`. They do not link: 356 symbols are missing. There is no platform code and no `main` for the PC.
 - `RPUtility` and Bowling: all 99 files pass the compile check as 32-bit and as 64-bit. Of the other folders, only a few files are checked.
 - [docs/findings.md](docs/findings.md) lists what works and what does not, with the evidence. Keep it up to date.
 - [docs/port_notes.md](docs/port_notes.md) lists what was copied, what was left out and why, and the task list. [docs/code_map.md](docs/code_map.md) explains the game code.
@@ -22,8 +22,8 @@ This is a source port, not a static recompilation.
 
 1. Run `python tools/clang_check.py`. It should print the numbers in the next section. `--bits 32 -j 6` and `--bits 64 -j 6` can run at the same time.
 2. Replace the code in Bowling that depends on the Wii's object layout, see Traps. `RPBowCtrl.cpp`, the camera of the game flows, the sound object, the pin and the ball are done. Next: the other open items in `docs/findings.md`.
-3. Run the check on the rest: `src/Pack`, `src/nw4r`, `src/egg`. `RPGolKCol.cpp` is known to fail as 64-bit.
-4. Set up CMake and Aurora, and link something small.
+3. Fix the other files that MSVC does not compile: 41 as 64-bit, 18 as 32-bit. `build/64-Release/others.log` has the errors.
+4. Make Bowling link. `python tools/link_check.py --others` builds everything and lists what is missing. Start with the six wrong declarations and the two double definitions in `docs/findings.md`, then add the other folders, then the platform code (Aurora).
 
 ## Compile check, 2026-12-24
 
@@ -46,8 +46,8 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **Some game code depends on the Wii's object layout, and compiles anyway.** Files describe real objects with padding such as `u8 _10[0x440]`, or the same object with a different struct in each file. The PC lays out vtables, base classes and pointers differently, so this will crash. Use the real types. To find candidates in Bowling and `RPUtility`: `git grep -nE "u8 _[0-9A-F]+\[0x"` (19 files).
 - **`extern "C"` prototypes can be wrong without any error.** Many files declare functions of other files themselves. `RPBowCtrlReset` had two arguments swapped, which works on PowerPC and not on the PC. Compare them with the definition, and move them to a shared header.
 - **File structs with pointer members change size on 64-bit,** for example `EmitterResource` (`char* name`). A `static_assert` on the size finds it. The compiler does not report it.
-- **`include/nw4r/math.h` hides the system's `math.h`** if `include/nw4r` is a normal include folder. Search it last (`-idirafter`).
-- **MSVC needs `/Zc:__cplusplus`.** Without it, `lang.h` takes the compiler for C++98 and redefines `noexcept`. MSVC also has no `__attribute__`, which `ALIGN` and `DECL_WEAK` use.
+- **`include/nw4r/math.h` hides the system's `math.h`** if `include/nw4r` is a normal include folder. Search it last (`-idirafter`). `CMakeLists.txt` does this with `CMAKE_CXX_STANDARD_INCLUDE_DIRECTORIES`.
+- **MSVC needs `/Zc:__cplusplus`.** Without it, `lang.h` takes the compiler for C++98 and redefines `noexcept`. `ALIGN` must stand in front of a declaration, MSVC accepts it nowhere else.
 - **Do not store pointers in the data of a file.** They do not fit on 64-bit. Keep the offsets, and put pointers in a separate struct when loading, as `RPUtlKclFile` and `RPUtlKclHeader` do.
 - **All game data is big-endian.** NW4R, EGG and the game read it in place through structs. This will touch most loaders, and a compile check cannot find it.
 - **`clang-tidy --allow-no-checks` does nothing when no check is on, and still exits with 0.** The script tests itself with a deliberate error first. Keep that.
@@ -96,3 +96,4 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-25 (standing pins):** `RPBowLaneGetStandingPins` returns `PinStatus`, as its callers expect. The MSVC symbols match in all five files, as 32-bit and 64-bit.
 - **2026-12-25 (`GXColor`):** all C++ files use `GXColor{...}`, which MSVC accepts. It compiles 24 of the 26 files that this touches, with the three Bowling game flows. `RPBoxGlove.cpp` and `HBMBase.cpp` had other errors, see the next entry.
 - **2026-12-25 (Home Menu, boxing glove):** `RPBoxGlove.cpp` and all six files of `homebuttonMiniLib` compile with Clang and MSVC, as 32-bit and 64-bit.
+- **2026-12-25 (build):** added `CMakeLists.txt` and `tools/link_check.py`. Bowling compiles with MSVC and misses 356 symbols when linking. The list is sorted in `docs/findings.md`. Nothing was run.

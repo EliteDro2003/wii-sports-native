@@ -7,7 +7,7 @@ namespace nw4r {
 namespace db {
 
 #define MAP_WORK_SIZE 512
-static u8 sMapBuf[MAP_WORK_SIZE] ALIGN(32) = {};
+ALIGN(32) static u8 sMapBuf[MAP_WORK_SIZE] = {};
 static s32 sMapBufOffset = -1;
 
 static DVDFileInfo sFileInfo;

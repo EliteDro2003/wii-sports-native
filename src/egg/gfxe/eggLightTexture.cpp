@@ -335,7 +335,7 @@ void LightTexture::initDrawSetting(u16 posX, u16 posY, u16 width, u16 height) {
     StateGX::GXSetScissor_(posX, posY, width, height);
     StateGX::GXSetScissorBoxOffset_(0, 0);
 
-    static const s16 QUAD_POSITIONS[4][3] ALIGN(32) = {
+    ALIGN(32) static const s16 QUAD_POSITIONS[4][3] = {
         {0, 0, 0}, {0, 1, 0}, {1, 1, 0}, {1, 0, 0}};
 
     GXClearVtxDesc();

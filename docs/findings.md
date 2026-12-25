@@ -18,6 +18,7 @@ What works and what does not in the native version, with the evidence. Update it
 | MSVC compiles the five loader units, with `__attribute__` defined away and the folders of `include/revolution/BTE` as include folders | Same test |
 | `RPBowCtrl.cpp`: start values, reset, aim limits, swing, throw, spin, and its calls to the sound object | Test with the real file, MSVC, 32-bit and 64-bit. The remote, the swing analyzer, the lane and the start of sounds were stubs. The aim was not turned |
 | Pin and ball: saving and restoring the ball for the replay, copying a pin with its pointers, the debug recorder | Test with the real files, MSVC, 32-bit and 64-bit. The lane's frame function and the collisions were not run |
+| Building Bowling and `RPUtility` with CMake and MSVC | `tools/link_check.py`: 99 files compile as 32-bit and 64-bit, optimized, and as 64-bit debug, 2026-12-25 |
 
 These tests use synthetic data in the byte order of the PC. No real game file has been loaded yet. The test programs are not in the repository.
 
@@ -30,7 +31,7 @@ These tests use synthetic data in the byte order of the PC. No real game file ha
 | The Wii's physical address helpers (`OSPhysicalToCached` and others) | The PC has no such addresses | Removed. `snd_AxVoice.cpp` and `g3d_resshp.cpp` still need a replacement |
 | `s32` next to `int` as different overloads | They are the same type now | Keep one of them |
 | MSVC without `/Zc:__cplusplus` | `lang.h` takes it for C++98 and redefines `noexcept` | Add the option |
-| MSVC with `ALIGN` and `DECL_WEAK` | They use `__attribute__` | Not solved. Clang accepts them |
+| MSVC with `ALIGN` and `DECL_WEAK` | They used `__attribute__` | `ALIGN` is `__declspec(align)` for MSVC, and stands in front of each declaration now. `DECL_WEAK` is empty for MSVC |
 | MSVC with `(GXColor){...}` | This is C, not C++ | Write `GXColor{...}`. Done in all C++ files. `RFL_MakeTex.c` is C and keeps it |
 | `RPBoxGlove.cpp`, `CalcMotion` | A `case` jumped over variables that get a start value | Fixed. That `case` has its own braces |
 | `homebuttonMiniLib`, `HBMApi.h` and `HBMTypes.h` | They included other headers inside `extern "C"`. This stopped all six files of the library | Fixed. The includes are outside |
@@ -63,8 +64,32 @@ The compile check cannot find these. They come from code that assumes the object
 
 To find candidates in Bowling and `RPUtility`: `git grep -nE "u8 _[0-9A-F]+\[0x"`.
 
+## Linking Bowling, 2026-12-25
+
+`tools/link_check.py --others` links Bowling and `RPUtility` without a `main`. The linker misses 356 symbols, the same number as 32-bit, 64-bit and debug. This is only the first layer: the files that define them need more symbols. The full list is written to `build/64-Release/missing.txt`.
+
+| Count | What | Where it has to come from |
+| --- | --- | --- |
+| 312 | 225 of the game, 49 of EGG, 36 of NW4R, 2 others | Files in `src` that already compile as 64-bit |
+| 10 | `nw4r::math` (6), `AxManager` (2), `RPSysStringUtility` (2) | Files in `src` that do not compile yet: `math_arithmetic.cpp`, `math_types.cpp`, `snd_AxManager.cpp`, `RPSysStringUtility.cpp` |
+| 28 | Wii SDK: 17 `PS`/`C_` math functions, 6 GX functions and `GXDrawCylinder`, 3 OS time functions and the GX pipe `WGPIPE` | Platform code, not written yet |
+| 6 | Wrong declarations in Bowling, see below | Fix the declarations |
+
+The wrong declarations:
+
+| Symbol | Problem |
+| --- | --- |
+| `gPinSplitMinSpeed`, `gPinStandMoveLimit` | `RPBowCollisionLane.cpp` declares them as `extern "C"`, `RPBowLane.cpp` defines them as C++ |
+| `gLaneXOffsets` | `RPBowField.cpp` declares it as `const`, `RPBowLaneManager.cpp` defines it without |
+| `gRPBowIdleAnmActionCount` | `RPBowAudience.cpp` declares it as `u32`, `RPBowIdleAnm.cpp` defines it as `int` |
+| `gLayoutSport` | Three files declare it, none defines it |
+| `RPBowDebugRecord::addEvent` | `RPBowLane.cpp` calls it by the name that the Wii compiler gave it |
+
+Two functions are defined twice: the destructors of `RPUtlVec3` (`RPUtlMtx.cpp`, `RPUtlVec.cpp`) and `RPSportsUtlModel` (`RPUtlModelObjBase.cpp`, `RPUtlModelRigid.cpp`).
+
+Of the 741 files in the other folders, MSVC compiles 723 as 32-bit and 700 as 64-bit. The main reasons for the rest are pointers stored in 32 bits (only as 64-bit), PowerPC assembly in `nw4r/g3d` and `nw4r/math`, and the two missing data files.
+
 ## Not tried yet
 
-- Compiling the rest of `src/Pack`, `src/nw4r` and `src/egg`
-- Linking anything
+- Linking Bowling together with the other folders
 - Running any game code with real game data

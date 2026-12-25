@@ -8,7 +8,7 @@ namespace nw4r {
 namespace snd {
 namespace detail {
 
-u8 StrmPlayer::sLoadBuffer[LOAD_BUFFER_SIZE] ALIGN(32);
+ALIGN(32) u8 StrmPlayer::sLoadBuffer[LOAD_BUFFER_SIZE];
 OSMutex StrmPlayer::sLoadBufferMutex;
 
 bool StrmPlayer::sStaticInitFlag = false;
