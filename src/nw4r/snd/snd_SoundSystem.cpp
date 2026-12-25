@@ -25,7 +25,7 @@ void SoundSystem::InitSoundSystem(s32 soundThreadPriority,
                                 detail::VoiceManager::WORK_SIZE_MAX +
                                 detail::ChannelManager::WORK_SIZE_MAX;
 
-    static u8 defaultSoundSystemWork[defaultWorkSize] ALIGN(32);
+    ALIGN(32) static u8 defaultSoundSystemWork[defaultWorkSize];
 
     OSRegisterVersion(NW4R_SND_Version_);
 

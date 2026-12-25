@@ -6,7 +6,7 @@ namespace detail {
 namespace workmem {
 namespace {
 
-union {
+ALIGN(128) union {
     u8 mem[WORKMEM_SIZE]; // at 0x0
     struct {
         math::_VEC3 tmpScale[WORKMEM_NUMTMPSCALE]; // at 0x0
@@ -17,7 +17,7 @@ union {
     math::_MTX34 skinningMtx[WORKMEM_NUMSKINNINGMTX]; // at 0x0
     math::_MTX34 bbMtx[WORKMEM_NUMBBMTX];             // at 0x0
     u8 shpAnmResultBuf[WORKMEM_NUMSHPANMRESULT];      // at 0x0
-} sTemp ALIGN(128);
+} sTemp;
 
 } // namespace
 

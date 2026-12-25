@@ -30,7 +30,7 @@ GXLightID LIGHTMASK_DEFAULT = GX_LIGHT0;
 GXTexMapID TEXMAP_DEFAULT = GX_TEXMAP0;
 
 GXTexObj CLEAR_Z_TEX_OBJ;
-u32 CLEAR_Z_TX[4 * 4] ALIGN(32) = {
+ALIGN(32) u32 CLEAR_Z_TX[4 * 4] = {
     // clang-format off
     0x00FF00FF, 0x00FF00FF, 0x00FF00FF, 0x00FF00FF,
     0x00FF00FF, 0x00FF00FF, 0x00FF00FF, 0x00FF00FF,
@@ -648,7 +648,7 @@ void DrawGX::SetVtxState(VtxType vtxType) {
 
     switch (vtxType) {
     case VTXTYPE_CUBE: {
-        static const s16 CUBE_VTX[][3] ALIGN(32) = {
+        ALIGN(32) static const s16 CUBE_VTX[][3] = {
             // clang-format off
             {FX2_14(-0.5), FX2_14( 0.5), FX2_14(-0.5)},
             {FX2_14(-0.5), FX2_14( 0.5), FX2_14( 0.5)},
@@ -660,7 +660,7 @@ void DrawGX::SetVtxState(VtxType vtxType) {
             {FX2_14( 0.5), FX2_14(-0.5), FX2_14(-0.5)},
             // clang-format on
         };
-        static const s16 CUBE_NRM[][3] ALIGN(32) = {
+        ALIGN(32) static const s16 CUBE_NRM[][3] = {
             // clang-format off
             {FX2_14(-1.0), FX2_14( 0.0), FX2_14( 0.0)},
             {FX2_14( 1.0), FX2_14( 0.0), FX2_14( 0.0)},
@@ -714,7 +714,7 @@ void DrawGX::SetVtxState(VtxType vtxType) {
 
     case VTXTYPE_QUAD_TEXTURE:
     case VTXTYPE_QUAD: {
-        static const s16 QUAD_VTX[][3] ALIGN(32) = {
+        ALIGN(32) static const s16 QUAD_VTX[][3] = {
             // clang-format off
             {FX2_14(-0.5), FX2_14( 0.5), FX2_14(0.0)},
             {FX2_14( 0.5), FX2_14( 0.5), FX2_14(0.0)},
@@ -722,7 +722,7 @@ void DrawGX::SetVtxState(VtxType vtxType) {
             {FX2_14(-0.5), FX2_14(-0.5), FX2_14(0.0)},
             // clang-format on
         };
-        static const s16 QUAD_NRM[][3] ALIGN(32) = {
+        ALIGN(32) static const s16 QUAD_NRM[][3] = {
             // clang-format off
             {FX2_14(0.0), FX2_14(0.0), FX2_14(1.0)},
             // clang-format on
@@ -747,7 +747,7 @@ void DrawGX::SetVtxState(VtxType vtxType) {
     }
 
     case VTXTYPE_QUAD_SHADOW: {
-        static const s16 QUAD_VTX[][3] ALIGN(32) = {
+        ALIGN(32) static const s16 QUAD_VTX[][3] = {
             // clang-format off
             {FX2_14(-0.5), FX2_14(0.0), FX2_14(-0.5)},
             {FX2_14( 0.5), FX2_14(0.0), FX2_14(-0.5)},
@@ -755,7 +755,7 @@ void DrawGX::SetVtxState(VtxType vtxType) {
             {FX2_14(-0.5), FX2_14(0.0), FX2_14( 0.5)},
             // clang-format on
         };
-        static const s16 QUAD_NRM[][3] ALIGN(32) = {
+        ALIGN(32) static const s16 QUAD_NRM[][3] = {
             // clang-format off
             {FX2_14(0.0), FX2_14(1.0), FX2_14(0.0)},
             // clang-format on
@@ -779,7 +779,7 @@ void DrawGX::SetVtxState(VtxType vtxType) {
     case VTX_TYPE_SCREEN_TEXTURE_LU:
     case VTX_TYPE_SCREEN:
     case VTX_TYPE_SCREEN_LU: {
-        static const s16 SCREEN_VTX[][2] ALIGN(32) = {
+        ALIGN(32) static const s16 SCREEN_VTX[][2] = {
             // clang-format off
             {0, 1},
             {0, 1},
@@ -789,7 +789,7 @@ void DrawGX::SetVtxState(VtxType vtxType) {
             {0, 0},
             // clang-format on
         };
-        static const s16 SCREEN_VTX_LU[][2] ALIGN(32) = {
+        ALIGN(32) static const s16 SCREEN_VTX_LU[][2] = {
             // clang-format off
             {0, 0},
             {0, 1},
@@ -799,7 +799,7 @@ void DrawGX::SetVtxState(VtxType vtxType) {
             {1, 0},
             // clang-format on
         };
-        static const s16 SCREEN_UV[][2] ALIGN(32) = {
+        ALIGN(32) static const s16 SCREEN_UV[][2] = {
             {0, 0},
             {1, 0},
             {1, 1},
@@ -835,7 +835,7 @@ void DrawGX::CreateDisplayList(Heap* pHeap) {
     static const u8 POS_NUM[] = {16, 32};
 
     static const u32 tmpSize = 0x4000;
-    u8 tmpDisplayList[tmpSize] ALIGN(32);
+    ALIGN(32) u8 tmpDisplayList[tmpSize];
 
 #line 1168
     EGG_ASSERT(( s_flag & FLAG_INITIALIZE_DISPLAY_LIST ) == 0);

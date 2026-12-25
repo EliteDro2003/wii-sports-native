@@ -11,7 +11,7 @@ static math::MTX34 CalcLocalTransform(f32 px, f32 py, f32 sx, f32 sy,
 
 static math::MTX34 CalcRotate(Particle* pParticle, u8 axis);
 
-static u8 free_tex0_u8[] ALIGN(32) = {0x00, 0x01, 0x00, 0x00,
+ALIGN(32) static u8 free_tex0_u8[] = {0x00, 0x01, 0x00, 0x00,
                                                 0x01, 0x00, 0x01, 0x01};
 
 DrawFreeStrategy::DrawFreeStrategy() {}

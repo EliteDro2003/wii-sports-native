@@ -126,7 +126,7 @@ void StateGX::resetIndirect() {
 void StateGX::resetTexture() {
     GXTexObj tobj;
 
-    static u8 NullTexData[4 * 4] ALIGN(32) = {};
+    ALIGN(32) static u8 NullTexData[4 * 4] = {};
     GXInitTexObj(&tobj, NullTexData, 4, 4, GX_TF_IA8, GX_CLAMP, GX_CLAMP,
                  GX_FALSE);
 

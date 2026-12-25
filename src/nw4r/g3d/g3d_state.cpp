@@ -592,7 +592,7 @@ private:
     u8 PADDING_0x103;                // at 0x103
 };
 
-TexState sTex ALIGN(32);
+ALIGN(32) TexState sTex;
 
 /******************************************************************************
  *
@@ -636,7 +636,7 @@ private:
     u16 PADDING_0x62;                            // at 0x62
 };
 
-TlutState sTlut ALIGN(32);
+ALIGN(32) TlutState sTlut;
 
 /******************************************************************************
  *

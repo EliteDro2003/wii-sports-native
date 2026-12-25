@@ -16,7 +16,7 @@ namespace {
 
 static GXTexObj clear_z_tobj;
 
-static u32 clear_z_TX[4 * 4] ALIGN(32) = {
+ALIGN(32) static u32 clear_z_TX[4 * 4] = {
     // clang-format off
     0x00FF00FF, 0x00FF00FF, 0x00FF00FF, 0x00FF00FF,
     0x00FF00FF, 0x00FF00FF, 0x00FF00FF, 0x00FF00FF,
