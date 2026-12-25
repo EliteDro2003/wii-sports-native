@@ -42,7 +42,7 @@ protected:
     };
 
 public:
-    virtual void UserDraw(); // at 0x5C
+    virtual void UserDraw() = 0; // at 0x5C
 
     // Enter a state. Some also open a window or start a NAND task.
     virtual void EnterCheckKokeshi(); // at 0x60

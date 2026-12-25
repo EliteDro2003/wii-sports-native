@@ -17,7 +17,7 @@ DECOMP_FORCEACTIVE(eggDecomp_cpp,
                   "eggDecomp.cpp",
                   "!sWorkArea");
 
-int Decomp::decode(u8* pSrc, u8* pDst) {
+int Decomp::decode(const u8* pSrc, u8* pDst) {
     switch (checkCompressed(pSrc)) {
     case cCompress_SZS: {
         return decodeSZS(pSrc, pDst);
@@ -37,7 +37,7 @@ int Decomp::decode(u8* pSrc, u8* pDst) {
     }
 }
 
-int Decomp::decodeSZS(u8* pSrc, u8* pDst) {
+int Decomp::decodeSZS(const u8* pSrc, u8* pDst) {
     int expandSize = pSrc[4] << 24 | pSrc[5] << 16 | pSrc[6] << 8 | pSrc[7];
     int srcIdx = 0x10; // Skip header
     u8 bit = 0;
@@ -83,7 +83,7 @@ int Decomp::decodeSZS(u8* pSrc, u8* pDst) {
     return expandSize;
 }
 
-int Decomp::decodeASH(u8* pSrc, u8* pDst) {
+int Decomp::decodeASH(const u8* pSrc, u8* pDst) {
 #line 190
     EGG_ASSERT(sWorkArea);
 
@@ -152,7 +152,7 @@ int Decomp::decodeASH(u8* pSrc, u8* pDst) {
     return dstIdx;
 }
 
-int Decomp::decodeASR(u8* in, u8* out) {
+int Decomp::decodeASR(const u8* in, u8* out) {
 #line 277
     EGG_ASSERT(sWorkArea);
 
@@ -334,7 +334,7 @@ int Decomp::decodeASR(u8* in, u8* out) {
     return out_pos;
 }
 
-Decomp::ECompressKind Decomp::checkCompressed(u8* pData) {
+Decomp::ECompressKind Decomp::checkCompressed(const u8* pData) {
     if (pData[0] == 'Y' && pData[1] == 'a' && pData[2] == 'z') {
         return cCompress_SZS;
     }
@@ -350,7 +350,7 @@ Decomp::ECompressKind Decomp::checkCompressed(u8* pData) {
     return cCompress_None;
 }
 
-int Decomp::getExpandSize(u8* pData) {
+int Decomp::getExpandSize(const u8* pData) {
     switch (checkCompressed(pData)) {
     case cCompress_SZS: {
         return pData[4] << 24 | pData[5] << 16 | pData[6] << 8 | pData[7];
@@ -370,7 +370,7 @@ int Decomp::getExpandSize(u8* pData) {
     }
 }
 
-int Decomp::getBitsCode(u8* pData, int size, int tree) {
+int Decomp::getBitsCode(const u8* pData, int size, int tree) {
     int byteIdx = sStreamByte[tree];
     int bitIdx = sStreamBit[tree];
     u32 bits = sStreamData[tree];
@@ -416,7 +416,7 @@ int Decomp::getBitsCode(u8* pData, int size, int tree) {
     return code;
 }
 
-int Decomp::getBit1c(u8* pData, int tree) {
+int Decomp::getBit1c(const u8* pData, int tree) {
     int byteIdx = sStreamByte[tree];
     int bitIdx = sStreamBit[tree];
     u32 bits = sStreamData[tree];
@@ -442,7 +442,7 @@ int Decomp::getBit1c(u8* pData, int tree) {
     return code;
 }
 
-int Decomp::readTree9(u8* pData, u16* pLeft, u16* pRight, u16* pStack) {
+int Decomp::readTree9(const u8* pData, u16* pLeft, u16* pRight, u16* pStack) {
     u32 index, index2; // ???
     index2 = sNextNodeID[cTreeLiteral];
     index = index2;
@@ -487,7 +487,7 @@ int Decomp::readTree9(u8* pData, u16* pLeft, u16* pRight, u16* pStack) {
     }
 }
 
-int Decomp::readTree12(u8* pData, u16* pLeft, u16* pRight, u16* pStack) {
+int Decomp::readTree12(const u8* pData, u16* pLeft, u16* pRight, u16* pStack) {
     u32 index, index2; // ???
     index2 = sNextNodeID[cTreeBackRef];
     index = index2;

@@ -70,7 +70,6 @@ RPSportsPTMenuBgModel::RPSportsPTMenuBgModel(u8 viewNo, u8 drawScene,
 
 /**
  * @brief Loads the models and their animations
- * @details The player select scene also passes an archive, which is ignored.
  */
 void RPSportsPTMenuBgModel::LoadResource() {
     EGG::Archive* pArchive =

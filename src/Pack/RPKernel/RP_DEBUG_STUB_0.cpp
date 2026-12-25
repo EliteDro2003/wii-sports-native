@@ -2,6 +2,14 @@
 
 RP_SINGLETON_IMPL(RP_DEBUG_STUB_0);
 
+RP_DEBUG_STUB_0::RP_DEBUG_STUB_0() {
+    // Stubbed for product
+}
+
+RP_DEBUG_STUB_0::~RP_DEBUG_STUB_0() {
+    // Stubbed for product
+}
+
 void RP_DEBUG_STUB_0::Calculate() {
     // Stubbed for product
 }
