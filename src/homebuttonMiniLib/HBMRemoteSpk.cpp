@@ -7,6 +7,7 @@
 #include <revolution/WENC.h>
 #include <revolution/WPAD.h>
 
+#include <cstdint>
 #include <cstring>
 
 namespace homebutton {
@@ -163,7 +164,8 @@ void RemoteSpk::Stop() {
 
 void RemoteSpk::DelaySpeakerOnCallback(OSAlarm* pAlarm,
                                        OSContext* /* pContext */) {
-    s32 chan = reinterpret_cast<s32>(OSGetAlarmUserData(pAlarm));
+    s32 chan = static_cast<s32>(
+        reinterpret_cast<std::uintptr_t>(OSGetAlarmUserData(pAlarm)));
     s32 result = WPADControlSpeaker(chan, WPAD_SPEAKER_ON, &SpeakerOnCallback);
 }
 
@@ -195,7 +197,8 @@ void RemoteSpk::SpeakerOnCallback(s32 chan, s32 result) {
 
 void RemoteSpk::DelaySpeakerPlayCallback(OSAlarm* pAlarm,
                                          OSContext* /* pContext */) {
-    s32 chan = reinterpret_cast<s32>(OSGetAlarmUserData(pAlarm));
+    s32 chan = static_cast<s32>(
+        reinterpret_cast<std::uintptr_t>(OSGetAlarmUserData(pAlarm)));
     s32 result =
         WPADControlSpeaker(chan, WPAD_SPEAKER_PLAY, &SpeakerPlayCallback);
 }

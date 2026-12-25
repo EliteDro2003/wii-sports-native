@@ -966,7 +966,7 @@ void RPBoxGlove::CalcMotion() {
                 length = 20;
                 anm = SANDBAG_ANMS[mpBoxer->mpSandbag->mTrainerMgr.GetState()];
                 break;
-            case RPBoxBlendMgr::EMotion_Punch:
+            case RPBoxBlendMgr::EMotion_Punch: {
                 flags |= EFlag_OnPosture;
                 length = 8;
                 int hit = mpBoxer->mPunchSide;
@@ -976,6 +976,7 @@ void RPBoxGlove::CalcMotion() {
                 RPBoxBoxer::Arm::ESide main = mpBoxer->GetMainSide();
                 anm = PUNCH_ANMS[kind][main][hit];
                 break;
+            }
             case RPBoxBlendMgr::EMotion_TrainerWait:
                 anm = EAnm_PoseWait;
                 if (mpBoxer->mNo == RPBoxObjManager::BOXER_TRAINER) {

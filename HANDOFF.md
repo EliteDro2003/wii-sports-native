@@ -94,4 +94,5 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-25 (other sounds):** those four files call the real functions now. No Bowling file has its own view of the sound object any more. All 99 files still pass at both sizes.
 - **2026-12-25 (pin and ball):** the lane code uses the real types, and `RPSportsUtlModelRigid` has functions for its parameters, spin and replay state. A `static_assert` checks that the larger 64-bit pins fit into the work buffer. Tested the replay copies and the recorder at both sizes.
 - **2026-12-25 (standing pins):** `RPBowLaneGetStandingPins` returns `PinStatus`, as its callers expect. The MSVC symbols match in all five files, as 32-bit and 64-bit.
-- **2026-12-25 (`GXColor`):** all C++ files use `GXColor{...}`, which MSVC accepts. It compiles 24 of the 26 files that this touches, with the three Bowling game flows. `RPBoxGlove.cpp` and `HBMBase.cpp` have other errors, see `docs/findings.md`.
+- **2026-12-25 (`GXColor`):** all C++ files use `GXColor{...}`, which MSVC accepts. It compiles 24 of the 26 files that this touches, with the three Bowling game flows. `RPBoxGlove.cpp` and `HBMBase.cpp` had other errors, see the next entry.
+- **2026-12-25 (Home Menu, boxing glove):** `RPBoxGlove.cpp` and all six files of `homebuttonMiniLib` compile with Clang and MSVC, as 32-bit and 64-bit.

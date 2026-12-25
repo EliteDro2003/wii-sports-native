@@ -5,6 +5,8 @@
 #include <revolution/PAD.h>
 #include <revolution/WPAD.h>
 
+#include <cstdint>
+
 namespace homebutton {
 
 bool Controller::sBatteryFlag[WPAD_MAX_CONTROLLERS];
@@ -56,7 +58,8 @@ void Controller::wpadExtensionCallback(s32 chan, s32 result) {
 }
 
 void Controller::soundOnCallback(OSAlarm* pAlarm, OSContext* /* pContext */) {
-    int chan = reinterpret_cast<int>(OSGetAlarmUserData(pAlarm));
+    int chan = static_cast<int>(
+        reinterpret_cast<std::uintptr_t>(OSGetAlarmUserData(pAlarm)));
     sThis[chan]->soundOn();
 }
 
