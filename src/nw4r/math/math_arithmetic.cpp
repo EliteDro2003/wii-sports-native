@@ -1,5 +1,7 @@
 #include <nw4r/math.h>
 
+#include <cmath>
+
 namespace nw4r {
 namespace math {
 namespace {
@@ -57,24 +59,9 @@ f32 FLog(f32 x) {
 
 } // namespace detail
 
-f32 FrSqrt(register f32 x) {
-    register f32 rsqrt;
-    register f32 c_half = 0.5f, c_three = 3.0f;
-    register f32 work0, work1;
-
-    ASM (
-        // Estimate reciprocal square root
-        frsqrte rsqrt, x
-        
-        // Refine estimate using Newton-Raphson method
-        // y = 1 / sqrt(x)
-        fmuls work0, rsqrt, rsqrt         // rsqrt^2
-        fmuls work1, rsqrt, c_half        // rsqrt * 0.5
-        fnmsubs work0, work0, x, c_three  // (3 - x * rsqrt^2)
-        fmuls work1, work0, work1         // (3 - x * rsqrt^2) * (rsqrt * 0.5)
-    )
-
-    return work1;
+// The Wii estimates this and refines the result once. This is exact.
+f32 FrSqrt(f32 x) {
+    return static_cast<f32>(1.0 / std::sqrt(static_cast<f64>(x)));
 }
 
 namespace {

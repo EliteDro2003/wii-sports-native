@@ -4,6 +4,7 @@
 #include <revolution/DVD.h>
 #include <revolution/OS.h>
 
+#include <cstdint>
 #include <cstring>
 
 namespace nw4r {
@@ -353,7 +354,8 @@ void AxManager::AuxCallbackFunc(void* pChans, void* pContext) {
     void* buffer[AX_DPL2_MAX];
 
     void** ppChans = static_cast<void**>(pChans);
-    AuxBus bus = static_cast<AuxBus>(reinterpret_cast<u32>(pContext));
+    AuxBus bus =
+        static_cast<AuxBus>(reinterpret_cast<std::uintptr_t>(pContext));
 
     if (GetInstance().GetOutputMode() == OUTPUT_MODE_DPL2) {
         num = AX_DPL2_MAX;

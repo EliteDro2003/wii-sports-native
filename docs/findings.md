@@ -19,6 +19,7 @@ What works and what does not in the native version, with the evidence. Update it
 | `RPBowCtrl.cpp`: start values, reset, aim limits, swing, throw, spin, and its calls to the sound object | Test with the real file, MSVC, 32-bit and 64-bit. The remote, the swing analyzer, the lane and the start of sounds were stubs. The aim was not turned |
 | Pin and ball: saving and restoring the ball for the replay, copying a pin with its pointers, the debug recorder | Test with the real files, MSVC, 32-bit and 64-bit. The lane's frame function and the collisions were not run |
 | Building Bowling and `RPUtility` with CMake and MSVC | `tools/link_check.py`: 99 files compile as 32-bit and 64-bit, optimized, and as 64-bit debug, 2026-12-25 |
+| `nw4r/math` without assembly: `math_types.cpp` and `math_arithmetic.cpp` | Test with the real files, MSVC, 32-bit and 64-bit, 200,000 random matrices. The inverse, scale and translation match a step-by-step copy of the original assembly. The last bits can differ, because the Wii rounds once where the PC rounds twice |
 
 These tests use synthetic data in the byte order of the PC. No real game file has been loaded yet. The test programs are not in the repository.
 
@@ -32,6 +33,7 @@ These tests use synthetic data in the byte order of the PC. No real game file ha
 | `s32` next to `int` as different overloads | They are the same type now | Keep one of them |
 | MSVC without `/Zc:__cplusplus` | `lang.h` takes it for C++98 and redefines `noexcept` | Add the option |
 | MSVC with `ALIGN` and `DECL_WEAK` | They used `__attribute__` | `ALIGN` is `__declspec(align)` for MSVC, and stands in front of each declaration now. `DECL_WEAK` is empty for MSVC |
+| MSVC without `/utf-8` | It reads the source in the code page of Windows. Full-width and Japanese text breaks, and two `case` labels in `RPSysStringUtility.cpp` became equal | `CMakeLists.txt` sets the option |
 | MSVC with `(GXColor){...}` | This is C, not C++ | Write `GXColor{...}`. Done in all C++ files. `RFL_MakeTex.c` is C and keeps it |
 | `RPBoxGlove.cpp`, `CalcMotion` | A `case` jumped over variables that get a start value | Fixed. That `case` has its own braces |
 | `homebuttonMiniLib`, `HBMApi.h` and `HBMTypes.h` | They included other headers inside `extern "C"`. This stopped all six files of the library | Fixed. The includes are outside |
@@ -70,8 +72,7 @@ To find candidates in Bowling and `RPUtility`: `git grep -nE "u8 _[0-9A-F]+\[0x"
 
 | Count | What | Where it has to come from |
 | --- | --- | --- |
-| 313 | 225 of the game, 49 of EGG, 36 of NW4R, 3 others | Files in `src` that already compile as 64-bit |
-| 10 | `nw4r::math` (6), `AxManager` (2), `RPSysStringUtility` (2) | Files in `src` that do not compile yet: `math_arithmetic.cpp`, `math_types.cpp`, `snd_AxManager.cpp`, `RPSysStringUtility.cpp` |
+| 323 | 227 of the game, 49 of EGG, 44 of NW4R, 3 others | Files in `src` that already compile as 64-bit |
 | 28 | Wii SDK: 17 `PS`/`C_` math functions, 6 GX functions and `GXDrawCylinder`, 3 OS time functions and the GX pipe `WGPIPE` | Platform code, not written yet |
 
 The first link also found six wrong declarations and two double definitions. They are fixed:
@@ -80,7 +81,7 @@ The first link also found six wrong declarations and two double definitions. The
 - `RPBowLane.cpp` called `RPBowDebugRecord::addEvent` by the name that the Wii compiler gave it. It is a normal call now.
 - The destructors of `RPUtlVec3` and `RPSportsUtlModel` are defined once.
 
-Of the 741 files in the other folders, MSVC compiles 723 as 32-bit and 700 as 64-bit. The main reasons for the rest are pointers stored in 32 bits (only as 64-bit), PowerPC assembly in `nw4r/g3d` and `nw4r/math`, and the two missing data files.
+Of the 741 files in the other folders, MSVC compiles 726 as 32-bit and 704 as 64-bit. The main reasons for the rest are pointers stored in 32 bits (only as 64-bit), PowerPC assembly in `nw4r/g3d`, and the two missing data files.
 
 ## Not tried yet
 
