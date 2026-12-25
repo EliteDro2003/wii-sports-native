@@ -3,6 +3,7 @@
 #include <Pack/RPSports/RPBowScene/RPBowLaneNagitaoshi.h>
 #include <Pack/RPSports/RPBowScene/RPBowPhysics.h>
 #include <Pack/RPSports/RPBowScene/RPBowPinsetter.h>
+#include <Pack/RPSports/RPBowScene/RPBowSoundObject.h>
 #include <Pack/RPUtility/RPSportsUtlModelRigid.h>
 #include <Pack/RPAudio.h>
 #include <cstring>
@@ -35,21 +36,12 @@ struct RPBowPinBits {
     int count;    // at 0x10
 };
 
-// Members of three classes, one of each
+// Members of PinPhysicsBody
 struct RPBowMisc {
-    u8 _00[0x80];
-    int soundRemoteFlag; // at 0x80 (of RPBowSoundObject)
-    u8 _84[0x224];
-    u8 isPinSettled; // at 0x2A8 (of PinPhysicsBody)
+    u8 _00[0x2A8];
+    u8 isPinSettled; // at 0x2A8
     u8 _2A9[0x7];
-    int pinEnlargeSteps;  // at 0x2B0 (of PinPhysicsBody)
-    u8 _2B4[0x2F0];
-    void* pSoundPlayer; // at 0x5A4 (of a member of RPSndAudioMgr)
-};
-
-// One Sound3DManager in an array of them
-struct RPBowSound3DManager {
-    u8 data[0x28];
+    int pinEnlargeSteps; // at 0x2B0
 };
 
 extern "C" void RPUtlDrawEndStrip();
@@ -155,43 +147,6 @@ struct RPBowPinLane {
     int pinCount; // at 0x14
     u8 _18[0x1FE4];
     int switchSteps; // at 0x1FFC (of the throw context)
-};
-
-/******************************************************************************
- *
- * Sound object
- *
- ******************************************************************************/
-
-extern "C" f32 gBowSoundLastPinStrength;
-extern "C" u8 gBowSoundIsMuted;
-
-// The class between TRPSndObject<4> and RPBowSoundObject. Its vtable is in
-// another unit.
-template <int N, int M = N>
-class TRPSndStopObject : public TRPSndObject<N, M> {
-public:
-    TRPSndStopObject(nw4r::snd::SoundArchivePlayer& rPlayer,
-                     nw4r::snd::Sound3DManager& rManager, u32 remoteFlag)
-        : TRPSndObject<N, M>(rPlayer, rManager, remoteFlag) {}
-    virtual ~TRPSndStopObject();
-};
-
-typedef TRPSndStopObject<4> RPSndStopObject;
-
-/**
- * @brief The sounds of a lane: the ball, and the pins that it hits
- *
- * The functions that play them are in RPBowSound.cpp.
- */
-class RPBowSoundObject : public RPSndStopObject {
-public:
-    RPBowSoundObject();
-    virtual ~RPBowSoundObject();
-
-    int stepCount;      // at 0x84
-    BOOL isOddStepAlt;  // at 0x88
-    BOOL isEvenStepAlt; // at 0x8C
 };
 
 // Sets up a pin at its start position (in RPBowPin.cpp)
@@ -311,32 +266,6 @@ struct RPBowPinCopy : public PhysicsBody {
     u8 isSettled;              // at 0x2A8
     int offBoardsSteps;        // at 0x2AC
     int enlargeSteps;          // at 0x2B0
-};
-
-// The sound object's virtual functions by slot. RPSndObject.h puts
-// set3DPosition one slot lower than the original call does.
-struct RPBowSoundBase {
-    u8 _00[0x78];
-};
-
-struct RPBowSoundView : public RPBowSoundBase {
-    virtual void VF_0x8();
-    virtual void VF_0xC();
-    virtual void VF_0x10();
-    virtual void VF_0x14();
-    virtual void VF_0x18();
-    virtual void VF_0x1C();
-    virtual void VF_0x20();
-    virtual void VF_0x24();
-    virtual void VF_0x28();
-    virtual void VF_0x2C();
-    virtual void VF_0x30();
-    virtual void VF_0x34();
-    virtual void VF_0x38();
-    virtual void VF_0x3C();
-    virtual void VF_0x40();
-    virtual void VF_0x44();
-    virtual void SetPosition(const nw4r::math::VEC3& rPos); // at 0x48
 };
 
 extern "C" {
@@ -466,15 +395,6 @@ extern "C" inline void RPBowLaneEndDraw() {
     RPUtlDrawEndStrip();
 }
 
-extern "C" inline void* RPBowLaneGetSoundPlayer(RPBowMisc* p) {
-    return p->pSoundPlayer;
-}
-
-extern "C" inline RPBowSound3DManager*
-RPBowLaneGetSound3DManager(RPBowSound3DManager* pManagers, int idx) {
-    return &pManagers[idx];
-}
-
 /**
  * @brief Copies values from the tuning into the collision mesh data
  */
@@ -502,11 +422,6 @@ extern "C" inline void RPBowLaneCopyPinBits(RPBowPinBits* pDst,
     pDst->words[2] = pSrc->words[2];
     pDst->words[3] = pSrc->words[3];
     pDst->count = pSrc->count;
-}
-
-extern "C" inline void RPBowLaneSetSoundRemoteFlag(RPBowMisc* pSound,
-                                                   int value) {
-    pSound->soundRemoteFlag = value;
 }
 
 extern "C" inline int RPBowLaneGetPinEnlargeSteps(RPBowMisc* pBody) {
@@ -713,26 +628,6 @@ extern "C" inline Vec* RPBowLaneGetVecPtr(Vec* p) {
 
 extern "C" inline Vec* RPBowLaneGetVecOutPtr(Vec* p) {
     return p;
-}
-
-inline RPBowSoundObject::RPBowSoundObject()
-    : RPSndStopObject(
-          *static_cast<nw4r::snd::SoundArchivePlayer*>(
-              RPBowLaneGetSoundPlayer(reinterpret_cast<RPBowMisc*>(
-                  reinterpret_cast<u8*>(RPSndAudioMgr::GetInstance()) +
-                  0xF8))),
-          *reinterpret_cast<nw4r::snd::Sound3DManager*>(
-              RPBowLaneGetSound3DManager(
-                  reinterpret_cast<RPBowSound3DManager*>(
-                      reinterpret_cast<u8*>(RPSndAudioMgr::GetInstance()) +
-                      0x6B8),
-                  0)),
-          0xF) {
-    stepCount = 0;
-    isOddStepAlt = FALSE;
-    isEvenStepAlt = FALSE;
-    gBowSoundLastPinStrength = 0.0f;
-    gBowSoundIsMuted = 0;
 }
 
 /**
@@ -1031,8 +926,8 @@ extern "C" void RPBowLaneCalcFrame(RPBowLane* pLane,
         reinterpret_cast<RPBowThrowCopy*>(&pLane->throwContext);
 
     if (pLane->pSoundObject != NULL) {
-        RPBowLaneSetSoundRemoteFlag(
-            static_cast<RPBowMisc*>(pLane->pSoundObject), pLane->remoteFlag);
+        static_cast<RPBowSoundObject*>(pLane->pSoundObject)
+            ->setRemoteFlag(pLane->remoteFlag);
     }
 
     pLane->ApplyTuning();
@@ -1429,8 +1324,8 @@ extern "C" void RPBowLaneCalcFrame(RPBowLane* pLane,
         }
     }
 
-    static_cast<RPBowSoundView*>(pLane->pSoundObject)
-        ->SetPosition(pLane->GetBallPos());
+    static_cast<RPBowSoundObject*>(pLane->pSoundObject)
+        ->set3DPosition(pLane->GetBallPos());
 
     // The pins' effects. They show during the impact and get darker and more
     // transparent toward the end of the lane.
