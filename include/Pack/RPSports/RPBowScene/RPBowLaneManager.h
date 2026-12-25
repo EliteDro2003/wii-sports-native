@@ -4,7 +4,9 @@
 
 #include <Pack/RPKernel.h>
 
-struct CameraProjection;
+namespace EGG {
+class Frustum;
+}
 class RPBowCamera;
 class RPBowLane;
 class RPBowObjManager;
@@ -43,7 +45,7 @@ public:
     void setRemoteFlag(int value);
     void updateLanes();
     void debugDrawLanes();
-    void updatePinModels(RPBowCamera* pCamera, CameraProjection* pProjection,
+    void updatePinModels(RPBowCamera* pCamera, EGG::Frustum* pProjection,
                          RPBowObjManager* pObjectManager, bool isPlayerCamera);
     void updateBallsMdl(RPBowObjManager* pObjectManager);
 };

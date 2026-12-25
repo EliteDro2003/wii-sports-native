@@ -4,7 +4,9 @@
 
 #include <Pack/RPKernel.h>
 
-struct CameraProjection;
+namespace EGG {
+class Frustum;
+}
 class RPBowAudience;
 class RPBowBallModel;
 class RPBowCamera;
@@ -96,9 +98,9 @@ public:
     void setPowerThrows(u8 flag);
     void setPlayerHand(int playerIdx, u8 isRightHanded);
     void resetAllEntities();
-    nw4r::math::MTX34* updateClipper(CameraProjection* proj,
+    nw4r::math::MTX34* updateClipper(EGG::Frustum* proj,
                                      RPBowCamera* transform);
-    void renderEntities(CameraProjection* proj, RPBowCamera* transform);
+    void renderEntities(EGG::Frustum* proj, RPBowCamera* transform);
     void updateAllEntities();
     void updateVisibility(u32 state, float playerAlpha);
 };

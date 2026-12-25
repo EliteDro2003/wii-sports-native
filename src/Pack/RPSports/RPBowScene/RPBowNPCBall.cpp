@@ -4,7 +4,8 @@
 // Functions of RPUtility
 extern "C" {
 // Tests whether a sphere is in view
-int RPUtlDrawIsInView(nw4r::math::MTX34* pViewMtx, float radius, void* pPos);
+BOOL RPUtlDrawIsInView(nw4r::math::MTX34* pViewMtx,
+                       const nw4r::math::VEC3* pPos, f32 radius);
 // Gets and sets a color of a material
 GXColor RPUtlDrawGetMatColor(RPGrpModel* pModel, int arg1, int arg2);
 void RPUtlDrawSetMatColor(RPGrpModel* pModel, int arg1, int arg2,
@@ -257,8 +258,7 @@ void RPBowNPCBall::Draw(nw4r::math::MTX34* pViewMtx) {
         mModels[i].pRealModel->Calc();
 
         // Draw the ball opaque
-        if (RPUtlDrawIsInView(pViewMtx, pConstants->mBallRadius,
-                              &worldPos) != 0) {
+        if (RPUtlDrawIsInView(pViewMtx, &worldPos, pConstants->mBallRadius)) {
             GXColor temp = RPUtlDrawGetMatColor(mModels[i].pRealModel, 0, 0);
             temp.a = 255;
             GXColor color = temp;
@@ -287,9 +287,8 @@ void RPBowNPCBall::Draw(nw4r::math::MTX34* pViewMtx) {
                                       reflectionMtx.m[1][3],
                                       reflectionMtx.m[2][3]);
 
-        if (RPUtlDrawIsInView(pViewMtx, pConstants->mBallRadius,
-                              &reflPosFinal) !=
-            0) {
+        if (RPUtlDrawIsInView(pViewMtx, &reflPosFinal,
+                              pConstants->mBallRadius)) {
             mModels[i].pReflectionModel->Entry();
         }
     }

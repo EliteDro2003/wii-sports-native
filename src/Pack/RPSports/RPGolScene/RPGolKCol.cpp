@@ -24,6 +24,7 @@ static const int SLOPE_STEP_MAX = 64;
 static EGG::Color sPrismColor(0xFF, 0xFF, 0xFF, 0xEE);
 
 void RPGolKclHeader::Set(RPUtlKclFile* pFile) {
+    PortEndianCollision(pFile);
     u8* pBase = reinterpret_cast<u8*>(pFile);
 
     pPositions = reinterpret_cast<RPGolVec3*>(pBase + pFile->positionsOffset);

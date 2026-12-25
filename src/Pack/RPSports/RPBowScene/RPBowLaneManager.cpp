@@ -178,7 +178,7 @@ void RPBowLaneManager::debugDrawLanes() {
  * cases, the model keeps a reflection from coming up through the floor
  */
 void RPBowLaneManager::updatePinModels(RPBowCamera* pCamera,
-                                       CameraProjection* pProjection,
+                                       EGG::Frustum* pProjection,
                                        RPBowObjManager* pObjectManager,
                                        bool isPlayerCamera) {
     if (isInitialized == 0) return;

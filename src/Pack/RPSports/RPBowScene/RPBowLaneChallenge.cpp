@@ -27,10 +27,6 @@ static inline nw4r::math::MTX34 GetBodyMtx(const PhysicsBody& rBody) {
         st.basisX.z, st.basisY.z, st.basisZ.z, st.position.z);
 }
 
-extern "C" void RPBowPinSetup(PinPhysicsBody* pBody,
-                              const nw4r::math::VEC3* pPos, f32 param168,
-                              f32 param16C, void* p258, void* p260, void* p254,
-                              f32 param294, void* p25C);
 extern "C" void RPBowPinStep(PinPhysicsBody* pBody, f32 step);
 extern "C" void RPBowRigidApplyDeltas(PhysicsBody* pBody);
 extern "C" void

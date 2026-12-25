@@ -82,7 +82,7 @@ void RPBowCamera::applyCameraAnimation() {
     SetTarget(pData->state.target +
               nw4r::math::VEC3(ctSub.offsetX, 0.0f, 0.0f));
     SetUp(pData->state.up);
-    reinterpret_cast<EGG::Frustum*>(projection)->SetFovy(pData->state.fov);
+    projection->SetFovy(pData->state.fov);
 
     animFinished = cameraController->isCameraAnimFinished();
     ctSub.isFacingPins = !(pData->state.target.z > pData->state.pos.z);
@@ -151,7 +151,7 @@ extern "C" void RPBowCameraSetReplayView(RPBowCamera* pCamera, int preset) {
     pCamera->SetUp(nw4r::math::VEC3(0.0f, 1.0f, 0.0f));
 
     // The projection is the scene's EGG frustum
-    reinterpret_cast<EGG::Frustum*>(pCamera->projection)->SetFovy(45.0f);
+    pCamera->projection->SetFovy(45.0f);
 }
 
 extern const s32 CAMERA_REPLAY_FOV_NUM[] = {200};
@@ -197,7 +197,7 @@ extern "C" void RPBowCameraCalcSpinControlReplay(RPBowCamera* pCamera) {
 
     pCamera->SetUp(nw4r::math::VEC3(0.0f, 1.0f, 0.0f));
 
-    reinterpret_cast<EGG::Frustum*>(pCamera->projection)->SetFovy(
+    pCamera->projection->SetFovy(
         curve * (pCamera->params.fovEnd - pCamera->params.fovStart) +
         pCamera->params.fovStart);
 }
@@ -247,7 +247,7 @@ extern "C" void RPBowCameraCalcPlay(RPBowCamera* pCamera, int mode) {
     f32 fov;
     f32 distance;
     f32 blend;
-    lastFov = pCamera->projection->fov;
+    lastFov = pCamera->projection->GetFovy();
 
     // Blend between the normal and the zoomed view
     if (pCamera->counter == 0) {
@@ -439,29 +439,29 @@ extern "C" void RPBowCameraCalcPlay(RPBowCamera* pCamera, int mode) {
             at.y *= 1.0f - followY;
 
             if (pCamera->ctSub.followFovStage >= 0) {
-                reinterpret_cast<EGG::Frustum*>(pCamera->projection)
+                pCamera->projection
                     ->SetFovy(zoom * (pParams->stageFollowFov
                                           [pCamera->ctSub.followFovStage] -
                                       pParams->aimFov) +
                               fov);
             } else {
-                reinterpret_cast<EGG::Frustum*>(pCamera->projection)
+                pCamera->projection
                     ->SetFovy(zoom * (pParams->followFov - pParams->aimFov) +
                               fov);
             }
         } else {
-            reinterpret_cast<EGG::Frustum*>(pCamera->projection)->SetFovy(fov);
+            pCamera->projection->SetFovy(fov);
         }
     }
 
     rate = 1.0f;
-    pCamera->projection->nearZ = rate;
+    pCamera->projection->SetNearZ(rate);
 
     // A failed throw replaces the view. The other modes keep it.
     if (mode == PLAY_MODE_FAIL) {
         if (pCamera->followBallBehind) {
             // Turn around and look at the ball that rolls to the players
-            pCamera->projection->nearZ = 0.5f;
+            pCamera->projection->SetNearZ(0.5f);
 
             // The camera goes on even if the ball stops far behind the lane
             f32 step = pCamera->ctSub.ballPos.z - pCamera->ctSub.pacedBallPos.z;
@@ -596,9 +596,9 @@ extern "C" void RPBowCameraCalcPlay(RPBowCamera* pCamera, int mode) {
                              pCamera->ctSub.lastPosMove);
         pCamera->SetTarget(pCamera->GetTarget() +
                            pCamera->ctSub.lastTargetMove);
-        reinterpret_cast<EGG::Frustum*>(pCamera->projection)
+        pCamera->projection
             ->SetFovy(pCamera->ctSub.lastFovMove +
-                      reinterpret_cast<EGG::Frustum*>(pCamera->projection)
+                      pCamera->projection
                           ->GetFovy());
     } else {
         pCamera->SetPosition(
@@ -610,7 +610,7 @@ extern "C" void RPBowCameraCalcPlay(RPBowCamera* pCamera, int mode) {
 
         pCamera->ctSub.lastPosMove = pConst->GetPosition() - lastPos;
         pCamera->ctSub.lastTargetMove = pCamera->GetTarget() - lastTarget;
-        pCamera->ctSub.lastFovMove = pCamera->projection->fov - lastFov;
+        pCamera->ctSub.lastFovMove = pCamera->projection->GetFovy() - lastFov;
     }
 }
 
@@ -705,7 +705,7 @@ extern "C" void RPBowCameraUpdate(RPBowCamera* pCamera) {
         pCamera->SetPosition(pos);
         pCamera->SetTarget(target);
         pCamera->SetUp(up);
-        reinterpret_cast<EGG::Frustum*>(pCamera->projection)->SetFovy(39.0f);
+        pCamera->projection->SetFovy(39.0f);
         break;
     }
 
@@ -807,7 +807,7 @@ extern "C" void RPBowCameraUpdate(RPBowCamera* pCamera) {
  * @brief Clears the state and the values of the last game
  */
 void RPBowCamera::resetCameraTransform() {
-    projection->nearZ = 1.0f;
+    projection->SetNearZ(1.0f);
     cameraController->resetCameraController();
     std::memset(&ctSub, 0, sizeof(CameraTransformSub));
     state = BOWLING_CAMERA_STATE_NULL;
@@ -819,7 +819,7 @@ void RPBowCamera::resetCameraTransform() {
  * controller
  */
 void RPBowCamera::initCameraTransformConstants(
-    CameraProjection* proj, RPBowCameraData* ctrl) {
+    EGG::Frustum* proj, RPBowCameraData* ctrl) {
     projection = proj;
     cameraController = ctrl;
     params.zoomTargetY = -1.0f;

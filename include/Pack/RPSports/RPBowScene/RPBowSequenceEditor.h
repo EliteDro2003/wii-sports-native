@@ -5,7 +5,9 @@
 #include <Pack/RPKernel.h>
 #include <Pack/RPSports/RPBowScene/IRPBowSequence.h>
 
-struct CameraProjection;
+namespace EGG {
+class Frustum;
+}
 class RPBowCamera;
 class RPBowCameraData;
 class RPBowLane;
@@ -27,7 +29,7 @@ public:
 
     RPBowObjManager* pObjMgr;      // offset 0x8, size 0x4
     RPBowCameraData* pCameraData;  // offset 0xC, size 0x4
-    CameraProjection* pProjection; // offset 0x10, size 0x4
+    EGG::Frustum* pProjection; // offset 0x10, size 0x4
     RPBowCamera* pCamera;          // offset 0x14, size 0x4
     RPBowPlayer* pPlayer;          // offset 0x18, size 0x4
     RPBowLane* pLane;              // offset 0x1C, the lane of Power Throws
@@ -36,7 +38,7 @@ public:
     int rackSize; // offset 0x20, size 0x4
 
     void Init(RPBowObjManager* pObjMgr, RPBowCameraData* pCameraData,
-              RPBowCamera* pCamera, CameraProjection* pProjection,
+              RPBowCamera* pCamera, EGG::Frustum* pProjection,
               RPBowPlayer* pPlayer, RPBowLane* pLane);
     virtual void StartGame(int playerNum, u8 debugStop, u8* pIsRightHanded,
                            u8 allStrike, int stage, int limit,

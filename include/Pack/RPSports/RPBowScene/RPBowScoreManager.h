@@ -80,7 +80,8 @@ struct RPBowSkillFlags {
  * mNagitaoshiFitness to RPBowStageScore.
  */
 struct RPBowSkillRecord {
-    u8 pad_0x0[0xC];         // offset 0x0, size 0xC
+    void* vtable;            // offset 0x0, size 0x4
+    u8 pad_0x4[0x8];         // offset 0x4, size 0x8
     RPBowSkillFlags mFlags;  // offset 0xC, size 0xCC
     int mNagitaoshiTotal;    // offset 0xD8, size 0x4 (pins, strikes doubled)
     f32 mChallengeFitness;   // offset 0xDC, size 0x4

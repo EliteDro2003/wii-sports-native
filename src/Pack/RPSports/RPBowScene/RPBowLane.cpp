@@ -61,17 +61,11 @@ extern "C" bool RPBowLaneIsPinFallen(PinPhysicsBody* pBody);
 extern "C" void fn_80329350(LaneBvhData* pBvh);
 
 // Draws a pin's debug shapes (in RPBowPin.cpp)
-extern "C" void RPBowPinDebugDraw(PinPhysicsBody* pBody, bool flag0,
-                                  bool flag1, bool flag2);
 
 // Begins a triangle strip (in RPUtility)
 extern "C" void RPUtlDrawBeginStrip(u32 color, int arg1, int arg2);
 
 // Sets up a pin at its start position (in RPBowPin.cpp)
-extern "C" void RPBowPinSetup(PinPhysicsBody* pBody,
-                              const nw4r::math::VEC3* pPos, f32 a, f32 b, f32 c,
-                              const f32* p0, const f32* p1, const f32* p2,
-                              const f32* p3);
 
 extern "C" void RPBowLaneBuildBackSlope();
 extern "C" void RPBowPinCreate(PinPhysicsBody* pBody);
@@ -577,9 +571,9 @@ void RPBowLane::SetupPinRack() {
         }
 
         RPBowPinSetup(pPinManager->pPinBodies[i], &pos, pData->pinHeight,
-                      pData->pinCenterHeight, pData->pinSpinLimit,
-                      &pData->sphereRadius0, &pData->sphereSpacing0,
-                      &pData->outlineRadius0, &pData->wideSphereRadius0);
+                      pData->pinCenterHeight, &pData->sphereRadius0,
+                      &pData->sphereSpacing0, &pData->outlineRadius0,
+                      pData->pinSpinLimit, &pData->wideSphereRadius0);
     }
 
     RPBowLaneSetMeshTuning(pLaneBvhData, pData->laneEndZ, pData->field_20,

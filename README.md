@@ -3,7 +3,7 @@
 A planned native Windows version of **Wii Sports** (US Revision 1).
 It builds on the matching decompilation in [wii-sports-decompilation](https://github.com/EliteDro2003/wii-sports-decompilation), which started from [doldecomp/ogws](https://github.com/doldecomp/ogws).
 
-**Status: early.** The game starts from your disc image and shows the title and the menus. It creates its save file. There is no sound, and no sport can be played yet.
+**Status: early.** The game starts from your disc image, shows the title and the menus, and creates its save file. Bowling loads and runs up to the first throw. There is no sound, and nobody has played a sport yet.
 
 To try it, you need Visual Studio with C++, Python and a disc image of revision 1 (`RSPE01`):
 

@@ -47,7 +47,7 @@ RPBowSequenceEditor::~RPBowSequenceEditor() {}
 void RPBowSequenceEditor::Init(RPBowObjManager* pObjMgr,
                                RPBowCameraData* pCameraData,
                                RPBowCamera* pCamera,
-                               CameraProjection* pProjection,
+                               EGG::Frustum* pProjection,
                                RPBowPlayer* pPlayer, RPBowLane* pLane) {
     this->pObjMgr = pObjMgr;
     this->pCameraData = pCameraData;
@@ -142,7 +142,7 @@ BOOL RPBowSequenceEditor::Update() {
     pCamera->SetPosition(rState.pos);
     pCamera->SetTarget(rState.target);
     pCamera->SetUp(rState.up);
-    reinterpret_cast<EGG::Frustum*>(pProjection)->SetFovy(rState.fov);
+    pProjection->SetFovy(rState.fov);
     pCamera->CalcMatrix();
 
     pObjMgr->renderEntities(pProjection, pCamera);

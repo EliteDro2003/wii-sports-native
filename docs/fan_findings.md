@@ -1,0 +1,69 @@
+# Findings for fans
+
+Things in Wii Sports that a player was never meant to see, or would not notice: leftovers of the developers, hidden inputs, unused content and bugs. They come from the decompilation and from work on this port. Add to this page whenever something turns up.
+
+"Code" means that somebody read it in the source of the decompiled game. "Seen" means that the native version showed it. Most entries are not tested on a Wii. English names of Japanese text are our translations.
+
+## Left by the developers
+
+| What | Where | Known from |
+| --- | --- | --- |
+| **Bowling has a complete debug menu.** It lists the normal game, all three training games, a "demo camera editor", the stage, the number of players, the hand of each player, "always a split" and "always clear / always strike". The menu is on the disc, but no known code opens it | [RPBowScene.cpp](../src/Pack/RPSports/RPBowScene/RPBowScene.cpp) | Code |
+| **The demo camera editor** plays the camera flights of Bowling over the pins of Power Throws, to check them. It never ends. Only the debug menu starts it | [RPBowSequenceEditor.h](../include/Pack/RPSports/RPBowScene/RPBowSequenceEditor.h) | Code |
+| **The training stages carry the time when somebody saved them.** The file of Spin Control says "Wed Sep 06 09:33:50 2006", the one of Picking Up Spares "Wed Sep 06 09:48:23 2006", 15 minutes later. That is ten weeks before the game came out in North America | `GateChallengeData.bin` and `TrialData.bin` on the disc | Read from the disc |
+| **Working titles.** The debug menu calls Power Throws "Nagitaoshi" (mowing down), Spin Control "Gate Challenge" and Picking Up Spares "Trial" | RPBowScene.cpp | Code |
+| **Four polite players.** A debug text of Bowling greets the players with a different Japanese form of address each: "1P-san, 2P-sama, 3P-kun, 4P-chan" | [RPBowDirector.cpp](../src/Pack/RPSports/RPBowScene/RPBowDirector.cpp) | Code |
+| Golf still has a debug mode of its own that shows the name of the course as text | [RPGolSequenceDebug.cpp](../src/Pack/RPSports/RPGolScene/RPGolSequenceDebug.cpp) | Code |
+| The library for the game's text and graphics has a crash screen that prints an error over the picture | `src/nw4r/db` | Code |
+| Power Throws and Spin Control can print the points that count for the fitness test ("score for the physical test") | RPBowDirector.cpp | Code |
+
+## Hidden inputs
+
+| Input | Effect | Known from |
+| --- | --- | --- |
+| Title screen, first controller: A, Up, 2, Down, B, 1, 1, B, Left, A, Right | Shows when the game was built | Code |
+| Tennis: any controller holds 2 while a match starts to load | The match is on the training court | Code |
+| Tennis, a match of four CPU characters: A, B or the D-pad | The camera can be moved | Code |
+| Bowling: hold a direction of the D-pad while the game starts | Another color for the ball | Code |
+| Golf: hold 2 while a normal game starts | Hides the displays | Code |
+| Boxing: hold 1 at the start, after beating the champion | Special gloves | Code |
+| Bowling, last stage of Power Throws: roll the ball to the end on top of a wall | All pins fall. For this, the game makes the tops of the pins bigger for the collision, until they push each other over | Code |
+
+[code_map.md](code_map.md#hidden-features) links the source file of each one.
+
+## Never shown
+
+| What | Where | Known from |
+| --- | --- | --- |
+| **The audience of Boxing can boo, but never does.** It should after ten seconds without a punch. A test is the wrong way round, so the counter never gets past 1 | [RPBoxDirector.cpp](../src/Pack/RPSports/RPBoxScene/RPBoxDirector.cpp) | Code |
+| Boxers have states that they never reach: "tired" with hanging arms, and a block with both arms crossed | [RPBoxBoxer.h](../include/Pack/RPSports/RPBoxScene/RPBoxBoxer.h) | Code |
+| One of the Baseball training games creates a result screen and never shows it | [RPBsbSequenceUchiwake.h](../include/Pack/RPSports/RPBsbScene/RPBsbSequenceUchiwake.h) | Code |
+| Baseball training counts a best distance and a longest series, and shows neither | RPBsbSequenceHomerun.h, RPBsbSequenceRenzoku.h | Code |
+| Tennis has a text above two player icons that never appears | [RPTnsLytText.h](../include/Pack/RPSports/RPTnsScene/RPTnsLytText.h) | Code |
+| The CPU boxers have a step out of the way that they never use | [RPBoxCtrlCpu.cpp](../src/Pack/RPSports/RPBoxScene/RPBoxCtrlCpu.cpp) | Code |
+
+## Bugs of the original
+
+| What happens | Where |
+| --- | --- |
+| **Curveballs and screwballs in Baseball do not curve as much as intended.** The extra curve only starts after a time that is set to "never" | [RPBsbCtrl.cpp](../src/Pack/RPSports/RPBsbScene/RPBsbCtrl.cpp) |
+| The CPU batter looks at the wrong statistics when it guesses your pitch. It nearly never expects a screwball | RPBsbCtrl.cpp |
+| Uppercuts and hooks in Boxing arrive about one frame too early, because they start with the speed of a jab | [RPBoxPunch.cpp](../src/Pack/RPSports/RPBoxScene/RPBoxPunch.cpp) |
+| The second flash of a strong punch in a boxing match is always yellow. It should be blue or red | [RPBoxEffect.cpp](../src/Pack/RPSports/RPBoxScene/RPBoxEffect.cpp) |
+| Golf: when the ball falls into water, the error of the CPU depends on a loop counter that happens to be left in the processor | [RPGolClubManager.cpp](../src/Pack/RPSports/RPGolScene/RPGolClubManager.cpp) |
+| Bowling: the push that a spinning ball gives a pin depends on where the ball is on the lane | [RPBowCollisionLane.cpp](../src/Pack/RPSports/RPBowScene/RPBowCollisionLane.cpp) |
+| Bowling: the error sound plays when you turn too far to the left, but not to the right | [RPBowCtrl.cpp](../src/Pack/RPSports/RPBowScene/RPBowCtrl.cpp) |
+| Bowling training: the pins on the lanes next to yours are 0.76 units beside their obstacles in every second stage | [RPBowSequenceChallenge.cpp](../src/Pack/RPSports/RPBowScene/RPBowSequenceChallenge.cpp) |
+| Even the hidden debug menu has a bug: turned down far enough, the number of the last stage never comes back | RPBowScene.cpp |
+| Fitness: some tests of the last two months can be missing in the graph, from the fifth test on | [RPSportsPhysicalGraph.cpp](../src/Pack/RPSports/RPSportsCommon/RPSportsPhysicalGraph.cpp) |
+| Tennis: the swing sound of a CPU player can play twice at a fast ball | [RPTnsSwing.cpp](../src/Pack/RPSports/RPTnsScene/RPTnsSwing.cpp) |
+| A percent sign in the name of a Mii is read as a command for the text in one of the menus | [RPSportsLytMenuFrame.cpp](../src/Pack/RPSports/RPSportsCommon/RPSportsLytMenuFrame.cpp) |
+
+Search for `@bug` in `src/Pack` for the rest. There are 72.
+
+## Ideas to show
+
+- Open the debug menu of Bowling in the native version and take pictures of it
+- Play the hidden inputs, and film the pins that fall by themselves in Power Throws
+- Turn the test in Boxing around and let the audience boo
+- Look through the messages and pictures on the disc for ones that the game never uses

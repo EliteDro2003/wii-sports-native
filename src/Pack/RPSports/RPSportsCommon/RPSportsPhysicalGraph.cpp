@@ -23,7 +23,7 @@
 //! Makes a 3D position from a 2D one (RPSportsLytAButton.cpp). The function
 //! takes a pointer to xy. The compiler also passes the address of a copy for a
 //! structure by value, so both forms make the same call
-extern "C" void RPSportsLytAButtonMakeVec3(nw4r::math::VEC2 xy,
+extern "C" void RPSportsLytAButtonMakeVec3(const nw4r::math::VEC2* pXY,
                                            nw4r::math::VEC3* pOut, f32 z);
 
 //! Best fitness age, at the top of the age graph
@@ -1242,7 +1242,7 @@ void RPSportsPhysicalGraph::DrawTriangleAnm(u8 alpha) {
         nw4r::math::VEC3 points[STAT_MAX];
         for (int i = 0; i < STAT_MAX; i++) {
             nw4r::math::VEC2 pos = mpCornerAnms[i]->GetValue();
-            RPSportsLytAButtonMakeVec3(pos, &points[i], TRIANGLE_Z);
+            RPSportsLytAButtonMakeVec3(&pos, &points[i], TRIANGLE_Z);
         }
 
         // Before the first key of the alpha, its value is above 255

@@ -36,15 +36,14 @@ struct RPBowPlayerAnm {
     f32 frames[2]; // offset 0x4, size 0x8
 };
 
-// RPBowPlayer with its animation members as arrays
+// The animation members of RPBowPlayer as arrays, from mAnimIdA on
 struct RPBowPlayerAnmState {
-    u8 pad_0x0[0xAC];
-    RPBowPlayerAnm anms[2]; // offset 0xAC, size 0x18 (current, previous)
-    f32 weights[2];         // offset 0xC4, size 0x8 (legs, arms)
+    RPBowPlayerAnm anms[2]; // offset 0x0, size 0x18 (current, previous)
+    f32 weights[2];         // offset 0x18, size 0x8 (legs, arms)
 };
 
 static inline RPBowPlayerAnmState& GetAnmState(RPBowPlayer* pPlayer) {
-    return *reinterpret_cast<RPBowPlayerAnmState*>(pPlayer);
+    return *reinterpret_cast<RPBowPlayerAnmState*>(&pPlayer->mAnimIdA);
 }
 
 // The animation frames that show an arm angle. The table has one entry for

@@ -71,7 +71,7 @@ public:
     virtual BOOL IsSpare();         // at 0x14
     virtual int GetDownNum();       // at 0x18
 
-    u8 _04[0x4];
+    void* pHostIOVtable;           // at 0x4
     int frame;                     // at 0x8, of the next throw
     int throwNum;                  // at 0xC, of the next throw
     int player;                    // at 0x10, of the next throw
@@ -129,7 +129,7 @@ void RPBowDirectorSetStandardScore(RPBowSequenceUi* pUi,
 void RPBowDirectorUpdate(RPBowSequenceUi* pUi);
 void RPBowDirectorDrawDebug(RPBowSequenceUi* pUi);
 
-BOOL RPBowLayoutManagerIsFinished(RPBowLayoutManager* pMgr, int layout);
+bool RPBowLayoutManagerIsFinished(RPBowLayoutManager* pMgr, int layout);
 void RPBowCameraUpdate(RPBowCamera* pCam);
 void RPBowSoundSetMute(u8 isMuted);
 

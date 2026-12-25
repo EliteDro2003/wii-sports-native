@@ -38,11 +38,6 @@ void fn_80329350(LaneBvhData* pBvh); // empty
 
 // RPBowPin.cpp: stands a pin up, draws its debug view, and sets it up
 void RPBowPinStandUp(PinPhysicsBody* pBody);
-void RPBowPinDebugDraw(PinPhysicsBody* pBody, bool flag0, bool flag1,
-                       bool flag2);
-void RPBowPinSetup(PinPhysicsBody* pBody, const nw4r::math::VEC3* pPos,
-                   f32 param168, f32 param16C, void* p258, void* p260,
-                   void* p254, f32 param294, void* p25C);
 }
 
 /**

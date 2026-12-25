@@ -465,9 +465,7 @@ void AnmScn(ModelFile& rFile, u32 base) {
         rFile.Name(set, 0x8);
         rFile.Name(set, 0x14);
         rFile.Half(set + 0x18);
-        for (u32 i = 0; i < 8; i++) {
-            rFile.Name(set, 0x1C + i * 4);
-        }
+        rFile.NameList(set + 0x1C, 8);
         rFile.Halves(set + 0x3C, 8);
     });
     each(0x18, 0x3A, 0x1C, [&](u32 light) {

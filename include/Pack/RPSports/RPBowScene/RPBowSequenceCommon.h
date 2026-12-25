@@ -87,7 +87,10 @@ struct RPBowSequenceUi {
     u8 isAimZoomed;           // at 0x2C
     u8 _2D[0x2];
     u8 isSwingReady;          // at 0x2F
-    u8 _30[0x4C];
+    int counter;              // at 0x30
+    u8 previous[0x34];        // at 0x34
+    void* pScores[4];         // at 0x68
+    void* pScene;             // at 0x78
     int channelFlag;          // at 0x7C, from RPBowRemoteGetChannelFlag
 
     void SetShowShortScore(bool value) {

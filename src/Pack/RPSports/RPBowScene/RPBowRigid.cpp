@@ -327,14 +327,14 @@ extern "C" void RPBowRigidAddSpin(PhysicsBody* pBody,
  *
  * @param pPos Point that is pushed, in the world
  * @param pPush Change of velocity for a push through the center
- * @param linear Whether the push moves the body
- * @param angular Whether the push turns the body
  * @param scale How strongly the push turns the body, or a negative value for
  * the scale of the body itself
+ * @param linear Whether the push moves the body
+ * @param angular Whether the push turns the body
  */
 extern "C" void RPBowRigidPush(PhysicsBody* pBody, const nw4r::math::VEC3* pPos,
-                               const nw4r::math::VEC3* pPush, BOOL linear,
-                               BOOL angular, f32 scale) {
+                               const nw4r::math::VEC3* pPush, f32 scale,
+                               BOOL linear, BOOL angular) {
     nw4r::math::VEC3 offset;
     nw4r::math::VEC3 push;
     nw4r::math::VEC3 position = pBody->state.position;

@@ -14,17 +14,19 @@ This is a source port, not a static recompilation.
 
 - The source is imported from the decompilation at `4c655feb`. The shared headers are changed for the PC, see below.
 - The whole source compiles with CMake and MSVC, as 32-bit and 64-bit. As 64-bit with Aurora it links, and nothing is missing. `src/port` has the platform code: threads, memory, settings, math, a system font, sound without a mixer, the graphics pipe, screen timing, save data, the disc and stand-ins for pairing and the message board.
-- **The real game starts from the disc image.** It shows the strap screen, the title, the question about save data, the main menu and the selection of players, Mii and hand. It creates its save file and finds it again on the next start. There is no sound. The faces of the Miis are white. **Bowling crashes while it loads,** see below.
+- **The real game starts from the disc image.** It shows the strap screen, the title, the question about save data, the main menu and the selection of players, Mii and hand. It creates its save file and finds it again on the next start. **Bowling loads and shows the lane.** After A and B the game goes on to the first throw. No ball was thrown yet. There is no sound. The Miis have the wrong colors: white faces in the menus, much too dark in Bowling.
 - `RPUtility` and Bowling: all 99 files pass the compile check as 32-bit and as 64-bit. Of the other folders, without the other sports, all but two files pass (`eggShadowTexture.cpp`, `RPGrpModelAnmImplement.cpp`).
 - [docs/findings.md](docs/findings.md) lists what works and what does not, with the evidence. Keep it up to date.
+- [docs/fan_findings.md](docs/fan_findings.md) collects things that fans of the game would enjoy: leftovers of the developers, hidden inputs, unused content, bugs. The owner wants it to grow. Add to it whenever something turns up.
 - [docs/port_notes.md](docs/port_notes.md) lists what was copied, what was left out and why, and the task list. [docs/code_map.md](docs/code_map.md) explains the game code.
 
 ## Start here
 
 1. Run `python tools/clang_check.py`. It should print the numbers in the next section. `--bits 32 -j 6` and `--bits 64 -j 6` can run at the same time.
 2. Start the game: `python tools/aurora_build.py` once, `python tools/link_check.py --aurora`, then `build/64-Release/wii-sports.exe <disc image>`. Without a path it takes `game.iso` next to the program. For tests without a window, add `--hidden --pictures 2 --play steps.txt`, see `include/port/PortOptions.h`. A crash prints the place and the stack.
-3. Make Bowling load. The crash is in `RPBowScene::OnLoadResource`: `RPBowLightMapView` reads a pointer at the fixed offset `0xC` of the Wii. Use the real class. After that, the other open items in `docs/findings.md`, and the files of Bowling that are still big-endian (`GateChallengeData.bin`, `TrialData.bin`, the tuning values, the collision).
-4. Find out why the faces of the Miis are white. The game draws them into the frame buffer and copies them, see the facts in `docs/port_notes.md`. The arenas and the data of the program are registered with `PortAddressRegister` when the game asks for its memory. Any other memory with models, textures, effects or sound has to be registered too. `tools/sdk_list.py` writes [docs/sdk_functions.md](docs/sdk_functions.md), the SDK functions that the source needs without Aurora.
+3. Throw a ball in Bowling. `--play` has no steps for the movement of the remote yet, only for buttons and the pointer. Then play a whole game. The training games were not opened yet.
+4. Find out why the Miis have the wrong colors. The game draws the faces into the frame buffer and copies them, see the facts in `docs/port_notes.md`. In Bowling the clothes and the skin are nearly black, and the light of the scene is the first thing to check.
+5. Memory: The arenas and the data of the program are registered with `PortAddressRegister` when the game asks for its memory. Any other memory with models, textures, effects or sound has to be registered too. `tools/sdk_list.py` writes [docs/sdk_functions.md](docs/sdk_functions.md), the SDK functions that the source needs without Aurora.
 
 ## Compile check, 2026-12-24
 
@@ -45,7 +47,7 @@ The check finds compile errors only. It says nothing about linking or about corr
 ## Traps
 
 - **Some game code depends on the Wii's object layout, and compiles anyway.** Files describe real objects with padding such as `u8 _10[0x440]`, or the same object with a different struct in each file. The PC lays out vtables, base classes and pointers differently, so this will crash. Use the real types. To find candidates in Bowling and `RPUtility`: `git grep -nE "u8 _[0-9A-F]+\[0x"` (19 files).
-- **`extern "C"` prototypes can be wrong without any error.** Many files declare functions of other files themselves. `RPBowCtrlReset` had two arguments swapped, which works on PowerPC and not on the PC. Compare them with the definition, and move them to a shared header.
+- **`extern "C"` prototypes can be wrong without any error.** Many files declare functions of other files themselves. `RPBowCtrlReset` had two arguments swapped, which works on PowerPC and not on the PC. Compare them with the definition, and move them to a shared header. The same goes for a struct that is passed by value (the Wii passes a pointer) and for a returned struct.
 - **File structs with pointer members change size on 64-bit.** All known ones are fixed. A new one needs a `static_assert` on its size, because the compiler does not report it. The same goes for arrays of `Res...` objects such as `ResTex`, which hold a pointer.
 - **`include/nw4r/math.h` hides the system's `math.h`** if `include/nw4r` is a normal include folder. Search it last (`-idirafter`). `CMakeLists.txt` does this with `CMAKE_CXX_STANDARD_INCLUDE_DIRECTORIES`.
 - **MSVC needs `/Zc:__cplusplus`.** Without it, `lang.h` takes the compiler for C++98 and redefines `noexcept`. `ALIGN` must stand in front of a declaration, MSVC accepts it nowhere else.
@@ -56,10 +58,12 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **Write to the graphics pipe only through `port/PortPipe.h`** or the GX functions. Every `GXBegin` needs its `GXEnd`, or Aurora stops the program.
 - **The process ends with `TerminateProcess`,** after `PortVideoStop`. With `_Exit`, the shader compiler of Direct3D crashed.
 - **`windows.h` does not go together with the WPAD, KPAD and SC headers.** They define `INT32` in another way. Use one of them per file.
-- **All game data is big-endian.** The loaders call a `PortEndian...` function (`port/PortEndian.h`), which turns the numbers in place, once. Done: ARC, TPL, BTI, fonts, messages, layouts, models with their animations, effects, sound archives, lights and the Mii files. Every other file still needs it. Look at the real struct: a 16-bit scale in the message files was turned with its neighbors at first, and all text was invisible.
+- **All game data is big-endian.** The loaders call a `PortEndian...` function (`port/PortEndian.h`), which turns the numbers in place, once. Done: ARC, TPL, BTI, fonts, messages, layouts, models with their animations, effects, sound archives, lights, the Mii files, the collision and the values of Bowling. Every other file still needs it. Look at the real struct: a 16-bit scale in the message files was turned with its neighbors at first, and all text was invisible.
 - **Bit fields of file data are declared in reverse order.** MSVC fills them from the lowest bit, the Wii from the highest.
 - **A cast from `void*` to a base class without virtual functions can be wrong.** MSVC puts the vtable pointer in front of it. Cast to the real class first, as in `ef_memorymanagertmp.h`.
 - **Some buffers of the original only fit 32-bit.** The Mii library had room for a struct with 4-byte pointers, and the heap for assert messages was too small.
+- **Display lists stay big-endian.** Aurora reads them in the order of the Wii. Code that looks into them itself has to turn the numbers, and must stop at the end of the list.
+- **Aurora stops the program when a display list reads outside an array.** The Wii just reads other memory. Set every array that a model loads from, also for shadows.
 - **`clang-tidy --allow-no-checks` does nothing when no check is on, and still exits with 0.** The script tests itself with a deliberate error first. Keep that.
 
 ## Known hard parts
@@ -120,3 +124,4 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-25 (small platform parts):** wrote the 106 simple functions: math, settings, processor, the rest of OS, and sound without a mixer. Aurora is a DLL now, because it got its memory from the heaps of the game. 84 symbols are missing with Aurora, 290 without. Heaps, system font and voices of the game ran in a test.
 - **2026-12-25 (graphics pipe and screen):** connected the graphics pipe to Aurora, wrote the rest of GX and the screen timing (VI). 59 symbols are missing with Aurora, 270 without. The start of the game's system and its frame loop ran, hidden and in a window, and the colors were compared. Fixed colors in the wrong byte order and `TextWriterBase::Printf`. Details and choices are in `docs/findings.md`.
 - **2026-12-25 (the game starts):** added save data as files, stand-ins for pairing and the message board, the disc image, and the byte order of the common file formats. The program links with Aurora. The real start runs up to the menus, and the save file works. Bowling crashes while it loads. All runs were hidden, because the screen of the PC was locked.
+- **2026-12-25 (Bowling loads):** Bowling shows the lane and runs up to the first throw, 82 seconds without a crash. Replaced the fixed-offset views, fixed prototypes with arguments in another order, and turned the collision and the value files. Started `docs/fan_findings.md`. All runs were hidden.

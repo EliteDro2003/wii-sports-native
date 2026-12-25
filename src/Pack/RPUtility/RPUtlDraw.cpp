@@ -1,4 +1,6 @@
 #include <Pack/RPGraphics/RPGrpCamera.h>
+#include <Pack/RPGraphics/RPGrpModel.h>
+#include <Pack/RPGraphics/RPGrpModelMaterial.h>
 #include <Pack/RPGraphics/RPGrpRenderer.h>
 #include <Pack/RPGraphics/RPGrpScreen.h>
 #include <Pack/RPKernel/RPSysTextWriter.h>
@@ -224,49 +226,6 @@ extern "C" void RPUtlDrawVertex2D(f32 x, f32 y) {
 }
 
 /**
- * @brief The parts of RPGrpModelMaterial that this unit uses
- */
-struct RPUtlLytColorEntry {
-    u32 flags; // at 0x0, see RPGrpModelMaterial::ESyncFlag
-    char UNK_0x4[0x20 - 0x4];
-    GXColor colors[4]; // at 0x20, constant colors of the TEV (K0 to K3)
-};
-
-/**
- * @brief The parts of RPGrpModel that this unit uses
- */
-struct RPUtlLytColorOwner {
-    char UNK_0x0[0x30];
-    RPUtlLytColorEntry** ppEntries; // at 0x30, materials
-    char UNK_0x34[0x44 - 0x34];
-
-    // The vtable pointer is at 0x44, after the data members. The placeholders
-    // only fill the vtable up to GetEntryNum.
-    virtual void VF_0x08();
-    virtual void VF_0x0C();
-    virtual void VF_0x10();
-    virtual void VF_0x14();
-    virtual void VF_0x18();
-    virtual void VF_0x1C();
-    virtual void VF_0x20();
-    virtual void VF_0x24();
-    virtual void VF_0x28();
-    virtual void VF_0x2C();
-    virtual void VF_0x30();
-    virtual void VF_0x34();
-    virtual void VF_0x38();
-    virtual void VF_0x3C();
-    virtual void VF_0x40();
-    virtual void VF_0x44();
-    virtual void VF_0x48();
-    virtual void VF_0x4C();
-    virtual void VF_0x50();
-    virtual void VF_0x54();
-    virtual void VF_0x58();
-    virtual u16 GetEntryNum(); // at 0x5C
-};
-
-/**
  * @brief Prints a debug text, centered vertically on a position
  * @note The position comes first: RPBowScene::OnUserDraw loads x before the
  * text, and arguments are evaluated from the last to the first. The order of
@@ -309,31 +268,35 @@ extern "C" void RPUtlDrawText(f32 x, f32 y, const char* pMsg, u32 argb,
 /**
  * @brief Gets a constant color of a material
  *
- * @param pOwner Model
+ * @param pModel Model
  * @param entry Material index
  * @param idx Color index
  */
-extern "C" u32 RPUtlDrawGetMatColor(RPUtlLytColorOwner* pOwner, u16 entry,
-                                    u8 idx) {
-    return *reinterpret_cast<u32*>(&pOwner->ppEntries[entry]->colors[idx]);
+extern "C" GXColor RPUtlDrawGetMatColor(RPGrpModel* pModel, int entry,
+                                        int idx) {
+    return pModel->GetMaterial(static_cast<u16>(entry))
+        ->GetMatTevColor()
+        ->kColors[static_cast<u8>(idx)];
 }
 
 /**
  * @brief Sets a constant color of one material or of all materials
  *
- * @param pOwner Model
+ * @param pModel Model
  * @param entry Material index (0xFFFF for all)
  * @param idx Color index
  * @param pColor New color
  */
-extern "C" void RPUtlDrawSetMatColor(RPUtlLytColorOwner* pOwner, u16 entry,
-                                     u8 idx, const GXColor* pColor) {
-    for (int i = 0; i < pOwner->GetEntryNum(); i++) {
-        if (i == entry || entry == 0xFFFF) {
-            RPUtlLytColorEntry* pEntry = pOwner->ppEntries[i];
-            GXColor* pColors = pEntry->colors;
-            pColors[idx] = *pColor;
-            pEntry->flags |= 0x10; // ESyncFlag_ResMatTev
+extern "C" void RPUtlDrawSetMatColor(RPGrpModel* pModel, int entry, int idx,
+                                     const GXColor* pColor) {
+    const u16 material = static_cast<u16>(entry);
+
+    for (int i = 0; i < pModel->GetMaterialNum(); i++) {
+        if (i == material || material == 0xFFFF) {
+            RPGrpModelMaterial* pMaterial = pModel->GetMaterial(i);
+            pMaterial->GetMatTevColor()->SetTevKColor(static_cast<u8>(idx),
+                                                      *pColor);
+            pMaterial->SetSyncFlags(RPGrpModelMaterial::ESyncFlag_ResMatTev);
         }
     }
 }
