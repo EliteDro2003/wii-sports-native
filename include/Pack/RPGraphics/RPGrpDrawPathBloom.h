@@ -1,0 +1,50 @@
+#ifndef RP_GRAPHICS_DRAW_PATH_BLOOM_H
+#define RP_GRAPHICS_DRAW_PATH_BLOOM_H
+#include <Pack/types_pack.h>
+
+#include <Pack/RPGraphics/RPGrpDrawPath.h>
+
+#include <egg/gfxe.h>
+
+//! @addtogroup rp_graphics
+//! @{
+
+/**
+ * @brief Bloom draw path: makes the bright parts of a scene glow
+ *
+ * RPGrpDrawPathManager creates it. EGG::DrawPathBloom does the work.
+ */
+class RPGrpDrawPathBloom : public RPGrpDrawPath {
+public:
+    RPGrpDrawPathBloom(EGG::ScnRenderer* pRenderer)
+        : RPGrpDrawPath(pRenderer, pRenderer->getDrawPathBase(
+                                       EGG::ScnRenderer::cDrawPath_Bloom)) {
+
+        mpBloom = static_cast<EGG::DrawPathBloom*>(
+            pRenderer->getDrawPathBase(EGG::ScnRenderer::cDrawPath_Bloom));
+    }
+
+    /**
+     * @brief Destructor
+     */
+    virtual ~RPGrpDrawPathBloom() override {} // at 0x8
+
+    /**
+     * @brief Loads the bloom settings from a binary file
+     * @note Name is a guess (RPTnsDrawManager).
+     *
+     * @param pBinary Bloom file (.pblm)
+     */
+    void SetBinary(const void* pBinary) {
+        mpBloom->SetBinary(pBinary);
+    }
+
+private:
+    char unkC[0x10 - 0xC];       // not used
+    EGG::DrawPathBloom* mpBloom; // at 0x10
+    char unk14[0x34 - 0x14];     // not used
+};
+
+//! @}
+
+#endif

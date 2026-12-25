@@ -32,3 +32,7 @@
 .idea/
 __pycache__/
 .DS_Store
+
+# Game data that dtk extracts from the disc as C arrays
+*.brsar.inc
+*.szs.inc
