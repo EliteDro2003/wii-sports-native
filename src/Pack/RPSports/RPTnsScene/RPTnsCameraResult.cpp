@@ -52,7 +52,7 @@ static const nw4r::math::VEC3 sPositions[2][RPTnsCameraResult::cViewNum] = {
      nw4r::math::VEC3(154.217f, 43.076584f, 249.26381f)}};
 
 static inline GXColor GetWhite() {
-    return (GXColor){255, 255, 255, 255};
+    return GXColor{255, 255, 255, 255};
 }
 
 RPTnsCameraResult::RPTnsCameraResult() {}

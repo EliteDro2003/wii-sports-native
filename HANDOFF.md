@@ -21,7 +21,7 @@ This is a source port, not a static recompilation.
 ## Start here
 
 1. Run `python tools/clang_check.py`. It should print the numbers in the next section. `--bits 32 -j 6` and `--bits 64 -j 6` can run at the same time.
-2. Replace the code in Bowling that depends on the Wii's object layout, see Traps. `RPBowCtrl.cpp`, the camera of the game flows, the sound object, the pin and the ball are done. Next: `GetWhite` in `RPSportsWipeText3D.h`, which stops MSVC, then the other open items in `docs/findings.md`.
+2. Replace the code in Bowling that depends on the Wii's object layout, see Traps. `RPBowCtrl.cpp`, the camera of the game flows, the sound object, the pin and the ball are done. Next: the other open items in `docs/findings.md`.
 3. Run the check on the rest: `src/Pack`, `src/nw4r`, `src/egg`. `RPGolKCol.cpp` is known to fail as 64-bit.
 4. Set up CMake and Aurora, and link something small.
 
@@ -94,3 +94,4 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-25 (other sounds):** those four files call the real functions now. No Bowling file has its own view of the sound object any more. All 99 files still pass at both sizes.
 - **2026-12-25 (pin and ball):** the lane code uses the real types, and `RPSportsUtlModelRigid` has functions for its parameters, spin and replay state. A `static_assert` checks that the larger 64-bit pins fit into the work buffer. Tested the replay copies and the recorder at both sizes.
 - **2026-12-25 (standing pins):** `RPBowLaneGetStandingPins` returns `PinStatus`, as its callers expect. The MSVC symbols match in all five files, as 32-bit and 64-bit.
+- **2026-12-25 (`GXColor`):** all C++ files use `GXColor{...}`, which MSVC accepts. It compiles 24 of the 26 files that this touches, with the three Bowling game flows. `RPBoxGlove.cpp` and `HBMBase.cpp` have other errors, see `docs/findings.md`.

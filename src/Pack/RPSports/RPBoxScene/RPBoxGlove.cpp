@@ -1289,7 +1289,7 @@ RPBoxGlove::~RPBoxGlove() {}
 
 RPBoxGlove::RPBoxGlove(RPBoxBoxer* pBoxer)
     : mpBoxer(pBoxer), mpFaceChanger(NULL), mMiiNo(0), mpExpressions(NULL),
-      mShadowColor((GXColor){128, 128, 128, 255}) {
+      mShadowColor(GXColor{128, 128, 128, 255}) {
 
     for (int i = 0; i < EModel_Max; i++) {
         mpModels[i] = NULL;

@@ -110,9 +110,9 @@ void RPGrpModelRfl::Configure() {
 #if defined(VERSION_RSPE01_01)
     GetScnRfl()->SetLightSetIdx(LIGHT_SET_IDX);
     GetScnRfl()->SetFogIdx(FOG_IDX);
-    GetScnRfl()->SetAmbientColor((GXColor){255, 255, 255, 255});
+    GetScnRfl()->SetAmbientColor(GXColor{255, 255, 255, 255});
 #endif
-    mBrightnessColor = (GXColor){255, 255, 255, 255};
+    mBrightnessColor = GXColor{255, 255, 255, 255};
 
     InternalCalc();
 }
@@ -321,7 +321,7 @@ void RPGrpModelRfl::DrawGX(const RFLCharModel* pModel, u32 diffMask,
             // alpha 0 adds up the lights, as the strength of the light maps.
             // An ambient alpha of 255 gives the full strength at once.
             if (mMaterialType == MaterialType_NoSceneLight) {
-                ambColor = (GXColor){0, 0, 0, 255};
+                ambColor = GXColor{0, 0, 0, 255};
             }
 
             lightMask = diffMask;
@@ -346,7 +346,7 @@ void RPGrpModelRfl::DrawGX(const RFLCharModel* pModel, u32 diffMask,
                           GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
 
             GXSetChanAmbColor(GX_COLOR0A0, ambColor);
-            GXSetChanMatColor(GX_COLOR0A0, (GXColor){255, 255, 255, 255});
+            GXSetChanMatColor(GX_COLOR0A0, GXColor{255, 255, 255, 255});
 
             GXSetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
 
@@ -492,7 +492,7 @@ void RPGrpModelRfl::DrawGX(const RFLCharModel* pModel, u32 diffMask,
                                GX_LO_COPY);
             }
 
-            GXSetTevKColor(GX_KCOLOR3, (GXColor){0, 0, 0, mOutputAlpha});
+            GXSetTevKColor(GX_KCOLOR3, GXColor{0, 0, 0, mOutputAlpha});
             RFLDrawOpaCore(mpCharModel, &sDrawCoreSetting);
         }
 

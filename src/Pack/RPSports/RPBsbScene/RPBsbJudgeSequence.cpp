@@ -48,7 +48,7 @@ static f32 sCpuPitchDelay = 80.0f;
 static f32 sPitchGuideDelay = 60.0f;
 
 static inline GXColor GetWhite() {
-    return (GXColor){255, 255, 255, 255};
+    return GXColor{255, 255, 255, 255};
 }
 
 /**

@@ -32,7 +32,7 @@ enum HBMAllocatorType {
 static MEMAllocator sAllocator;
 static MEMAllocator* spAllocator = &sAllocator;
 
-DECOMP_FORCEACTIVE(HBMBase_cpp, (GXColor){0, 0, 0, 255});
+DECOMP_FORCEACTIVE(HBMBase_cpp, GXColor{0, 0, 0, 255});
 
 void* HBMAllocMem(u32 size) {
     return MEMAllocFromAllocator(spAllocator, size);

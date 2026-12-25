@@ -14,7 +14,7 @@
 #include <climits>
 
 static inline GXColor GetWhite() {
-    return (GXColor){255, 255, 255, 255};
+    return GXColor{255, 255, 255, 255};
 }
 
 RPGolPhaseBase::~RPGolPhaseBase() {}

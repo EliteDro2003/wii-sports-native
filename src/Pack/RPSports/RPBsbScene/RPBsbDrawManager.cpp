@@ -125,7 +125,7 @@ void RPBsbDrawManager::OnConfigure() {
     pRenderer->Configure();
 
     pRenderer->GetView(EView_Main)->EnableFillBufferColor();
-    pRenderer->GetView(EView_Main)->SetClearColor((GXColor){0, 255, 0, 255});
+    pRenderer->GetView(EView_Main)->SetClearColor(GXColor{0, 255, 0, 255});
     pRenderer->GetView(EView_Text)->DisableSysCalc();
 
     SetScreenEnable(true, false);

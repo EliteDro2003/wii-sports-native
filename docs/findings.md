@@ -31,7 +31,9 @@ These tests use synthetic data in the byte order of the PC. No real game file ha
 | `s32` next to `int` as different overloads | They are the same type now | Keep one of them |
 | MSVC without `/Zc:__cplusplus` | `lang.h` takes it for C++98 and redefines `noexcept` | Add the option |
 | MSVC with `ALIGN` and `DECL_WEAK` | They use `__attribute__` | Not solved. Clang accepts them |
-| MSVC with `(GXColor){...}` | This is C, not C++ | Write `GXColor{...}`. Done in `g3d_rescommon.h` and `eggPostEffectBlur.h`. Still in 20 C++ files. One is `RPSportsWipeText3D.h` (`GetWhite`), which stops the three Bowling game flows with error C4576 |
+| MSVC with `(GXColor){...}` | This is C, not C++ | Write `GXColor{...}`. Done in all C++ files. `RFL_MakeTex.c` is C and keeps it |
+| `RPBoxGlove.cpp`, lines 979 to 990, with MSVC and Clang | A `case` jumps over variables that get a start value (error C2360) | Open. Put that `case` in its own braces |
+| MSVC with `HBMBase.cpp` | `HBMApi.h` and `HBMTypes.h` include other headers inside `extern "C"` (error C2894). MSVC gives up after 100 errors, so there may be more | Open. Move the includes outside |
 | `RPGolKCol.cpp` as 64-bit | Golf has its own copy of the collision loader, with pointers in 32 bits | Open. Do it like `RPUtlKclHeader::Set` |
 
 ## Compiles, but would crash or misbehave

@@ -138,7 +138,7 @@ TextureBuffer* ScreenEffectBase::captureEfb(BufferType type, bool alpha) const {
 
             if (alpha) {
                 getBuffer(type)->enableAlphaUpdate();
-                getBuffer(type)->setClearColor((GXColor){0, 0, 0, 0});
+                getBuffer(type)->setClearColor(GXColor{0, 0, 0, 0});
             }
 
 #line 171

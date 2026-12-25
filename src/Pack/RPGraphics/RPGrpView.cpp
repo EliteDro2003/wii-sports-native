@@ -32,7 +32,7 @@ RPGrpView::RPGrpView(u8 no)
       mDrawScene(0),
       mFlags(EFlag_DrawEffect | EFlag_SysDraw | EFlag_SysCalc),
       mProjType(EProjType_Max),
-      mClearColor((GXColor){0, 0, 0, 255}),
+      mClearColor(GXColor{0, 0, 0, 255}),
       mpScreen(NULL),
       mpNext(NULL),
       mpScreenEffect(NULL) {}
@@ -310,7 +310,7 @@ bool RPGrpView::Clipper::Clip(const RPGrpScreen* pScreen,
 RPGrpView::ScreenEffect::ScreenEffect() {
     mColorMultiply = EGG::DrawGX::WHITE;
     mColorAdd = EGG::DrawGX::BLACK;
-    mColorBlend = (GXColor){0, 0, 0, 0};
+    mColorBlend = GXColor{0, 0, 0, 0};
 
     mBlurOffset = 1.2f;
     mBlurAlpha = 0;
@@ -411,7 +411,7 @@ void RPGrpView::ScreenEffect::Draw(const RPGrpScreen* pScreen) {
             // Draw the result over the whole screen
             PSMTXScale(proj, pScreen->GetWidth(), pScreen->GetHeight(), 1.0f);
             pEffectCapture->load(GX_TEXMAP0);
-            GXColor color = (GXColor){255, 255, 255, mBlurAlpha};
+            GXColor color = GXColor{255, 255, 255, mBlurAlpha};
             EGG::DrawGX::DrawScreenTexture(proj, color);
 
             pScreenBackup->free();

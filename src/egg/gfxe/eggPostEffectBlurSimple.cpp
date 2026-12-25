@@ -12,7 +12,7 @@ void PostEffectBlurSimple::reset() {
     mOffset = 1.0f;
     mAlpha = 128;
     mTevScale = GX_CS_SCALE_4;
-    mColor = (GXColor){255, 255, 255, 255};
+    mColor = GXColor{255, 255, 255, 255};
     mUseMask = true;
     mBlendMode = cBlendMode_AddAlpha;
 }
