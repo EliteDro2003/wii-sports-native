@@ -3,6 +3,13 @@
 #include <cstdio>
 #include <cstdlib>
 
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+// Start of the program in memory, made by the linker
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+
 namespace {
 
 struct Block {
@@ -50,6 +57,13 @@ void PortAddressRegister(const void* pBase, size_t size) {
 
     // At least one unused address, so that the end belongs to one block only
     sNextAddress = (address + rBlock.size + 32) / 32 * 32;
+}
+
+void PortAddressRegisterProgram() {
+    const u8* pBase = reinterpret_cast<const u8*>(&__ImageBase);
+    const IMAGE_NT_HEADERS* pHeaders =
+        reinterpret_cast<const IMAGE_NT_HEADERS*>(pBase + __ImageBase.e_lfanew);
+    PortAddressRegister(pBase, pHeaders->OptionalHeader.SizeOfImage);
 }
 
 u32 PortAddressFromPointer(const void* pPtr) {

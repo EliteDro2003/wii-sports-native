@@ -6,30 +6,31 @@ This is a comparison of source code. The headers of both sides were compiled wit
 
 ## Built and linked, 2026-12-25
 
-`python tools/aurora_build.py` downloads this commit and builds it with MSVC as 64-bit Release, with Aurora's option for the Wii (`AURORA_RVL`). It took about 3 minutes and needed no change in Aurora. The result is in `build/aurora-64`, outside of git. CMake downloads finished programs of Dawn, SDL3 and nod. There is no such Dawn for 32-bit, so the port runs as 64-bit when it uses Aurora.
+`python tools/aurora_build.py` downloads this commit and builds it with MSVC as 64-bit Release, with Aurora's option for the Wii (`AURORA_RVL`). It took about 3 minutes and needed no change in Aurora. Then it makes one DLL of it, `build/aurora-dll/aurora.dll`, because the game replaces `operator new`, see [findings.md](findings.md). The result is in `build/aurora-64`, outside of git. CMake downloads finished programs of Dawn, SDL3 and nod. There is no such Dawn for 32-bit, so the port runs as 64-bit when it uses Aurora.
 
 `python tools/link_check.py --aurora` links the whole source with it. The list is in `build/64-Release/missing_aurora.txt`.
 
 | | Missing symbols |
 | --- | --- |
 | Without Aurora | 396 |
-| With Aurora | 186 |
+| With Aurora, first link | 186 |
+| With Aurora as a DLL and the small platform parts | 84 |
 
-Aurora gives 210 names, and all of them come from its own libraries. Nothing is defined twice. These are the 186:
+Aurora gives 210 names, and all of them come from its own libraries. Nothing is defined twice. These were the 186:
 
 | Part | Count | What to do |
 | --- | --- | --- |
-| Sound: AX, AXFX, AI | 51 | Silent functions first, a mixer later |
+| Sound: AX, AXFX, AI | 51 | Done without sound, `src/port/PortSound.cpp`. The mixer comes later |
 | Save data: NAND, ESP, VF | 30 | Files on the PC |
-| Rest of OS | 25 | Memory areas (8), system font (4), errors and reports (6), reset and power (4), three others |
-| Math under another name | 19 | Small functions that call `C_MTXConcat` and so on |
+| Rest of OS | 25 | Done, `PortSystem.cpp` and `PortFont.cpp` |
+| Math under another name | 19 | Done, `PortMath.cpp` |
 | Message board: NWC24, WENC | 13 | Leave out if the callers allow it |
 | Screen timing: VI | 11 | Has to fit the frame loop of Aurora |
 | Pairing and Mii data: WPAD, KPAD | 11 | |
-| Rest of GX | 10 | `WGPIPE` (28 files) is the hard one, see "The graphics pipe". Most of the others can be empty |
-| Settings: SC | 7 | Fixed answers |
+| Rest of GX | 10 | `WGPIPE` (28 files) is the hard one, see "The graphics pipe". Most of the others can be empty. Four screen modes such as `GXNtsc480IntDf` came back with the DLL, which cannot give variables to the game |
+| Settings: SC | 7 | Done, fixed answers in `PortSystem.cpp` |
 | Game data | 5 | From the player's disc |
-| Processor: BASE | 4 | Can be almost empty |
+| Processor: BASE | 4 | Done, `PortSystem.cpp` |
 
 A small program with our headers and `PortThread.cpp` ran with the libraries. The clock of Aurora has the speed that `OS_TIME_SPEED` expects, the date is right, 20 alarms of 10 ms took 200 ms, and a `GXTexObj` gave back what was put in. No window was opened and nothing was drawn.
 

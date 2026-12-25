@@ -13,7 +13,8 @@ This is a source port, not a static recompilation.
 ## State
 
 - The source is imported from the decompilation at `4c655feb`. The shared headers are changed for the PC, see below.
-- CMake with MSVC compiles Bowling and `RPUtility`. The whole source compiles too, as 32-bit and 64-bit, except two files that need data from the disc. It does not link: 396 symbols are missing, and 391 of them are Wii SDK. The platform code has threads, mutexes, messages, alarms and interrupts (`src/port/PortThread.cpp`). The rest is missing.
+- CMake with MSVC compiles Bowling and `RPUtility`. The whole source compiles too, as 32-bit and 64-bit, except two files that need data from the disc. It does not link: with Aurora, 84 symbols are missing (290 without it). `src/port` has threads, memory, settings, math, a system font and sound without a mixer. Missing are the screen, the graphics pipe, save data and pairing.
+- The first game code runs: heaps, the system font and the voices of the sound library, in a test program. The game itself has not started yet.
 - `RPUtility` and Bowling: all 99 files pass the compile check as 32-bit and as 64-bit. Of the other folders, only a few files are checked.
 - [docs/findings.md](docs/findings.md) lists what works and what does not, with the evidence. Keep it up to date.
 - [docs/port_notes.md](docs/port_notes.md) lists what was copied, what was left out and why, and the task list. [docs/code_map.md](docs/code_map.md) explains the game code.
@@ -23,7 +24,7 @@ This is a source port, not a static recompilation.
 1. Run `python tools/clang_check.py`. It should print the numbers in the next section. `--bits 32 -j 6` and `--bits 64 -j 6` can run at the same time.
 2. Replace the code in Bowling that depends on the Wii's object layout, see Traps. `RPBowCtrl.cpp`, the camera of the game flows, the sound object, the pin and the ball are done. Next: the other open items in `docs/findings.md`.
 3. Load the data of `RPSndStaticMgr.cpp` and `RPSportsStrapArchive.cpp` from the player's disc. They are the only files that do not compile.
-4. Make it link. `python tools/link_check.py --others` links the whole source and lists what is missing. `python tools/aurora_build.py` builds Aurora once, and then `python tools/link_check.py --aurora` links the source with it: 186 symbols are missing. Next: write the platform code with Aurora, see [docs/aurora.md](docs/aurora.md). At the start it has to register all game memory with `PortAddressRegister`: the arenas, and static data that display lists or the sound DSP use, and all memory with models, textures or effects. [docs/sdk_functions.md](docs/sdk_functions.md) lists the SDK functions it needs. `tools/sdk_list.py` writes that list.
+4. Make it link. `python tools/link_check.py --others` links the whole source and lists what is missing. `python tools/aurora_build.py` builds Aurora once, and then `python tools/link_check.py --aurora` links the source with it: 84 symbols are missing. Next: `WGPIPE`, the rest of GX and the screen timing (VI), see [docs/aurora.md](docs/aurora.md). The arenas and the data of the program are registered with `PortAddressRegister` when the game asks for its memory. Any other memory with models, textures, effects or sound has to be registered too. [docs/sdk_functions.md](docs/sdk_functions.md) lists the SDK functions it needs. `tools/sdk_list.py` writes that list.
 
 ## Compile check, 2026-12-24
 
@@ -50,6 +51,8 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **MSVC needs `/Zc:__cplusplus`.** Without it, `lang.h` takes the compiler for C++98 and redefines `noexcept`. `ALIGN` must stand in front of a declaration, MSVC accepts it nowhere else.
 - **Do not store pointers in the data of a file.** They do not fit on 64-bit. Keep the offsets, and put pointers in a separate struct when loading, as `RPUtlKclFile` and `RPUtlKclHeader` do. If the file has a slot of 4 bytes for a pointer, use `port/PortAddress.h`.
 - **Only one thread of the game runs at a time,** as on the Wii, and threads change only inside of OS functions. A loop that waits for an interrupt needs `OSYieldThread()`. Threads of other libraries, such as the callbacks of Aurora, must not call the game or the OS. They use `PortInterruptPost` (`port/PortInterrupt.h`).
+- **Aurora has to stay a DLL.** The game replaces `operator new` with its own heaps. When Aurora was linked into the program, it stopped before `main`, because the heaps did not exist yet. The same is true for any other C++ library. Port code must not use `operator new` either.
+- **`windows.h` does not go together with the WPAD, KPAD and SC headers.** They define `INT32` in another way. Use one of them per file.
 - **All game data is big-endian.** NW4R, EGG and the game read it in place through structs. This will touch most loaders, and a compile check cannot find it.
 - **`clang-tidy --allow-no-checks` does nothing when no check is on, and still exits with 0.** The script tests itself with a deliberate error first. Keep that.
 
@@ -108,3 +111,4 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-25 (file structs):** fixed `ResTexPlttInfoData`, the texture patterns and the five structs of the effect files. Compared all class layouts at both sizes to find them. Both sizes compile and link as before. Tested with synthetic files.
 - **2026-12-25 (threads):** wrote the 31 functions for threads, mutexes, messages, alarms and interrupts, the first platform code. 396 symbols are missing now, 391 of them Wii SDK. Tested alone at both sizes. No game code has run on it yet.
 - **2026-12-25 (Aurora built):** `tools/aurora_build.py` builds Aurora as 64-bit, and `tools/link_check.py --aurora` links the source with it. 186 symbols are missing, sorted in `docs/aurora.md`. No window, no drawing yet.
+- **2026-12-25 (small platform parts):** wrote the 106 simple functions: math, settings, processor, the rest of OS, and sound without a mixer. Aurora is a DLL now, because it got its memory from the heaps of the game. 84 symbols are missing with Aurora, 290 without. Heaps, system font and voices of the game ran in a test.

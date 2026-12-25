@@ -21,6 +21,12 @@
 void PortAddressRegister(const void* pBase, size_t size);
 
 /**
+ * @brief Gives the data of the program its addresses
+ * @details Some buffers of the game are variables, not blocks of a heap.
+ */
+void PortAddressRegisterProgram();
+
+/**
  * @brief Gets the address of a pointer, or 0 for NULL
  * @details Stops the program if the pointer is not in registered memory.
  */
