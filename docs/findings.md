@@ -24,7 +24,7 @@ What works and what does not in the native version, with the evidence. Update it
 | Fonts, texture palettes (TPL) and the header of the Golf collision: the file stays as it is | Same test, with small synthetic files, each loaded twice. The search for Golf collisions was not run |
 | `port/PortAddress.h`: addresses with 32 bits for game memory | Same test, with two blocks, and with the sample positions of `snd_AxVoice.cpp` |
 
-These tests use synthetic data in the byte order of the PC. The test programs are not in the repository. For real game files, see the last section.
+These tests use synthetic data in the byte order of the PC. The test programs are not in the repository. For real game files, see "The game starts" and the sections after it.
 
 ## Does not work
 
@@ -139,7 +139,7 @@ The linker finds only names. It does not find code that reads the Wii's hardware
 
 ## Not tried yet
 
-- Playing a sport
+- Playing a whole game of a sport
 - A Mii from a Wii. The database of the port has the byte order of the PC, so a `RFL_DB.dat` from a Wii cannot be read
 
 ## Threads and interrupts, 2026-12-25
@@ -260,7 +260,7 @@ Bowling with one guest Mii loads and shows the lane. One hidden run stood at "St
 | Lane, pins, ball racks, seats, people in the background, reflections, shadows | Shown |
 | Score sheet, pin display, aiming line, help texts | Shown |
 | Miis in the scene | **Much too dark.** Clothes and skin are nearly black. Not looked into |
-| Throwing a ball | Not tried. The test can only press buttons and move the pointer |
+| Throwing a ball | Works since the next section |
 | Two to four players, Pro balls, the three training games | Not tried |
 
 **Errors found and fixed, in the order of the crashes:**
@@ -283,5 +283,26 @@ Bowling with one guest Mii loads and shows the lane. One hidden run stood at "St
 **Open:**
 
 - The prototypes were compared by a script that only knows simple types. It finds a wrong order, but not two swapped arguments of the same type.
-- The physics were not checked. The collision files load, but no ball has rolled.
 - Nothing was compared with a Wii.
+
+## The first throws, 2026-12-25
+
+A step for `--play` can have three more numbers now: the acceleration that the remote measures, in G. Between two steps the value changes evenly. Without the numbers the remote lies flat. `tools/bowling_steps.py` writes the steps for a swing of the arm.
+
+| What | Result |
+| --- | --- |
+| Swing, walk of the player, release | Works. The game measured 2.9 G for a swing made with 3 G |
+| Straight throw (`--turn 0`) | The ball rolls straight. 9 pins fell in one run and 8 in another |
+| Throw with a push to the side (`--turn 0.4`) | The game measured a twist of 0.18 and gave the ball a spin. As the second throw it passed the pin that was left |
+| Fallen pins, sweeper, replay, "9 pins", score sheet, pin display, second throw | Shown |
+| A whole game, strikes and spares, left hand, two to four players, training games | Not tried |
+
+**Error found and fixed:** a straight ball curved into the gutter by itself. `RPSportsUtlModelRigid::CalcContact` returns early when the push is zero, and the original does not set its results then. The callers add them to the speed and the spin of the ball, so the ball got what was on the stack. The results are zero now. It only happens when the push is exactly zero. The scripted swing does that, a real remote hardly ever. What a Wii gets in this case is not known.
+
+**Checks:** 855 files compile as 32-bit and 64-bit, and nothing is missing with Aurora. The Debug build compiles. Clang: only the two known files have errors. The older tests pass.
+
+**Open:**
+
+- The number of fallen pins was not compared with a Wii.
+- The same steps gave 9 and 8 pins. The steps go by the clock and not by the frame, so the swing is a little different in each run. This is the likely reason, but it was not proven.
+- The swing is computed. No real remote was used, and all runs were hidden.

@@ -52,6 +52,7 @@ Things in Wii Sports that a player was never meant to see, or would not notice: 
 | The second flash of a strong punch in a boxing match is always yellow. It should be blue or red | [RPBoxEffect.cpp](../src/Pack/RPSports/RPBoxScene/RPBoxEffect.cpp) |
 | Golf: when the ball falls into water, the error of the CPU depends on a loop counter that happens to be left in the processor | [RPGolClubManager.cpp](../src/Pack/RPSports/RPGolScene/RPGolClubManager.cpp) |
 | Bowling: the push that a spinning ball gives a pin depends on where the ball is on the lane | [RPBowCollisionLane.cpp](../src/Pack/RPSports/RPBowScene/RPBowCollisionLane.cpp) |
+| Bowling: a throw without any twist at all, which a hand hardly manages, adds unset memory to the speed and spin of the ball. In the PC version it curved into the gutter until this was fixed. Not tried on a Wii | [RPUtlModelRigid.cpp](../src/Pack/RPUtility/RPUtlModelRigid.cpp) |
 | Bowling: the error sound plays when you turn too far to the left, but not to the right | [RPBowCtrl.cpp](../src/Pack/RPSports/RPBowScene/RPBowCtrl.cpp) |
 | Bowling training: the pins on the lanes next to yours are 0.76 units beside their obstacles in every second stage | [RPBowSequenceChallenge.cpp](../src/Pack/RPSports/RPBowScene/RPBowSequenceChallenge.cpp) |
 | Even the hidden debug menu has a bug: turned down far enough, the number of the last stage never comes back | RPBowScene.cpp |

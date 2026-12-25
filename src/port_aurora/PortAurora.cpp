@@ -36,12 +36,15 @@ public:
         return mSample;
     }
 
-    void Set(unsigned int buttons, float x, float y) {
+    void Set(unsigned int buttons, float x, float y, const float acc[3]) {
         const std::lock_guard lock(mMutex);
         mSample.core.err = WPAD_ERR_NONE;
         mSample.core.dev = WPAD_DEV_CORE;
         mSample.core.button = static_cast<u16>(buttons);
-        mSample.core.accZ = 106; // Lies flat: 1 G
+        // The sensor has other axes than KPAD. It ends at about 3.4 G
+        mSample.core.accX = Raw(-acc[0]);
+        mSample.core.accY = Raw(acc[2]);
+        mSample.core.accZ = Raw(-acc[1]);
         const bool valid = x >= -1.0f && x <= 1.0f && y >= -1.0f && y <= 1.0f;
         mSample.pointer = {x, y, valid};
         mSample.synthesizedPointer = true;
@@ -49,6 +52,11 @@ public:
     }
 
 private:
+    static s16 Raw(float acc) {
+        const float raw = acc * 106.0f;
+        return static_cast<s16>(raw < -360.0f ? -360.0f : raw > 360.0f ? 360.0f : raw);
+    }
+
     std::mutex mMutex;
     aurora::wpad::ChannelSample mSample;
 };
@@ -163,12 +171,13 @@ void PortAuroraPublish(void) {
     aurora::gx::fifo::publish();
 }
 
-void PortAuroraSetRemote(unsigned int buttons, float x, float y) {
+void PortAuroraSetRemote(unsigned int buttons, float x, float y,
+                         const float acc[3]) {
     const bool first = sRemote == nullptr;
     if (first) {
         sRemote = std::make_shared<TestRemote>();
     }
-    sRemote->Set(buttons, x, y);
+    sRemote->Set(buttons, x, y, acc);
     if (first) {
         aurora::wpad::set_channel_provider(0, sRemote);
     }

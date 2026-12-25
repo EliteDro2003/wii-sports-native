@@ -443,9 +443,8 @@ void RPSportsUtlModelRigid::ApplyContact(const EGG::Vector3f& rPoint,
  * @details The part of the push along the line from the point to the center
  * moves the body. The rest turns it.
  *
- * @param[out] pLinVel Velocity change, not set if rVel is about zero
- * @param[out] pAngVel Spin change around the axes of the body, also not set
- * then
+ * @param[out] pLinVel Velocity change, zero if rVel is about zero
+ * @param[out] pAngVel Spin change around the axes of the body, also zero then
  * @param rPoint Point of the push
  * @param rVel Push
  * @param linRate Share of the push that moves the body
@@ -468,6 +467,10 @@ void RPSportsUtlModelRigid::CalcContact(EGG::Vector3f* pLinVel,
     dir.normalise();
     bool zero = dir.squaredLength() <= FLT_EPSILON;
     if (zero) {
+        // @bug The original leaves the results unset, and all callers use them.
+        // A throw without any twist got what was on the stack as speed and spin
+        *pLinVel = EGG::Vector3f::zero;
+        *pAngVel = EGG::Vector3f::zero;
         return;
     }
 
