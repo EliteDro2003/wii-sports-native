@@ -455,8 +455,8 @@ public:
 struct ResTexPlttInfoData {
     s32 nameTex;            // at 0x0
     s32 namePltt;           // at 0x4
-    ResTexData* pTexData;   // at 0x8
-    ResPlttData* pPlttData; // at 0xC
+    u32 texBound;           // at 0x8, a pointer to the texture on the Wii
+    u32 plttBound;          // at 0xC, a pointer to the palette on the Wii
     GXTexMapID mapID;       // at 0x10
     GXTlut tlutID;          // at 0x14
     GXTexWrapMode wrap_s;   // at 0x18
@@ -470,6 +470,7 @@ struct ResTexPlttInfoData {
     u8 PADDING_0x32;        // at 0x32
     u8 PADDING_0x33;        // at 0x33
 };
+static_assert(sizeof(ResTexPlttInfoData) == 0x34, "The file has this layout");
 
 class ResTexPlttInfo : public ResCommon<ResTexPlttInfoData> {
 public:

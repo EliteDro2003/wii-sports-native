@@ -2,6 +2,8 @@
 #define NW4R_EF_RES_EMITTER_H
 #include <nw4r/types_nw4r.h>
 
+#include <port/PortAddress.h>
+
 #include <nw4r/ef/ef_res_animcurve.h>
 #include <nw4r/ef/ef_types.h>
 #include <nw4r/ef/emform/ef_emform.h>
@@ -295,8 +297,8 @@ struct EmitterDesc {
 
 struct EmitterResource {
 private:
-    char* name;     // at 0x0
-    u32 headersize; // at 0x4
+    u32 nameAddress; // at 0x0, see PortAddress.h
+    u32 headersize;  // at 0x4
 
 public:
     /******************************************************************************
@@ -313,7 +315,10 @@ public:
     }
 
     const char* GetName() const {
-        return name;
+        return static_cast<const char*>(PortPointerFromAddress(nameAddress));
+    }
+    void SetName(const char* pName) {
+        nameAddress = PortAddressFromPointer(pName);
     }
 
     EmitterDrawSetting* GetEmitterDrawSetting() {
@@ -413,6 +418,7 @@ public:
         }
     }
 };
+static_assert(sizeof(EmitterResource) == 0x8, "The file has this layout");
 
 class ResEmitter {
 private:

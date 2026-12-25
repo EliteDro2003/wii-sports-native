@@ -67,11 +67,14 @@ The compile check cannot find these. They come from code that assumes the object
 | `RPBowLaneGetStandingPins` | Returned `RPBowPinBits`, but the callers declare `PinStatus`. MSVC puts the return type into the symbol name | Fixed. It returns `PinStatus`, and `RPBowPinBits` is gone. The MSVC symbols of the function and its four callers match |
 | `RPUtlDohCollision.cpp`, `RPUtlKclOwner` | Expects a pointer at offset `0x44` of another object | Open |
 | `RPBowLaneCollision.h`, `RPBowPinHitState` and `RPBowBallView` | Described the pin and the ball with fixed padding | Fixed. Both are gone |
-| `ef_res_emitter.h`, `EmitterResource` | File struct with a `char*`, so its size changes on 64-bit | Open |
-| `g3d_resmat.h`, `ResTexPlttInfoData` | File struct with two pointers. It has 52 bytes in the file and 64 on 64-bit, so the second texture of a material is read at the wrong place | Open. Found while matching the headers with Aurora |
+| Effect files: `EmitterResource`, `TextureData`, `ParticleParameterDesc`, `EffectProject`, `TextureProject` | File structs with pointers, so all five had another size on 64-bit | Fixed. Pointers are numbers of `port/PortAddress.h`. The two projects are objects outside of the file (`port/PortSideData.h`) and point to `ProjectData` in it |
+| `g3d_resmat.h`, `ResTexPlttInfoData` | File struct with two pointers, 64 bytes on 64-bit and 52 in the file. The second texture of a material was read at the wrong place | Fixed. The code only asked whether they are set, so the fields are flags now |
+| `g3d_resanmtexpat.cpp`, texture patterns | Used slots of 4 bytes in the file as arrays of `ResTex` and `ResPltt`, which hold a pointer | Fixed. The slots hold numbers of `port/PortAddress.h` |
 | `g3d_resmat.h`, `ResMatData` | Had the texture and palette objects inside the file data. Those of Aurora are larger | Fixed. They are outside of the file, see `port/PortSideData.h`. A `static_assert` checks the offsets behind them |
 | `eggShadowTexture.cpp:220` | Calculates with a `void*`. MSVC accepts it, Clang does not | Open |
 | All loaders | Game data is big-endian and is read in place | Open |
+
+**Other file structs with pointers, 2026-12-25:** MSVC printed the layout of every class in every source file (`/d1reportAllClassLayout`) as 32-bit and as 64-bit. About 570 plain structs change size. Going through the names, only the ones above describe file data, and the rest are objects in memory. A search for arrays of pointers in file data found only the texture patterns. The fixed structs have a `static_assert`. The code was tested with small files made for the test, at both sizes. No real game file was loaded.
 
 To find candidates in Bowling and `RPUtility`: `git grep -nE "u8 _[0-9A-F]+\[0x"`.
 

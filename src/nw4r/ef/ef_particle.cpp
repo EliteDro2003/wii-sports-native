@@ -1,5 +1,7 @@
 #include <nw4r/ef.h>
 
+#include <port/PortAddress.h>
+
 #include <cmath>
 
 namespace nw4r {
@@ -44,7 +46,8 @@ void ParticleParameter::Initialize(ParticleParameterDesc* pDesc,
     }
 
     for (i = 0; i < TEX_LAYER_MAX; i++) {
-        mTexture[i] = pDesc->mTexture[i];
+        mTexture[i] = static_cast<TextureData*>(
+            PortPointerFromAddress(pDesc->textureAddress[i]));
         mTextureScale[i] = pDesc->textureScale[i];
         mTextureRotate[i] = pDesc->textureRotate[i];
         mTextureTranslate[i] = pDesc->textureTranslate[i];
