@@ -252,27 +252,65 @@ void ResShp::Terminate() {
     DisableSetArray(GX_VA_TEX7);
 }
 
+namespace {
+
+u32 ReadBE32(const u8* pSrc) {
+    return static_cast<u32>(pSrc[0]) << 24 | pSrc[1] << 16 | pSrc[2] << 8 |
+           pSrc[3];
+}
+
+/**
+ * Sends a part of the pre-primitive list. The list has the address of each
+ * vertex array as a number of 32 bits (see port/PortAddress.h). Aurora needs the
+ * real address and the size, and that does not fit into the list.
+ */
+void SendPrePrimDL(const ResShp& rShp, const u8* pDL, u32 start, u32 size) {
+    const u32 arrayStart = offsetof(ResPrePrimDL, dl.array);
+    const u32 arrayEnd = offsetof(ResPrePrimDL, dl.PADDING_0xC2);
+    if (size < arrayEnd) {
+        OSPanic(__FILE__, __LINE__, "pre-primitive list has only %u bytes", size);
+    }
+
+    PortAuroraWrite(pDL + start, arrayStart - start);
+
+    for (int i = 0; i < GX_POS_MTX_ARRAY - GX_VA_POS; i++) {
+        const u8* pCmd = pDL + arrayStart + i * (GX_CP_CMD_SZ * 2);
+        if (pCmd[0] != GX_FIFO_CMD_LOAD_CP_REG) {
+            continue; // DisableSetArray
+        }
+
+        const GXAttr attr = static_cast<GXAttr>(GX_VA_POS + i);
+        u32 dataSize;
+        if (attr == GX_VA_POS) {
+            dataSize = rShp.GetResVtxPos().GetDataSize();
+        } else if (attr == GX_VA_NRM) {
+            dataSize = rShp.GetResVtxNrm().GetDataSize();
+        } else if (attr < GX_VA_TEX0) {
+            dataSize = rShp.GetResVtxClr(attr - GX_VA_CLR0).GetDataSize();
+        } else {
+            dataSize = rShp.GetResVtxTexCoord(attr - GX_VA_TEX0).GetDataSize();
+        }
+
+        const u32 address = ReadBE32(pCmd + 2);
+        const u8 stride = pCmd[GX_CP_CMD_SZ + 5];
+        ::GXSetArray(attr, PortPointerFromAddress(address), dataSize, stride,
+                     GX_ARRAY_LE);
+    }
+
+    PortAuroraWrite(pDL + arrayEnd, size - arrayEnd);
+    PortAuroraPublish();
+}
+
+} // namespace
+
 void ResShp::CallPrePrimitiveDisplayList(bool sync, bool cacheIsSame) const {
     // TODO(kiwi) Should be non-const, and initialized by value
     const ResTagDL& rTag = GetPrePrimDLTag();
 
-    if (cacheIsSame) {
-        if (sync) {
-            GXCallDisplayList(const_cast<u8*>(rTag.GetDL() + 32),
-                              rTag.GetCmdSize() - 32);
-        } else {
-            GXFastCallDisplayList(const_cast<u8*>(rTag.GetDL() + 32),
-                                  rTag.GetCmdSize() - 32);
-        }
-
-        return;
-    }
-
     if (sync) {
-        GXCallDisplayList(const_cast<u8*>(rTag.GetDL()), rTag.GetCmdSize());
-    } else {
-        GXFastCallDisplayList(const_cast<u8*>(rTag.GetDL()), rTag.GetCmdSize());
+        GXFlush();
     }
+    SendPrePrimDL(*this, rTag.GetDL(), cacheIsSame ? 32 : 0, rTag.GetCmdSize());
 }
 
 void ResShp::CallPrimitiveDisplayList(bool sync) const {

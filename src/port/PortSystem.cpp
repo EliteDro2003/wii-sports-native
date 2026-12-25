@@ -1,4 +1,6 @@
 #include <port/PortAddress.h>
+#include <port/PortInterrupt.h>
+#include <port/PortVideo.h>
 
 #include <revolution/BASE.h>
 #include <revolution/OS.h>
@@ -9,6 +11,12 @@
 
 // Small parts of the Wii SDK: the memory of the console, settings, error reports,
 // reset and power, and special registers of the processor.
+
+extern "C" {
+__declspec(dllimport) void* __stdcall GetCurrentProcess(void);
+__declspec(dllimport) int __stdcall TerminateProcess(void* process,
+                                                     unsigned int code);
+}
 
 namespace {
 
@@ -59,15 +67,33 @@ OSErrorHandler sErrorHandlers[OS_ERROR_MAX];
 OSStateCallback spResetCallback;
 OSStateCallback spPowerCallback;
 
+void Exit();
+
 u32 sMsr;
 
 // The destructors of the game must not run: its threads still exist
 void Exit() {
+    PortVideoStop();
     std::fflush(NULL);
-    std::_Exit(0);
+
+    // Not _Exit: the DLLs would clean up after each other in the wrong order,
+    // and Direct3D's shader compiler stops the program there
+    TerminateProcess(GetCurrentProcess(), 0);
+}
+
+void RunPowerCallback(void*) {
+    if (spPowerCallback != NULL) {
+        spPowerCallback();
+    } else {
+        Exit();
+    }
 }
 
 } // namespace
+
+void PortSystemPowerButton(void) {
+    PortInterruptPost(RunPowerCallback, NULL);
+}
 
 extern "C" {
 

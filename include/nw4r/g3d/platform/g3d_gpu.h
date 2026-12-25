@@ -3,6 +3,7 @@
 #include <nw4r/types_nw4r.h>
 
 #include <nw4r/math.h>
+#include <nw4r/ut/ut_Color.h>
 
 #include <revolution/GX.h>
 
@@ -96,11 +97,11 @@ inline void GDSetChanCtrlLightOff(GXChannelID chan, u32 param, u32 lightMask) {
 }
 
 inline void GDSetChanAmbColor(GXChannelID chan, GXColor color) {
-    LoadXFCmd(GX_XF_REG_AMBIENT0 + chan, *reinterpret_cast<u32*>(&color));
+    LoadXFCmd(GX_XF_REG_AMBIENT0 + chan, ut::Color(color).ToU32());
 }
 
 inline void GDSetChanMatColor(GXChannelID chan, GXColor color) {
-    LoadXFCmd(GX_XF_REG_MATERIAL0 + chan, *reinterpret_cast<u32*>(&color));
+    LoadXFCmd(GX_XF_REG_MATERIAL0 + chan, ut::Color(color).ToU32());
 }
 
 } // namespace fifo

@@ -13,8 +13,8 @@ This is a source port, not a static recompilation.
 ## State
 
 - The source is imported from the decompilation at `4c655feb`. The shared headers are changed for the PC, see below.
-- CMake with MSVC compiles Bowling and `RPUtility`. The whole source compiles too, as 32-bit and 64-bit, except two files that need data from the disc. It does not link: with Aurora, 84 symbols are missing (290 without it). `src/port` has threads, memory, settings, math, a system font and sound without a mixer. Missing are the screen, the graphics pipe, save data and pairing.
-- The first game code runs: heaps, the system font and the voices of the sound library, in a test program. The game itself has not started yet.
+- CMake with MSVC compiles Bowling and `RPUtility`. The whole source compiles too, as 32-bit and 64-bit, except two files that need data from the disc. It does not link: with Aurora, 59 symbols are missing (270 without it). `src/port` has threads, memory, settings, math, a system font, sound without a mixer, the graphics pipe and screen timing. Missing are save data, the message board and pairing.
+- The first game code draws: a test program runs `RPSysSystem::initialize` and the frame loop of the game, and shows shapes and text in a window at 59.94 frames per second. No scene of the game has started yet.
 - `RPUtility` and Bowling: all 99 files pass the compile check as 32-bit and as 64-bit. Of the other folders, only a few files are checked.
 - [docs/findings.md](docs/findings.md) lists what works and what does not, with the evidence. Keep it up to date.
 - [docs/port_notes.md](docs/port_notes.md) lists what was copied, what was left out and why, and the task list. [docs/code_map.md](docs/code_map.md) explains the game code.
@@ -52,13 +52,16 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **Do not store pointers in the data of a file.** They do not fit on 64-bit. Keep the offsets, and put pointers in a separate struct when loading, as `RPUtlKclFile` and `RPUtlKclHeader` do. If the file has a slot of 4 bytes for a pointer, use `port/PortAddress.h`.
 - **Only one thread of the game runs at a time,** as on the Wii, and threads change only inside of OS functions. A loop that waits for an interrupt needs `OSYieldThread()`. Threads of other libraries, such as the callbacks of Aurora, must not call the game or the OS. They use `PortInterruptPost` (`port/PortInterrupt.h`).
 - **Aurora has to stay a DLL.** The game replaces `operator new` with its own heaps. When Aurora was linked into the program, it stopped before `main`, because the heaps did not exist yet. The same is true for any other C++ library. Port code must not use `operator new` either.
+- **Colors as one number are `0xRRGGBBAA`.** Do not cast the memory of a `GXColor` to `u32`, the PC has the other byte order. Use `ut::Color(color).ToU32()`.
+- **Write to the graphics pipe only through `port/PortPipe.h`** or the GX functions. Every `GXBegin` needs its `GXEnd`, or Aurora stops the program.
+- **The process ends with `TerminateProcess`,** after `PortVideoStop`. With `_Exit`, the shader compiler of Direct3D crashed.
 - **`windows.h` does not go together with the WPAD, KPAD and SC headers.** They define `INT32` in another way. Use one of them per file.
 - **All game data is big-endian.** NW4R, EGG and the game read it in place through structs. This will touch most loaders, and a compile check cannot find it.
 - **`clang-tidy --allow-no-checks` does nothing when no check is on, and still exits with 0.** The script tests itself with a deliberate error first. Keep that.
 
 ## Known hard parts
 
-- [Aurora](https://github.com/encounter/aurora) (MIT) covers 229 of the 422 SDK names: GX, DVD, the Wii Remote (without its speaker), math and the clock. It has no sound, no threads and no Wii save data. The threads are our own. Our GX and DVD headers match its types and parameters. Keep it so, because the linker does not notice a difference. Read [docs/aurora.md](docs/aurora.md) before you use it.
+- [Aurora](https://github.com/encounter/aurora) (MIT) covers 229 of the 422 SDK names: most of GX, DVD, the Wii Remote (without its speaker), math and the clock. It has no sound, no threads and no Wii save data. The threads are our own. Our GX and DVD headers match its types and parameters. Keep it so, because the linker does not notice a difference. Read [docs/aurora.md](docs/aurora.md) before you use it.
 - [SportsRecomp](https://github.com/Hottuck71/SportsRecomp) already runs the game as a static recompilation. Use it to compare behavior. It is GPL-3.0: take facts, not code, unless the owner chooses the GPL.
 - Two data files are missing on purpose (`rp_Static_sound.brsar.inc`, `strap.szs.inc`). They are game data. Load them from the player's disc.
 
@@ -112,3 +115,4 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-25 (threads):** wrote the 31 functions for threads, mutexes, messages, alarms and interrupts, the first platform code. 396 symbols are missing now, 391 of them Wii SDK. Tested alone at both sizes. No game code has run on it yet.
 - **2026-12-25 (Aurora built):** `tools/aurora_build.py` builds Aurora as 64-bit, and `tools/link_check.py --aurora` links the source with it. 186 symbols are missing, sorted in `docs/aurora.md`. No window, no drawing yet.
 - **2026-12-25 (small platform parts):** wrote the 106 simple functions: math, settings, processor, the rest of OS, and sound without a mixer. Aurora is a DLL now, because it got its memory from the heaps of the game. 84 symbols are missing with Aurora, 290 without. Heaps, system font and voices of the game ran in a test.
+- **2026-12-25 (graphics pipe and screen):** connected the graphics pipe to Aurora, wrote the rest of GX and the screen timing (VI). 59 symbols are missing with Aurora, 270 without. The start of the game's system and its frame loop ran, hidden and in a window, and the colors were compared. Fixed colors in the wrong byte order and `TextWriterBase::Printf`. Details and choices are in `docs/findings.md`.

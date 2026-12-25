@@ -39,7 +39,7 @@ template <typename T> f32 TextWriterBase<T>::Printf(const T* pStr, ...) {
 
     std::va_list args;
     va_start(args, pStr);
-    f32 width = VPrintf(pBuffer, args);
+    f32 width = VPrintf(pStr, args);
     va_end(args);
 
     return width;

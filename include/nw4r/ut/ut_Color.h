@@ -32,11 +32,17 @@ public:
     }
 
     Color& operator=(u32 color) {
-        ToU32ref() = color;
+        r = color >> 24;
+        g = color >> 16;
+        b = color >> 8;
+        a = color;
         return *this;
     }
     Color& operator=(const GXColor& rColor) {
-        *this = *reinterpret_cast<const u32*>(&rColor);
+        r = rColor.r;
+        g = rColor.g;
+        b = rColor.b;
+        a = rColor.a;
         return *this;
     }
 
@@ -47,19 +53,14 @@ public:
         return Color(ToU32() & color);
     }
 
-    u32& ToU32ref() {
-        return *reinterpret_cast<u32*>(this);
-    }
-    const u32& ToU32ref() const {
-        return *reinterpret_cast<const u32*>(this);
-    }
-
+    // The number is 0xRRGGBBAA. The bytes in memory are in the same order on the
+    // Wii, but not on a PC
     u32 ToU32() const {
-        return ToU32ref();
+        return static_cast<u32>(r) << 24 | g << 16 | b << 8 | a;
     }
 
     operator u32() const {
-        return ToU32ref();
+        return ToU32();
     }
 
     // clang-format off

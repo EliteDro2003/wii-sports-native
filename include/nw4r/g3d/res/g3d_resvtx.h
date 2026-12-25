@@ -219,6 +219,11 @@ public:
         return ref().size;
     }
 
+    // The array is the last part
+    u32 GetDataSize() const {
+        return ref().size - ref().toTexCoordArray;
+    }
+
     void* GetData() {
         return ofs_to_ptr<void>(ref().toTexCoordArray);
     }

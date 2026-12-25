@@ -8,7 +8,8 @@ extern "C" {
 #endif
 
 void GXBegin(GXPrimitive prim, GXVtxFmt fmt, u16 verts);
-static inline void GXEnd(void) {}
+// It does nothing on the Wii. Aurora starts to draw here
+void GXEnd(void);
 
 void GXSetLineWidth(u8 width, u32 offset);
 void GXSetPointSize(u8 size, u32 offset);

@@ -24,6 +24,14 @@ URL = "https://github.com/encounter/aurora.git"
 COMMIT = "f77492f74b0a81895511220bafa6bdc7e8bb9734"
 SOURCE = os.path.join(ROOT, "build", "aurora-src")
 BUILD = os.path.join(ROOT, "build", "aurora-64")
+GLUE = os.path.join(ROOT, "src", "port_aurora", "PortAurora.cpp")
+
+# The port has its own versions of these. The DLL gives them out as AuroraGX...
+RENAMED = {"GXInit", "GXCopyDisp", "GXDrawDone", "GXSetDrawDoneCallback"}
+# The same, but Aurora's do nothing. The game cannot use the variables of a DLL,
+# so the screen modes are in src/port/PortGraphics.cpp
+LEFT_OUT = {"GXSetDrawSync", "VIInit", "VIFlush", "VIGetTvFormat",
+            "GXNtsc480Int", "GXNtsc480IntDf", "GXMpal480IntDf", "GXPal528IntDf"}
 
 
 # Aurora declares it and uses it, but leaves it to the game. The one of the game is
@@ -61,11 +69,17 @@ def exports(env):
 
 def make_dll(env):
     os.makedirs(AURORA_DLL, exist_ok=True)
-    names = exports(env)
+    names = {n: f for n, f in exports(env).items() if n not in LEFT_OUT}
+    if lost := RENAMED - names.keys():
+        sys.exit(f"Aurora does not have {sorted(lost)} any more")
+    with open(GLUE, encoding="utf-8") as f:
+        glue = re.findall(r"^\w[\w ]*\b(PortAurora\w+)\(", f.read().split('extern "C" {')[1], re.M)
     with open(os.path.join(AURORA_DLL, "aurora.def"), "w", encoding="utf-8") as f:
         # Without DATA, a program could take the address of a jump for the variable
         f.write("LIBRARY aurora\nEXPORTS\n" +
-                "".join(f"    {n}{'' if is_function else ' DATA'}\n" for n, is_function in sorted(names.items())))
+                "".join(f"    {'Aurora' + n + '=' + n if n in RENAMED else n}{'' if is_function else ' DATA'}\n"
+                        for n, is_function in sorted(names.items())) +
+                "".join(f"    {n}\n" for n in sorted(glue)))
     with open(os.path.join(AURORA_DLL, "aurora.rsp"), "w", encoding="utf-8") as f:
         f.write("\n".join(f'"{n}"' for n in aurora_static_libraries()))
     folder = os.path.relpath(AURORA_DLL, ROOT)
@@ -74,9 +88,19 @@ def make_dll(env):
     code, text = run(["cl", "/nologo", "/c", "/O2", "/MD", f"/Fo{folder}/report.obj", f"{folder}/report.c"], env)
     if code:
         sys.exit(text)
+    # The glue uses headers of Aurora, so it needs the options of Aurora
+    code, text = run(["ninja", "-C", BUILD, "-t", "commands", "aurora_gx.lib"], env)
+    command = next((c for c in text.splitlines() if c.endswith("GXVert.cpp")), None)
+    if not command:
+        sys.exit("Aurora's build has no command for GXVert.cpp")
+    command = re.sub(r"/F[od]\S+", "", command.rsplit(" ", 1)[0])
+    command += (f' /I"{ROOT}\\include" /I"{SOURCE}\\lib" /Fo"{AURORA_DLL}\\glue.obj" "{GLUE}"')
+    done = subprocess.run(command, cwd=BUILD, env=env, shell=True, capture_output=True, text=True, errors="replace")
+    if done.returncode:
+        sys.exit(done.stdout[-3000:] + done.stderr[-3000:])
     log = os.path.join(AURORA_DLL, "link.log")
     code, text = run(["link", "/nologo", "/dll", "/incremental:no", f"/def:{folder}/aurora.def",
-                      f"/out:{folder}/aurora.dll", f"{folder}/report.obj", f"@{folder}/aurora.rsp"], env, log)
+                      f"/out:{folder}/aurora.dll", f"{folder}/report.obj", f"{folder}/glue.obj", f"@{folder}/aurora.rsp"], env, log)
     if code:
         sys.exit(text[-3000:] + f"\naurora.dll does not link, see {log}")
     variables = [n for n, is_function in sorted(names.items()) if not is_function]

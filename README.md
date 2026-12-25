@@ -3,7 +3,7 @@
 A planned native Windows version of **Wii Sports** (US Revision 1).
 It builds on the matching decompilation in [wii-sports-decompilation](https://github.com/EliteDro2003/wii-sports-decompilation), which started from [doldecomp/ogws](https://github.com/doldecomp/ogws).
 
-**Status: just started.** The source is copied from the decompilation. The code compiles with Visual Studio, except two files that need data from the disc. It does not link or run as a whole yet.
+**Status: just started.** The source is copied from the decompilation. The code compiles with Visual Studio, except two files that need data from the disc. It does not link or run as a whole yet. A test program draws shapes and text with the game's own code.
 
 - [Port notes](docs/port_notes.md): what was copied, what is left to do
 - [Map of the game code](docs/code_map.md): where things are

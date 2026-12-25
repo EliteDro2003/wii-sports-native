@@ -166,3 +166,41 @@ The first game code ran, in a 64-bit test program with Aurora: `EGG::Heap` and `
 - Nothing calls the callbacks for the power and reset buttons yet. Closing the window should do it.
 
 Tests, 0 failed: 42,698 checks at both sizes, 24 times more with four at once. They compare 4,000 voices with a model that moves by single samples. 100,122 checks as 64-bit with Aurora: the math agrees to 0.0000004, and 8,000 samples at 16 kHz end after 501 ms in all three formats. The older tests for threads, materials and effects still pass. No real game data was used.
+
+## Graphics pipe and screen timing, 2026-12-25
+
+`src/port/PortGraphics.cpp` and `src/port/PortVideo.cpp` have the rest of GX and VI. [aurora.md](aurora.md) explains the graphics pipe. 25 symbols fewer are missing with Aurora: 59 of 84.
+
+**Test.** A 64-bit program with the real objects of the whole game called `RPSysSystem::initialize` and then the game's own `beginFrame`, `beginRender`, `endRender` and `endFrame`. It ran hidden (53 checks) and with a window (56 checks), all passed. It is not in the repository.
+
+| What | Result |
+| --- | --- |
+| Vertices as `f32`, `s16`, `u16`, `u8`, colors as RGBA8, RGB8 and RGB565, vertices by index | Right place and color |
+| Recorded display lists, called with `GXCallDisplayList` and `GXFastCallDisplayList` | The same |
+| A shape through `ResShp`, material color through `g3d_gpu.h`, a quad of `EGG::DrawGX`, text of `ut::TextWriter` with the system font | The same. The shape was synthetic, not from a model file |
+| Speed | 16.68 ms per frame, 17.8 ms at most, a new picture every frame |
+| Black screen, closing the window, end of the program | Work. Closing calls the power callback of the game |
+| Fog table, draw sync, retrace callbacks and counter | Work |
+
+The older tests for threads, platform parts, effects, materials and sound classes still pass.
+
+**Errors found in the source:**
+
+- `ut::Color` and three other places read a color as `u32` straight from memory. On a PC this swaps red with alpha and green with blue. The number is `0xRRGGBBAA` everywhere now.
+- `TextWriterBase::Printf` printed its empty buffer instead of the text. The decompilation has the same line. The debug console of `nw4r/db` uses it. `RPSysTextWriter` has its own version.
+- `RPUtlDraw.cpp` ended strips and lines without `GXEnd`. This does nothing on a Wii, but Aurora stops the program.
+
+**Choices, which can be changed:**
+
+- The window is 1280x720, and the picture is stretched to it. Other window shapes distort it.
+- The TV is NTSC and progressive. The retrace runs at 59.94 Hz, whatever the monitor does.
+- A picture appears when the game copies it, about one retrace earlier than on a Wii.
+- Drawing waits until new shaders are ready. This can cause short hitches, but nothing is missing on the screen.
+- A minimized window pauses the game.
+- If the game does not react to the first close, the second one ends the program.
+
+**Open:**
+
+- No real model, texture or layout from the disc was drawn. The loaders do not swap the byte order yet.
+- `GXSetZTexture` does nothing in Aurora, so effects that write depth from a texture will be wrong.
+- Only one PC was tested. Nothing was compared with a picture from a Wii.

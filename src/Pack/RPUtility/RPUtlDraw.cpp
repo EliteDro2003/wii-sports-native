@@ -168,9 +168,11 @@ extern "C" void RPUtlDrawVertex3D(f32 x, f32 y, f32 z) {
 }
 
 /**
- * @brief Ends a strip. Nothing is left to do in the final game.
+ * @brief Ends a strip
  */
-extern "C" void RPUtlDrawEndStrip() {}
+extern "C" void RPUtlDrawEndStrip() {
+    GXEnd();
+}
 
 /**
  * @brief Starts a line through several points
@@ -208,9 +210,11 @@ void RPUtlLytBase::beginDrawLine(u32 argb, int verts, u8 width) {
 }
 
 /**
- * @brief Ends a line. Nothing is left to do in the final game.
+ * @brief Ends a line
  */
-extern "C" void RPUtlDrawEndLine() {}
+extern "C" void RPUtlDrawEndLine() {
+    GXEnd();
+}
 
 /**
  * @brief Sends a point of a line

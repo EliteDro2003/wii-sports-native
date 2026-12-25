@@ -15,6 +15,7 @@ This is a comparison of source code. The headers of both sides were compiled wit
 | Without Aurora | 396 |
 | With Aurora, first link | 186 |
 | With Aurora as a DLL and the small platform parts | 84 |
+| With the graphics pipe and screen timing | 59 |
 
 Aurora gives 210 names, and all of them come from its own libraries. Nothing is defined twice. These were the 186:
 
@@ -25,9 +26,9 @@ Aurora gives 210 names, and all of them come from its own libraries. Nothing is 
 | Rest of OS | 25 | Done, `PortSystem.cpp` and `PortFont.cpp` |
 | Math under another name | 19 | Done, `PortMath.cpp` |
 | Message board: NWC24, WENC | 13 | Leave out if the callers allow it |
-| Screen timing: VI | 11 | Has to fit the frame loop of Aurora |
+| Screen timing: VI | 11 | Done, `PortVideo.cpp` |
 | Pairing and Mii data: WPAD, KPAD | 11 | |
-| Rest of GX | 10 | `WGPIPE` (28 files) is the hard one, see "The graphics pipe". Most of the others can be empty. Four screen modes such as `GXNtsc480IntDf` came back with the DLL, which cannot give variables to the game |
+| Rest of GX | 10 | Done, `PortPipe.h` and `PortGraphics.cpp`, see "The graphics pipe". Four screen modes such as `GXNtsc480IntDf` came back with the DLL, which cannot give variables to the game |
 | Settings: SC | 7 | Done, fixed answers in `PortSystem.cpp` |
 | Game data | 5 | From the player's disc |
 | Processor: BASE | 4 | Done, `PortSystem.cpp` |
@@ -75,7 +76,7 @@ Of the 28 names that Bowling and `RPUtility` call directly, 27 are covered (13 u
 | Sound: AX, AXFX, AI | 51 | Nothing in Aurora. This is the largest piece: a voice mixer, and the effects chorus, delay and reverb |
 | Threads, mutexes, messages, alarms, interrupts | 31 | Done, `src/port/PortThread.cpp`. Aurora only declares them. The most used are `OSLockMutex` (27 files) and `OSDisableInterrupts` (22 files) |
 | Save data: NAND, ESP, VF | 30 | Files on the PC. Aurora has only GameCube memory cards |
-| Screen timing: VI | 11 | `VIWaitForRetrace` and the retrace callbacks. They have to fit the frame loop of Aurora |
+| Screen timing: VI | 11 | Done, `src/port/PortVideo.cpp` |
 | Settings: SC | 7 | Fixed answers are enough at first |
 | Wii Remote pairing and Mii data: 10 of WPAD, 1 of KPAD | 11 | |
 | Message board: NWC24, WENC | 13 | Candidates to leave out. Look at the callers first |
@@ -102,6 +103,15 @@ What follows from this:
 - **Byte order.** `GX_ARRAY_LE` says that all vertex arrays are in the byte order of the PC. The game calculates with them, so the loaders have to swap the arrays of model files.
 
 ## The graphics pipe
+
+Done on 2026-12-25. This is how it works now:
+
+- `WGPIPE` is gone. The inline functions call `port/PortPipe.h`, which writes the bytes to the FIFO of Aurora, high byte first. The FIFO is not public, so a small file of ours is compiled into the DLL (`src/port_aurora/PortAurora.cpp`). `tools/aurora_build.py` does this.
+- Four functions of Aurora have the name `AuroraGX...` in the DLL, because our own functions call them: `GXInit`, `GXCopyDisp`, `GXDrawDone` and `GXSetDrawDoneCallback`. Its versions of `GXSetDrawSync` and of the VI functions are left out.
+- `ResShp` sends its vertex arrays with `GXSetArray` just before it calls its list. The list keeps its old size.
+- `eggLightManager.cpp` calls `GXLoadLightObjImm`.
+
+What was known before:
 
 - `WGPIPE` is a memory address on the Wii. The game writes vertices and register commands to it through inline functions in `GXVert.h`, `GXHardware.h` and `GXDisplayList.h`. Aurora has functions for the vertices (`GXPosition3f32` and others). The register commands need functions that write to its FIFO.
 - The FIFO of Aurora is big-endian, like the one of the Wii. Our writes would arrive in the byte order of the PC, so they must be swapped.

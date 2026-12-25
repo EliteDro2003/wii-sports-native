@@ -15,6 +15,8 @@
 #define RVL_SDK_GX_HARDWARE_H
 #include <types.h>
 
+#include <port/PortPipe.h>
+
 #include <revolution/GX/GXTypes.h>
 #ifdef __cplusplus
 extern "C" {
@@ -27,26 +29,6 @@ extern "C" {
  *
  *
  ***********************************************************/
-
-/**
- * FIFO write/gather pipe
- */
-extern volatile union {
-    // 1-byte
-    char c;
-    unsigned char uc;
-    // 2-byte
-    short s;
-    unsigned short us;
-    // 4-byte
-    int i;
-    unsigned int ui;
-    void* p;
-    float f;
-} WGPIPE;
-
-// Physical address of the write/gather pipe
-#define GX_WGPIPE_PHYS_ADDR 0x0C008000
 
 /**
  * FIFO commands
@@ -91,8 +73,8 @@ typedef enum {
         __GX_FIFO_SET_LOAD_INDX_DST(cmd, dst);                                 \
         __GX_FIFO_SET_LOAD_INDX_NELEM(cmd, nelem);                             \
         __GX_FIFO_SET_LOAD_INDX_INDEX(cmd, index);                             \
-        WGPIPE.c = reg;                                                        \
-        WGPIPE.i = cmd;                                                        \
+        PortPipe8(reg);                                                        \
+        PortPipe32(cmd);                                                       \
     }
 
 #define GX_FIFO_LOAD_INDX_A(dst, nelem, index)                                 \
@@ -119,8 +101,8 @@ typedef enum {
  * Load immediate value into BP register
  */
 #define GX_BP_LOAD_REG(data)                                                   \
-    WGPIPE.c = GX_FIFO_CMD_LOAD_BP_REG;                                        \
-    WGPIPE.i = (data);
+    PortPipe8(GX_FIFO_CMD_LOAD_BP_REG);                                        \
+    PortPipe32(data);
 
 /**
  * Set BP command opcode (first 8 bits)
@@ -142,9 +124,9 @@ typedef enum {
  * Load immediate value into CP register
  */
 #define GX_CP_LOAD_REG(addr, data)                                             \
-    WGPIPE.c = GX_FIFO_CMD_LOAD_CP_REG;                                        \
-    WGPIPE.c = (addr);                                                         \
-    WGPIPE.i = (data);
+    PortPipe8(GX_FIFO_CMD_LOAD_CP_REG);                                        \
+    PortPipe8(addr);                                                           \
+    PortPipe32(data);
 
 #define GX_CP_CMD_SZ (sizeof(u8) + sizeof(u8) + sizeof(u32))
 
@@ -170,15 +152,15 @@ typedef enum {
  * Header for an XF register load
  */
 #define GX_XF_LOAD_REG_HDR(addr)                                               \
-    WGPIPE.c = GX_FIFO_CMD_LOAD_XF_REG;                                        \
-    WGPIPE.i = (addr);
+    PortPipe8(GX_FIFO_CMD_LOAD_XF_REG);                                        \
+    PortPipe32(addr);
 
 /**
  * Load immediate value into XF register
  */
 #define GX_XF_LOAD_REG(addr, data)                                             \
     GX_XF_LOAD_REG_HDR(addr);                                                  \
-    WGPIPE.i = (data);
+    PortPipe32(data);
 
 #define GX_XF_CMD_SZ (sizeof(u8) + sizeof(u32) + sizeof(u32))
 

@@ -27,7 +27,11 @@ void AnmScn::GetLightSetting(LightSetting* pSetting) {
 
         for (u32 i = 0; i < numLoadableAmb; i++) {
             AmbLightObj* pAmbObj = &pAmbObjArray[i];
-            *reinterpret_cast<u32*>(&pAmbObj->r) = GetAmbLightColor(i);
+            const ut::Color color = GetAmbLightColor(i);
+            pAmbObj->r = color.r;
+            pAmbObj->g = color.g;
+            pAmbObj->b = color.b;
+            pAmbObj->a = color.a;
         }
     }
 

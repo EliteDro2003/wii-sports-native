@@ -144,11 +144,9 @@ void LightManager::LoadObjIndxGX() const {
         GX_LIGHT4, GX_LIGHT5, GX_LIGHT6, GX_LIGHT7,
     };
 
-    GXSetArray(GX_LIGHT_ARRAY, m_pObjSet[m_currentView],
-               sizeof(GXLightObj) * OBJ_MAX, sizeof(GXLightObj), GX_ARRAY_LE);
-
+    // The Wii reads the lights by index. Aurora can only copy them
     for (int i = 0; i < OBJ_MAX; i++) {
-        GXLoadLightObjIndx(i, LIGHT_IDS[i]);
+        GXLoadLightObjImm(&m_pObjSet[m_currentView][i], LIGHT_IDS[i]);
     }
 }
 
