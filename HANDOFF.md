@@ -62,17 +62,17 @@ The check finds compile errors only. It says nothing about linking or about corr
 
 | Item | Where |
 | --- | --- |
-| Python 3.12 | `%LOCALAPPDATA%\Programs\Python\Python312\python.exe`. It is not on PATH |
+| Python 3.12 | `C:\Users\Development\AppData\Local\Programs\Python\Python312\python.exe`, in another Windows account. It is not on PATH. The bare `python` is only the Microsoft Store placeholder |
 | Visual Studio 18 Community | MSVC 14.52, Windows SDK 10.0.26100. Its folder also has CMake and ninja |
 | Clang | Not installed. Visual Studio has only `clang-tidy` and `clang-format` (LLVM 22). To build with Clang, install LLVM (`winget install --source winget LLVM.LLVM`) or the Clang tools of Visual Studio. Ask the owner first |
-| Disc image | `../wii-sports-decomp/orig/RSPE01_01/RSPE01.iso`, the owner's own dump. Read it there. Do not change it or copy it into git |
-| Decompilation | `../wii-sports-decompilation-git`. It is finished. Do port work only here |
+| Disc image | `../wii-sports-decompilation/orig/RSPE01_01/RSPE01.iso`, the owner's own dump. Read it there. Do not change it or copy it into git |
+| Decompilation | `../wii-sports-decompilation`. It is finished. Do port work only here |
 
 ## Rules from the owner
 
 - Never commit game files or anything taken from the disc. Never use downloaded copies of the game or leaked source.
 - End every commit message with a `Co-Authored-By` line that names the Claude model used.
-- Commits use the name `EliteDro2003` and an empty email. Both are set in this repository. Keep them.
+- Commits use the name `EliteDro2003` and an empty email. Both are set in the local git config of this checkout. Keep them, and set them again in a new clone.
 - Ask before you push. The repository is private.
 - Keep the documents about the desktop version only. The owner had other plans removed from them.
 - Keep slow commands short: split them and run the parts at the same time.
