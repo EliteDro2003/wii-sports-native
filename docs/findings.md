@@ -31,7 +31,7 @@ These tests use synthetic data in the byte order of the PC. No real game file ha
 | `s32` next to `int` as different overloads | They are the same type now | Keep one of them |
 | MSVC without `/Zc:__cplusplus` | `lang.h` takes it for C++98 and redefines `noexcept` | Add the option |
 | MSVC with `ALIGN` and `DECL_WEAK` | They use `__attribute__` | Not solved. Clang accepts them |
-| MSVC with `(GXColor){...}` | This is C, not C++ | Write `GXColor{...}`. Done in `g3d_rescommon.h` and `eggPostEffectBlur.h`. Still in `RPSportsWipeText3D.h` (`GetWhite`), which stops the three Bowling game flows with error C4576, and in 20 C++ files |
+| MSVC with `(GXColor){...}` | This is C, not C++ | Write `GXColor{...}`. Done in `g3d_rescommon.h` and `eggPostEffectBlur.h`. Still in 20 C++ files. One is `RPSportsWipeText3D.h` (`GetWhite`), which stops the three Bowling game flows with error C4576 |
 | `RPGolKCol.cpp` as 64-bit | Golf has its own copy of the collision loader, with pointers in 32 bits | Open. Do it like `RPUtlKclHeader::Set` |
 
 ## Compiles, but would crash or misbehave
