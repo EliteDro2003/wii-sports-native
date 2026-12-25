@@ -68,7 +68,7 @@ To find candidates in Bowling and `RPUtility`: `git grep -nE "u8 _[0-9A-F]+\[0x"
 
 ## Linking Bowling, 2026-12-25
 
-`tools/link_check.py --others` links Bowling and `RPUtility` without a `main`. The linker misses 351 symbols, the same number as 32-bit and 64-bit, and finds nothing defined twice. This is only the first layer: the files that define them need more symbols. The full list is written to `build/64-Release/missing.txt`.
+`tools/link_check.py` links Bowling and `RPUtility` without a `main`. The linker misses 351 symbols, the same number as 32-bit and 64-bit, and finds nothing defined twice. This is only the first layer: the files that define them need more symbols. The full list is written to `build/64-Release/missing.txt`.
 
 | Count | What | Where it has to come from |
 | --- | --- | --- |
@@ -81,9 +81,47 @@ The first link also found six wrong declarations and two double definitions. The
 - `RPBowLane.cpp` called `RPBowDebugRecord::addEvent` by the name that the Wii compiler gave it. It is a normal call now.
 - The destructors of `RPUtlVec3` and `RPSportsUtlModel` are defined once.
 
-Of the 741 files in the other folders, MSVC compiles 726 as 32-bit and 704 as 64-bit. The main reasons for the rest are pointers stored in 32 bits (only as 64-bit), PowerPC assembly in `nw4r/g3d`, and the two missing data files.
+Of the 739 files in the other folders (with `src/main.cpp`), MSVC compiles 724 as 32-bit and 702 as 64-bit. The main reasons for the rest are pointers stored in 32 bits (only as 64-bit), PowerPC assembly in `nw4r/g3d`, and the two missing data files.
+
+## Linking the whole source, 2026-12-25
+
+`tools/link_check.py --others` links every file that compiles, with `src/main.cpp`. Nothing is defined twice. The full list is in `build/<bits>-Release/missing_all.txt`.
+
+| Missing | 32-bit | 64-bit |
+| --- | --- | --- |
+| All symbols | 494 | 598 |
+| Files left out, because they do not compile | 15 | 37 |
+
+The 32-bit list says more, because more files are in it:
+
+| Count | What | What to do |
+| --- | --- | --- |
+| 406 | Wii SDK, see [sdk_functions.md](sdk_functions.md) | Platform code |
+| 79 | Defined in the files that do not compile | Fix those files |
+| 3 | Wrong declarations | Fix the declarations |
+| 6 | Defined nowhere | Decide for each one, see below |
+
+The SDK list also has 15 functions that only files call that do not compile. They come from a text search. Most are for the crash screen in `nw4r/db`.
+
+The wrong declarations:
+
+| Name | Problem |
+| --- | --- |
+| `BOX_EDGES` | `RPUtlCollisionBox.h` declares it as `extern "C"` with 12 `Edge` values. `RPSportsLytPlayerChange.cpp` defines it as 24 `u8` with C++ linkage |
+| `RPSportsPTMenuBgModel::LoadResource` | `RPSportsPlayerSelectScene.cpp` calls it by the name that the Wii compiler gave it |
+| `gStrapArchive` | `RPSportsPackBootScene.cpp` declares it as `extern "C" u8[]`. `RPSportsStrapArchive.cpp` has `const u8[]` with C++ linkage. That file also needs data from the disc |
+
+Declared and used, but defined nowhere. The symbol list of the decompilation does not have them either:
+
+- `nw4r::g3d::AnmObj::Release` and `nw4r::ut::FileStream::Seek`, virtual functions that the derived classes replace
+- `RPUtlLoadSaveDataScene::UserDraw`, also virtual
+- `homebutton::HomeButton::~HomeButton` and `homebutton::Controller::updateSound`
+- The constructor of `RP_DEBUG_STUB_0`
+
+Three source files are copies of code in another file, so `CMakeLists.txt` leaves them out: `RPGrpModelMisc.cpp`, and `ef_drawstrategybuilder.cpp` and `ef_emform.cpp` directly in `src/nw4r/ef`. The decompilation does not build them from there either.
+
+The linker finds only names. It does not find code that reads the Wii's hardware or memory at a fixed address.
 
 ## Not tried yet
 
-- Linking Bowling together with the other folders
 - Running any game code with real game data
