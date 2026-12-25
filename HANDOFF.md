@@ -2,7 +2,7 @@
 
 Current state of this repository, for the next Claude session or person. Update it at the end of every working session.
 
-_Last updated: 2026-12-24_
+_Last updated: 2026-12-25_
 
 ## Goal
 
@@ -21,7 +21,7 @@ This is a source port, not a static recompilation.
 ## Start here
 
 1. Run `python tools/clang_check.py`. It should print the numbers in the next section. `--bits 32 -j 6` and `--bits 64 -j 6` can run at the same time.
-2. Replace the code in Bowling that depends on the Wii's object layout, see Traps. `RPBowCtrl.cpp` is done. Next: `RPBowSequenceCamera` in `RPBowSequenceCommon.h`, then the open items in `docs/findings.md`.
+2. Replace the code in Bowling that depends on the Wii's object layout, see Traps. `RPBowCtrl.cpp` and the camera of the game flows are done. Next: `RPBowSoundObject` in `RPBowLane.cpp`, then the other open items in `docs/findings.md`.
 3. Run the check on the rest: `src/Pack`, `src/nw4r`, `src/egg`. `RPGolKCol.cpp` is known to fail as 64-bit.
 4. Set up CMake and Aurora, and link something small.
 
@@ -89,3 +89,4 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-24 (headers):** fixed the shared headers and the four source files with missing math names. The check went from 2 to 99 files as 32-bit and to 93 as 64-bit.
 - **2026-12-24 (loaders):** fixed the last six files as 64-bit, and three layout mismatches in Bowling. Tested the loaders with synthetic data. Started `docs/findings.md`.
 - **2026-12-24 (aim):** `RPBowCtrl.cpp` uses the real types. The aim has one layout and one set of prototypes in the new `RPBowCtrl.h`. Tested with stubs at both sizes.
+- **2026-12-25 (camera):** corrected the paths in this file. The game flows of Bowling use the real `RPBowCamera`, and `RPBowSequenceCamera` is gone. All 99 files still pass at both sizes.

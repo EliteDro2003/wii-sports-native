@@ -204,24 +204,6 @@ struct RPBowSequenceControllers {
 };
 
 /**
- * @brief The fields of RPBowCamera that the game flows write
- * @details RPBowCamera has them in ctSub, except the last one.
- */
-struct RPBowSequenceCamera {
-    u8 _00[0x194];
-    f32 thrown;         // at 0x194, 1.0 once the ball rolls, else 0.0
-    f32 aimPosition;    // at 0x198, X of the player from the middle of the lane
-    f32 aimRotation;    // at 0x19C, in radians
-    s32 followFovStage; // at 0x1A0, stage of Power Throws, else -1
-    u8 _1A4[0x4];
-    u8 isZoomed; // at 0x1A8
-    u8 _1A9[0x8B];
-    int shakeFrame; // at 0x234, 0 while there is no shake, 1 starts it
-    u8 _238[0x110];
-    u8 followBallBehind; // at 0x348, look back after a throw to the back
-};
-
-/**
  * @brief Changes what the camera shows, unless it shows that already
  *
  * @param state One of BowlingCameraStates
@@ -232,10 +214,6 @@ static inline void SetCamState(RPBowCamera* pCam, int state) {
         pCam->counter = -1;
         pCam->animFinished = false;
     }
-}
-
-static inline RPBowSequenceCamera* CamFields(RPBowCamera* pCam) {
-    return reinterpret_cast<RPBowSequenceCamera*>(pCam);
 }
 
 static inline RPBowBallModel* GetBall(RPBowObjManager* pObjMgr, int idx) {
