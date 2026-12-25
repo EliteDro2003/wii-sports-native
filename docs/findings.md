@@ -17,6 +17,7 @@ What works and what does not in the native version, with the evidence. Update it
 | Obstacles of Bowling: loading the file, and saving and restoring for the replay | Same test. The copy is a normal C++ assignment now |
 | MSVC compiles the five loader units, with `__attribute__` defined away and the folders of `include/revolution/BTE` as include folders | Same test |
 | `RPBowCtrl.cpp`: start values, reset, aim limits, swing, throw, spin, and its calls to the sound object | Test with the real file, MSVC, 32-bit and 64-bit. The remote, the swing analyzer, the lane and the start of sounds were stubs. The aim was not turned |
+| Pin and ball: saving and restoring the ball for the replay, copying a pin with its pointers, the debug recorder | Test with the real files, MSVC, 32-bit and 64-bit. The lane's frame function and the collisions were not run |
 
 These tests use synthetic data in the byte order of the PC. No real game file has been loaded yet. The test programs are not in the repository.
 
@@ -50,9 +51,10 @@ The compile check cannot find these. They come from code that assumes the object
 | `RPBowSequenceCommon.h`, `RPBowSequenceCamera` | The game flows wrote to the camera at fixed offsets. All seven were right as 32-bit and wrong as 64-bit (checked with `static_assert`) | Fixed. They use `RPBowCamera` and its `ctSub`. Not run yet |
 | `RPBowLane.cpp`, `RPBowSoundObject` | Had its own copies of this class and of `TRPSndStopObject`, without two virtual functions. It also set the remote flag at offset `0x80`, moved the sound through a numbered vtable slot, and read the sound player at a fixed offset | Fixed. It uses the class in `RPBowSoundObject.h`. Not run yet |
 | `RPBowNPC.cpp`, `RPBowPin.cpp`, `RPBowPlayer.cpp` (`RPBowSoundView`) and `RPBowSequenceChallenge.cpp` (`RPBowLaneSound`) | Called the sound object through numbered vtable slots, behind `0x78` bytes of padding | Fixed. They call `set3DPosition` (slot `0x48`) and `startSound` (slot `0x60`). The slots were compared with the original vtable. Not run yet |
-| `RPBowLane.cpp`, `RPBowMisc` | Reads two members of the pin at fixed offsets. The file has more views like this | Open |
+| `RPBowLane.cpp`, pin and ball | Read and wrote both at fixed offsets. The replay copied the pins through a struct with 4-byte pointers. The debug recorder read the ball the same way | Fixed. They use `PinPhysicsBody` and public functions of `RPSportsUtlModelRigid` |
+| `RPBowLaneGetStandingPins` | Returns `RPBowPinBits`, but the callers declare `PinStatus`. MSVC puts the return type into the symbol name, so this should fail to link | Open. Return `PinStatus` |
 | `RPUtlDohCollision.cpp`, `RPUtlKclOwner` | Expects a pointer at offset `0x44` of another object | Open |
-| `RPBowLaneCollision.h`, `RPBowPinHitState` and `RPBowBallView` | Describe the pin and the ball with fixed padding | Open |
+| `RPBowLaneCollision.h`, `RPBowPinHitState` and `RPBowBallView` | Described the pin and the ball with fixed padding | Fixed. Both are gone |
 | `ef_res_emitter.h`, `EmitterResource` | File struct with a `char*`, so its size changes on 64-bit | Open |
 | All loaders | Game data is big-endian and is read in place | Open |
 
