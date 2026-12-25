@@ -136,7 +136,7 @@ void RPBowLaneChallenge::CollideBall(BowlingPhysicsData* pData,
     RPBowLaneHit hits[HIT_MAX];
     int num = RPBowKColManagerCheckLane(pLaneBvhData, hits, HIT_MAX,
                                         &pBall->GetPos(), active, true,
-                                        GetBallRadius(BALL_VIEW));
+                                        GetBallRadius(pBall));
 
     // Move the obstacles
     mpObstacleMgr->updateObstacleCollisionBounds();
@@ -173,7 +173,7 @@ void RPBowLaneChallenge::CollideBall(BowlingPhysicsData* pData,
                                            &pObstacle->triangles[j].cross[1],
                                            &pObstacle->triangles[j].cross[2],
                                            &pObstacle->triangles[j].cross[3],
-                                           GetBallRadius(BALL_VIEW),
+                                           GetBallRadius(pBall),
                                            pObstacle->triangles[j].edgeBias)) {
                     continue;
                 }
@@ -368,7 +368,7 @@ void RPBowLaneChallenge::CollideBall(BowlingPhysicsData* pData,
     if (pThrow->isBackWallHit) {
         f32 z = -pBall->GetPos().z;
         f32 wall = -pData->returnWallZ;
-        f32 depth = wall + BALL_VIEW->radius - z;
+        f32 depth = wall + GetBallRadius(pBall) - z;
         if (depth > 0.0f) {
             contacts[num] = pThrow->contact;
             SetContactPlane(&contacts[num], nw4r::math::VEC3(0.0f, 0.0f, -1.0f),
@@ -382,7 +382,7 @@ void RPBowLaneChallenge::CollideBall(BowlingPhysicsData* pData,
 
     if (num != 0) {
         if (pBall->GetPos().z < pData->laneEndZ) {
-            BALL_VIEW->spin = BALL_VIEW->spin * 0.95f;
+            pBall->GetSpin() = pBall->GetSpin() * 0.95f;
         }
 
         // Solve the contacts, and add the result to the ball
@@ -397,7 +397,7 @@ void RPBowLaneChallenge::CollideBall(BowlingPhysicsData* pData,
         f32 velY = pBall->GetVelocity().y;
         pBall->SetPos(BALL_POS + response[0]);
         pBall->SetVelocity(BALL_VEL + response[1]);
-        BALL_VIEW->spin = BALL_VIEW->spin + response[2];
+        pBall->GetSpin() = pBall->GetSpin() + response[2];
 
         // Keep a ball that rolls forward above the minimum speed
         if (RPBowLaneIsMinSpeedZone(this, &pBall->GetPos(), pData) &&
@@ -416,7 +416,7 @@ void RPBowLaneChallenge::CollideBall(BowlingPhysicsData* pData,
                      (pData->ballFallMaxSpeed - pData->ballFallMinSpeed);
             if (volume > 0.0f) {
                 // The ball fell onto something
-                if (pBall->GetPos().y > 0.1f + GetBallRadius(BALL_VIEW)) {
+                if (pBall->GetPos().y > 0.1f + GetBallRadius(pBall)) {
                     if (!pThrow->isGapSoundPlayed) {
                         RPBowSoundStart(pSoundObject, SE_TR_LaneGapHit,
                                         isSideLane, volume);
@@ -445,14 +445,14 @@ void RPBowLaneChallenge::CollideBall(BowlingPhysicsData* pData,
                         if ((CheckBallLaneIntersection(
                                  &pBall->GetPos().x,
                                  0.5f * pData->laneWidth +
-                                     0.8f * GetBallRadius(BALL_VIEW)) ||
+                                     0.8f * GetBallRadius(pBall)) ||
                              pBall->GetPos().z > 0.0f) &&
                             isOnBoards) {
                             RPSysEffect effect("Bow_lane01", 0, 0);
                             effect.create();
                             effect.setPos(nw4r::math::VEC3(
                                 pBall->GetPos().x,
-                                pBall->GetPos().y - GetBallRadius(BALL_VIEW),
+                                pBall->GetPos().y - GetBallRadius(pBall),
                                 pBall->GetPos().z));
                             effect.update();
                         }

@@ -63,14 +63,14 @@ void RPBowLane::CollidePinWithLane(PinPhysicsBody* pPin,
                                    nw4r::math::MTX34* pInvMtx, bool active) {
     bool hasSideLimits = isSideLane && laneType != EType_SpinControl;
 
-    if (PIN_HIT(pPin)->mode != PIN_MODE_FREE) {
+    if (pPin->mode != PIN_MODE_FREE) {
         return;
     }
 
     // Has the pin left the boards: is it over the back end or over a side? The
     // test for a pin at its start position fails for every standing pin: that
     // position is on the floor, and state.position is the center of the pin.
-    if (PIN_HIT(pPin)->hasLeftBoards == 0) {
+    if (pPin->hasLeftBoards == 0) {
         bool isStanding = false;
         nw4r::math::VEC3 move = pPin->startPos - pPin->state.position;
         if (nw4r::math::VEC3Dot(&move, &move) <
@@ -88,14 +88,14 @@ void RPBowLane::CollidePinWithLane(PinPhysicsBody* pPin,
             if (!isStanding) {
                 f32 margin = i == 0 ? 1.0f : 1.3f;
                 if (pos.z < pData->laneEndZ + radius - margin) {
-                    PIN_HIT(pPin)->hasLeftBoards = 1;
-                    PIN_HIT(pPin)->offBoardsSteps = 1;
+                    pPin->hasLeftBoards = 1;
+                    pPin->offBoardsSteps = 1;
                 }
 
                 if (static_cast<f32>(std::fabs(pos.x - laneXOffset)) >
                     0.5f * pData->laneWidth) {
-                    PIN_HIT(pPin)->hasLeftBoards = 1;
-                    PIN_HIT(pPin)->offBoardsSteps = 1;
+                    pPin->hasLeftBoards = 1;
+                    pPin->offBoardsSteps = 1;
                 }
             }
         }
@@ -155,22 +155,22 @@ void RPBowLane::CollidePinWithLane(PinPhysicsBody* pPin,
             vel = point - prev;
             f32 speed = -nw4r::math::VEC3Dot(&vel, &normal);
 
-            if (PIN_HIT(pPin)->hasLeftBoards == 0 &&
+            if (pPin->hasLeftBoards == 0 &&
                 pHit->type == RPBowLaneHit::EType_Boards) {
                 continue;
             }
 
-            PIN_HIT(pPin)->hasLeftBoards = 1;
+            pPin->hasLeftBoards = 1;
             f32 power = depth * pData->lanePushByDepth +
                         speed * pData->lanePushBySpeed;
             nw4r::math::VEC3 force = normal * power;
 
             // One sound for each pin. The volume is random while the pin setter
             // sweeps the pins away.
-            if (PIN_HIT(pPin)->pSound != NULL &&
-                !PIN_HIT(pPin)->hasLaneSound && pData->playPinLaneSound &&
+            if (pPin->pSound != NULL &&
+                !pPin->hasLaneSound && pData->playPinLaneSound &&
                 (pHit->type != RPBowLaneHit::EType_Boards ||
-                 !PIN_HIT(pPin)->HasJustLeftBoards())) {
+                 !pPin->HasJustLeftBoards())) {
                 f32 volume = (speed - pData->pinLaneMinSpeed) /
                              (pData->pinLaneMaxSpeed - pData->pinLaneMinSpeed);
                 if (volume > 0.0f) {
@@ -180,9 +180,9 @@ void RPBowLane::CollidePinWithLane(PinPhysicsBody* pPin,
                     if (!active) {
                         volume = 0.5f * RPUtlRandom::getF32() + 0.3f;
                     }
-                    RPBowSoundStartPinFloor(PIN_HIT(pPin)->pSound, isSideLane,
+                    RPBowSoundStartPinFloor(pPin->pSound, isSideLane,
                                             volume);
-                    PIN_HIT(pPin)->hasLaneSound = true;
+                    pPin->hasLaneSound = true;
                 }
             }
 
@@ -203,7 +203,7 @@ void RPBowLane::CollidePinWithLane(PinPhysicsBody* pPin,
                         force += normal * speed * pData->curveSlopeBounce;
                     }
                 }
-                PIN_HIT(pPin)->hasHitSlope = true;
+                pPin->hasHitSlope = true;
             } else if (pHit->type == RPBowLaneHit::EType_Boards ||
                        pHit->type == RPBowLaneHit::EType_Gutter) {
                 if (speed > 0.0f) {
@@ -251,7 +251,7 @@ void RPBowLane::CollidePinWithLane(PinPhysicsBody* pPin,
                         RPBowRigidPush(pPin, point, friction, -1.0f, 1, 1);
                     }
                 }
-                PIN_HIT(pPin)->hasHitPitFloor = true;
+                pPin->hasHitPitFloor = true;
             }
 
             // Friction of the other surfaces. It grows with the speed of the
@@ -315,10 +315,10 @@ void RPBowLane::CollidePinWithFloor(PinPhysicsBody* pPin,
                                     nw4r::math::MTX34* pMtx,
                                     nw4r::math::MTX34* pRestMtx,
                                     nw4r::math::MTX34* pInvMtx) {
-    if (PIN_HIT(pPin)->hasLeftBoards != 0) {
+    if (pPin->hasLeftBoards != 0) {
         return;
     }
-    if (PIN_HIT(pPin)->mode == PIN_MODE_LIFT) {
+    if (pPin->mode == PIN_MODE_LIFT) {
         return;
     }
 
@@ -392,7 +392,7 @@ void RPBowLane::CollidePinWithFloor(PinPhysicsBody* pPin,
                         pData->floorTurn, 1, 1);
 
                     // One sound for each pin, but not for the foot
-                    if (!PIN_HIT(pPin)->hasLaneSound &&
+                    if (!pPin->hasLaneSound &&
                         pData->playPinLaneSound && i != 0) {
                         f32 volume =
                             (speed - pData->pinLaneMinSpeed) /
@@ -401,9 +401,9 @@ void RPBowLane::CollidePinWithFloor(PinPhysicsBody* pPin,
                             if (volume > 1.0f) {
                                 volume = 1.0f;
                             }
-                            RPBowSoundStartPinFloor(PIN_HIT(pPin)->pSound,
+                            RPBowSoundStartPinFloor(pPin->pSound,
                                                     isSideLane, volume);
-                            PIN_HIT(pPin)->hasLaneSound = true;
+                            pPin->hasLaneSound = true;
                         }
                     }
 
@@ -709,7 +709,7 @@ void RPBowLane::CollidePins(BowlingPhysicsData* pData, ThrowContext*) {
                                     pData->pinHitTurn, 1, 1);
 
                         // One sound for each pair of pins
-                        if (!(PIN_HIT(PIN(i))->pinSoundFlags[j / 30] &
+                        if (!(PIN(i)->pinSoundFlags[j / 30] &
                               1 << j % 30) &&
                             pData->playPinPinSound) {
                             f32 volume = (speed - pData->pinPinMinSpeed) /
@@ -719,12 +719,12 @@ void RPBowLane::CollidePins(BowlingPhysicsData* pData, ThrowContext*) {
                                 if (volume > 1.0f) {
                                     volume = 1.0f;
                                 }
-                                RPBowSoundStartPinPin(PIN_HIT(PIN(i))->pSound,
+                                RPBowSoundStartPinPin(PIN(i)->pSound,
                                                       isSideLane, volume,
                                                       volume);
-                                PIN_HIT(PIN(i))->pinSoundFlags[j / 30] |=
+                                PIN(i)->pinSoundFlags[j / 30] |=
                                     1 << j % 30;
-                                PIN_HIT(PIN(j))->pinSoundFlags[i / 30] |=
+                                PIN(j)->pinSoundFlags[i / 30] |=
                                     1 << i % 30;
                             }
                         }
@@ -969,7 +969,7 @@ void RPBowLane::CollidePinWithBall(PinPhysicsBody* pPin,
 
                     // One sound for each pin. The hits up to that one can also
                     // have an effect.
-                    if (!PIN_HIT(pPin)->hasBallSound &&
+                    if (!pPin->hasBallSound &&
                         pData->playBallPinSound) {
                         f32 volume =
                             (speed - pData->ballPinMinSpeed) /
@@ -980,7 +980,7 @@ void RPBowLane::CollidePinWithBall(PinPhysicsBody* pPin,
                             }
                             RPBowSoundStartBallPin(pSoundObject, isSideLane,
                                                    volume, volume);
-                            PIN_HIT(pPin)->hasBallSound = true;
+                            pPin->hasBallSound = true;
                         }
                         if (speed > pData->hitEffectMinSpeed && showEffects &&
                             GetThrowPos(&throwContext).z > pData->laneEndZ) {
@@ -1076,7 +1076,7 @@ void RPBowLane::CollidePinWithBall(PinPhysicsBody* pPin,
                 RPBowRigidPush(pPin, point, spinForce, -1.0f, 1, 1);
             }
 
-            if (!PIN_HIT(pPin)->hasBallSound && pData->playBallPinSound) {
+            if (!pPin->hasBallSound && pData->playBallPinSound) {
                 f32 volume = (speed - pData->ballPinMinSpeed) /
                              (pData->ballPinMaxSpeed - pData->ballPinMinSpeed);
                 if (volume > 0.0f) {
@@ -1085,7 +1085,7 @@ void RPBowLane::CollidePinWithBall(PinPhysicsBody* pPin,
                     }
                     RPBowSoundStartBallPin(pSoundObject, isSideLane, volume,
                                            volume);
-                    PIN_HIT(pPin)->hasBallSound = true;
+                    pPin->hasBallSound = true;
                 }
                 if (speed > pData->hitEffectMinSpeed && showEffects &&
                     GetThrowPos(&throwContext).z > pData->laneEndZ) {
@@ -1098,8 +1098,8 @@ void RPBowLane::CollidePinWithBall(PinPhysicsBody* pPin,
     LANE_BALL->SetPos(BALL_POS + RPBowVector(posMin) + RPBowVector(posMax));
     LANE_BALL->SetVelocity(BALL_VEL + RPBowVector(velMin) +
                            RPBowVector(velMax));
-    BALL_VIEW->spin =
-        BALL_VIEW->spin + RPBowVector(spinMin) + RPBowVector(spinMax);
+    pBall->GetSpin() =
+        pBall->GetSpin() + RPBowVector(spinMin) + RPBowVector(spinMax);
 
     ballHistory->setPinContact(GetPtr(posMin + posMax), GetPtr(velMin + velMax),
                                GetPtr(spinMin + spinMax));
@@ -1118,7 +1118,7 @@ void RPBowLane::CollideBall(BowlingPhysicsData* pData, ThrowContext* pThrow,
     RPBowLaneHit hits[HIT_MAX];
     int num = RPBowKColManagerCheckLane(
         pLaneBvhData, hits, HIT_MAX, &LANE_BALL->GetPos(), active, !isSideLane,
-        GetBallRadius(BALL_VIEW));
+        GetBallRadius(pBall));
 
     // Set up the contacts
     RPBowBallContact contacts[HIT_MAX + 1];
@@ -1216,7 +1216,7 @@ void RPBowLane::CollideBall(BowlingPhysicsData* pData, ThrowContext* pThrow,
     if (pThrow->isBackWallHit) {
         f32 z = -LANE_BALL->GetPos().z;
         f32 wall = -pData->returnWallZ;
-        f32 depth = wall + BALL_VIEW->radius - z;
+        f32 depth = wall + GetBallRadius(pBall) - z;
         if (depth > 0.0f) {
             contacts[num] = pThrow->contact;
             SetContactPlane(&contacts[num],
@@ -1230,7 +1230,7 @@ void RPBowLane::CollideBall(BowlingPhysicsData* pData, ThrowContext* pThrow,
 
     if (num != 0) {
         if (LANE_BALL->GetPos().z < pData->laneEndZ) {
-            BALL_VIEW->spin = BALL_VIEW->spin * 0.95f;
+            pBall->GetSpin() = pBall->GetSpin() * 0.95f;
         }
 
         // Solve the contacts and change the ball
@@ -1245,7 +1245,7 @@ void RPBowLane::CollideBall(BowlingPhysicsData* pData, ThrowContext* pThrow,
         f32 velY = LANE_BALL->GetVelocity().y;
         LANE_BALL->SetPos(BALL_POS + response[0]);
         LANE_BALL->SetVelocity(BALL_VEL + response[1]);
-        BALL_VIEW->spin = BALL_VIEW->spin + response[2];
+        pBall->GetSpin() = pBall->GetSpin() + response[2];
 
         // Keep a ball that rolls to the pins at a minimum speed or more
         if (RPBowLaneIsMinSpeedZone(this, &LANE_BALL->GetPos(), pData) &&
@@ -1266,7 +1266,7 @@ void RPBowLane::CollideBall(BowlingPhysicsData* pData, ThrowContext* pThrow,
                      (pData->ballFallMaxSpeed - pData->ballFallMinSpeed);
             if (volume > 0.0f) {
                 // The ball fell on something
-                if (LANE_BALL->GetPos().y > 0.1f + GetBallRadius(BALL_VIEW)) {
+                if (LANE_BALL->GetPos().y > 0.1f + GetBallRadius(pBall)) {
                     if (!pThrow->isGapSoundPlayed) {
                         RPBowSoundStart(pSoundObject, SE_TR_LaneGapHit,
                                         isSideLane, volume);
@@ -1295,7 +1295,7 @@ void RPBowLane::CollideBall(BowlingPhysicsData* pData, ThrowContext* pThrow,
                         if ((CheckBallLaneIntersection(
                                  &LANE_BALL->GetPos().x,
                                  0.5f * pData->laneWidth +
-                                     0.8f * GetBallRadius(BALL_VIEW)) ||
+                                     0.8f * GetBallRadius(pBall)) ||
                              LANE_BALL->GetPos().z > 0.0f) &&
                             isOnBoards) {
                             RPSysEffect effect("Bow_lane01", 0, 0);
@@ -1303,7 +1303,7 @@ void RPBowLane::CollideBall(BowlingPhysicsData* pData, ThrowContext* pThrow,
                             effect.setPos(nw4r::math::VEC3(
                                 LANE_BALL->GetPos().x,
                                 LANE_BALL->GetPos().y -
-                                    GetBallRadius(BALL_VIEW),
+                                    GetBallRadius(pBall),
                                 LANE_BALL->GetPos().z));
                             effect.update();
                         }

@@ -47,45 +47,6 @@ struct RPBowWallContact {
     RPUtlKclPrism* pPrism;   // at 0x20 (only set for a mesh)
 };
 
-/**
- * @brief PinPhysicsBody with the types that the collision tests use
- */
-struct RPBowPinHitState {
-    u8 _000[0x264];
-    // Went over an edge of the boards or touched something else than the boards
-    int hasLeftBoards;    // at 0x264
-    u8 _268;
-    u8 hasBallSound;      // at 0x269 (the sound of the ball was played)
-    u8 hasLaneSound;      // at 0x26A (the sound of the lane was played)
-    u8 _26B;
-    u32 pinSoundFlags[4]; // at 0x26C (one bit for each pin that it hit with a
-                          // sound, 30 in a word)
-    f32 settleLimits[4];  // at 0x27C (see RPBowLaneSetPinSettleLimits)
-    int mode;             // at 0x28C (see RPBowLane::MovePin)
-    u8 hasHitPitFloor;    // at 0x290 (the floor behind the lane)
-    u8 _291[0x7];
-    void* pSound;         // at 0x298
-    u8 hasHitSlope;       // at 0x29C (the slope behind the lane)
-    u8 _29D[0xF];
-    int offBoardsSteps;   // at 0x2AC (steps since it went over an edge of the
-                          // boards, 0 before that)
-    int enlargeSteps;     // at 0x2B0 (counts down in each step while the
-                          // pin is enlarged)
-
-    /**
-     * @brief Tests whether the pin went over an edge of the boards less than 20
-     * steps ago
-     */
-    bool HasJustLeftBoards() const {
-        if (offBoardsSteps == 0) {
-            return false;
-        }
-        return offBoardsSteps < 20;
-    }
-};
-
-#define PIN_HIT(pPin) reinterpret_cast<RPBowPinHitState*>(pPin)
-
 // The thickness of the lane's collision mesh: how deep below a triangle a
 // sphere still touches it. The tests of the pins and of the ball set their own
 #define MESH_THICKNESS(pMesh) ((pMesh)->pKcl->thickness)
@@ -94,18 +55,6 @@ struct RPBowPinHitState {
 #define LANE_BALL pBall
 #define BALL_POS static_cast<EGG::Vector3f&>(LANE_BALL->GetPos())
 #define BALL_VEL static_cast<EGG::Vector3f&>(LANE_BALL->GetVelocity())
-
-/**
- * @brief The protected members of the ball that these tests use
- */
-struct RPBowBallView {
-    u8 _00[0x6C];
-    f32 radius; // at 0x6C
-    u8 _70[0x70];
-    EGG::Vector3f spin; // at 0xE0 (around the ball's own axes)
-};
-
-#define BALL_VIEW reinterpret_cast<RPBowBallView*>(pBall)
 
 // RPBowCollisionLane.cpp
 bool CheckBallLaneIntersection(f32* pPos, f32 radius);
@@ -159,8 +108,8 @@ BOOL RPBowKColTestTriangle(RPBowWallContact* pHit, const nw4r::math::VEC3* pPos,
                            f32 height);
 }
 
-static inline const f32& GetBallRadius(const RPBowBallView* pBall) {
-    return pBall->radius;
+static inline f32 GetBallRadius(const RPSportsUtlModelRigid* pBall) {
+    return pBall->GetParam().radius;
 }
 
 // MATCH: Vector3f with a conversion from VEC3 that copies one component after

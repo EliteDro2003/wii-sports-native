@@ -3,24 +3,10 @@
 #include <Pack/types_pack.h>
 
 #include <Pack/RPKernel.h>
+#include <Pack/RPUtility/RPSportsUtlModelRigid.h>
 
 //! @addtogroup rp_bow
 //! @{
-
-/**
- * @brief The ball's RPSportsUtlModelRigid, seen as plain values to copy
- */
-struct BallPhysicsState {
-    // total size: 0x118
-    u8 pad_00[0x10];     // offset 0x0, size 0x10
-    f32 modelValues[19]; // offset 0x10, size 0x4C, position to scale
-    f32 field_5C;        // offset 0x5C, size 0x4, really the model pointer
-    u32 unk_60;          // offset 0x60, size 0x4, first word of mParam
-    f32 rigidValues[38]; // offset 0x64, size 0x98, mass to previous position
-    u8 pad_FC[0x18];     // offset 0xFC, size 0x18
-    u8 flag_114;         // offset 0x114, size 0x1
-    u8 pad_115[3];       // offset 0x115, size 0x3
-};
 
 /**
  * @brief The ball just before one physics step, and what touched it then
@@ -30,9 +16,7 @@ struct RPBowBallHistoryEntry {
     RPBowBallHistoryEntry();
     ~RPBowBallHistoryEntry();
 
-    u32 unk_0;           // offset 0x0, size 0x4
-    f32 rigidValues[38]; // offset 0x4, size 0x98, see BallPhysicsState
-    f32 modelValues[19]; // offset 0x9C, size 0x4C, see BallPhysicsState
+    RPSportsUtlModelRigidState ball; // offset 0x0, size 0xE8
     u32 firstContact;    // offset 0xE8, size 0x4, index in pContacts
     u32 contactCount;    // offset 0xEC, size 0x4
 
@@ -113,7 +97,7 @@ public:
 
     void allocate(u32 count);
     void reset();
-    void recordState(BallPhysicsState* pSrc);
+    void recordState(const RPSportsUtlModelRigid* pBall);
     void setPinContact(nw4r::math::VEC3* pPosChange,
                        nw4r::math::VEC3* pVelocityChange,
                        nw4r::math::VEC3* pSpinChange);

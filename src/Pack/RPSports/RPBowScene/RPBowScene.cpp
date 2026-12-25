@@ -310,13 +310,7 @@ void RPBowLayoutManagerCreate(RPBowLayoutManager* pSet, u8 mainView,
                               u8 captureView, u8 strikeView, u8 frontView);
 }
 
-RPBowBallSnapshot::RPBowBallSnapshot() {
-    // FLT_EPSILON
-    values[4] = 1.1920929e-7f;
-    values[5] = 1.1920929e-7f;
-    values[6] = 0.0f;
-    values[7] = 0.0f;
-}
+RPBowBallSnapshot::RPBowBallSnapshot() {}
 
 RPBowBallSnapshot::~RPBowBallSnapshot() {}
 

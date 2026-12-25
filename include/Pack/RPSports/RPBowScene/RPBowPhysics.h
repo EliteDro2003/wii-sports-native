@@ -181,6 +181,14 @@ struct PinPhysicsBody : public PhysicsBody {
 
     PinPhysicsBody();
 
+    /**
+     * @brief Tests whether the pin went over an edge of the boards less than 20
+     * steps ago
+     */
+    bool HasJustLeftBoards() const {
+        return offBoardsSteps != 0 && offBoardsSteps < 20;
+    }
+
     //! @brief Puts the pin back at its start position (0xC)
     virtual void Reset();
 };

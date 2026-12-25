@@ -547,7 +547,7 @@ void RPBowLaneNagitaoshi::CollidePinWithFloor(PinPhysicsBody* pPin,
                                    pData->floorTurn, 1, 1);
 
                     // The foot of a pin makes no sound
-                    if (!PIN_HIT(pPin)->hasLaneSound &&
+                    if (!pPin->hasLaneSound &&
                         pData->playPinLaneSound && j != 0) {
                         f32 volume =
                             (speed - pData->pinLaneMinSpeed) /
@@ -556,9 +556,9 @@ void RPBowLaneNagitaoshi::CollidePinWithFloor(PinPhysicsBody* pPin,
                             if (volume > 1.0f) {
                                 volume = 1.0f;
                             }
-                            RPBowSoundStartPinFloor(PIN_HIT(pPin)->pSound,
+                            RPBowSoundStartPinFloor(pPin->pSound,
                                                     isSideLane, volume);
-                            PIN_HIT(pPin)->hasLaneSound = true;
+                            pPin->hasLaneSound = true;
                         }
                     }
 
@@ -716,7 +716,7 @@ void RPBowLaneNagitaoshi::CollidePins(BowlingPhysicsData* pData,
                                        forceB, pData->pinHitTurn, 1, 1);
 
                         // Play one sound for each pair of pins
-                        if (!(PIN_HIT(PIN(i))->pinSoundFlags[j / 30] &
+                        if (!(PIN(i)->pinSoundFlags[j / 30] &
                               1 << j % 30) &&
                             pData->playPinPinSound) {
                             f32 volume =
@@ -726,12 +726,12 @@ void RPBowLaneNagitaoshi::CollidePins(BowlingPhysicsData* pData,
                                 if (volume > 1.0f) {
                                     volume = 1.0f;
                                 }
-                                RPBowSoundStartPinPin(PIN_HIT(PIN(i))->pSound,
+                                RPBowSoundStartPinPin(PIN(i)->pSound,
                                                       isSideLane, volume,
                                                       volume);
-                                PIN_HIT(PIN(i))->pinSoundFlags[j / 30] |=
+                                PIN(i)->pinSoundFlags[j / 30] |=
                                     1 << j % 30;
-                                PIN_HIT(PIN(j))->pinSoundFlags[i / 30] |=
+                                PIN(j)->pinSoundFlags[i / 30] |=
                                     1 << i % 30;
                             }
                         }
@@ -778,7 +778,7 @@ void RPBowLaneNagitaoshi::CollideBall(BowlingPhysicsData* pData,
     RPBowLaneHit hits[HIT_MAX];
     int num = RPBowKColManagerCheckPowerThrows(
         pLaneBvhData, hits, HIT_MAX, &LANE_BALL->GetPos(),
-        GetBallRadius(BALL_VIEW), meshWidth);
+        GetBallRadius(pBall), meshWidth);
     bool isOnWall = false;
 
     // Find the contacts with the walls
@@ -789,7 +789,7 @@ void RPBowLaneNagitaoshi::CollideBall(BowlingPhysicsData* pData,
             if (!RPBowKColTestTriangle(
                     &contact, &LANE_BALL->GetPos(), &pTri->vertex[0],
                     &pTri->normal, &pTri->edge[0], &pTri->edge[1],
-                    &pTri->edge[2], GetBallRadius(BALL_VIEW),
+                    &pTri->edge[2], GetBallRadius(pBall),
                     pTri->edgeBias)) {
                 continue;
             }
@@ -914,7 +914,7 @@ void RPBowLaneNagitaoshi::CollideBall(BowlingPhysicsData* pData,
 
     if (num != 0) {
         if (LANE_BALL->GetPos().z < pData->laneEndZ) {
-            BALL_VIEW->spin = BALL_VIEW->spin * 0.95f;
+            pBall->GetSpin() = pBall->GetSpin() * 0.95f;
         }
 
         // Solve the contacts, and add the result to the ball
@@ -927,7 +927,7 @@ void RPBowLaneNagitaoshi::CollideBall(BowlingPhysicsData* pData,
         f32 velY = LANE_BALL->GetVelocity().y;
         LANE_BALL->SetPos(BALL_POS + response[0]);
         LANE_BALL->SetVelocity(BALL_VEL + response[1]);
-        BALL_VIEW->spin = BALL_VIEW->spin + response[2];
+        pBall->GetSpin() = pBall->GetSpin() + response[2];
 
         // Keep a ball that rolls forward above the minimum speed
         if (LANE_BALL->GetPos().z > pData->laneEndZ && !pThrow->isDropped &&
@@ -1021,7 +1021,7 @@ void RPBowLaneNagitaoshi::CollideBall(BowlingPhysicsData* pData,
         if (pThrow->switchSteps ==
             (isLiveThrow ? liveSwitchSteps : replaySwitchSteps)) {
             for (int i = 0; i < pinCount; i++) {
-                PIN_HIT(pPinManager->pPinBodies[i])->enlargeSteps =
+                pPinManager->pPinBodies[i]->enlargeSteps =
                     ENLARGE_STEPS;
             }
         }

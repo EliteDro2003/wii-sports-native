@@ -7,13 +7,6 @@
 
 inline RPSportsUtlModel::~RPSportsUtlModel() {}
 
-inline RPSportsUtlModelRigidParam::RPSportsUtlModelRigidParam() {
-    unk10 = FLT_EPSILON;
-    restSpeed = FLT_EPSILON;
-    drag = 0.0f;
-    unk1C = 0.0f;
-}
-
 inline RPSportsUtlModelRigidVecPair::RPSportsUtlModelRigidVecPair()
     : min(EGG::Vector3f::zero), max(EGG::Vector3f::zero) {}
 

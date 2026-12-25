@@ -17,16 +17,6 @@
 // function it uses is in the object, right after its first caller. The other
 // functions are in reverse address order.
 
-// The damping members of a PhysicsBody
-struct RPBowBodyDamping {
-    u8 _00[0x58];
-    f32 linearDamping; // at 0x58
-    u8 _5C[0x90];
-    f32 angularDamping;       // at 0xEC
-    f32 angularResponseScale; // at 0xF0
-    f32 interactionRadius;    // at 0xF4
-};
-
 // PinStatus: one bit per pin that stands, 30 pins per word
 // MATCH: The constructor calls RPBowLaneSetAllPinBits.
 struct RPBowPinBits {
@@ -36,24 +26,8 @@ struct RPBowPinBits {
     int count;    // at 0x10
 };
 
-// Members of PinPhysicsBody
-struct RPBowMisc {
-    u8 _00[0x2A8];
-    u8 isPinSettled; // at 0x2A8
-    u8 _2A9[0x7];
-    int pinEnlargeSteps; // at 0x2B0
-};
-
 extern "C" void RPUtlDrawEndStrip();
 extern "C" void RPUtlDrawVertex3D(f32 x, f32 y, f32 z);
-
-extern "C" void RPBowLaneCopyMtxFloats(f32* pDst, f32* pSrc);
-
-// RPSportsUtlModelRigidParam
-struct RPBowBallParam {
-    int unk0;      // at 0x0
-    f32 values[7]; // at 0x4
-};
 
 // RPSportsUtlModelRigidContact
 struct RPBowContactCopy {
@@ -63,34 +37,6 @@ struct RPBowContactCopy {
     EGG::Vector3f normal; // at 0xC
     f32 depth;            // at 0x18
     f32 spinFriction;     // at 0x1C
-};
-
-// The layout of RPBowBallSnapshot: the members of the ball below, in the order
-// in which they are saved
-struct RPBowBallState {
-    RPBowBallParam param;  // at 0x0
-    u8 mtx[0x30];          // at 0x20
-    u8 invMtx[0x30];       // at 0x50
-    EGG::Vector3f spin;    // at 0x80
-    f32 inertia;           // at 0x8C
-    EGG::Vector3f prevPos; // at 0x90
-    EGG::Vector3f vecs[6]; // at 0x9C
-    f32 scale;             // at 0xE4
-};
-
-// The same members where they are in the ball (RPSportsUtlModelRigid)
-struct RPBowBallMembers {
-    u8 _00[0x10];
-    EGG::Vector3f vecs[6]; // at 0x10 (position, velocity, one that is not
-                           // identified, and the axes)
-    f32 scale;             // at 0x58
-    u8 _5C[0x4];
-    RPBowBallParam param;  // at 0x60
-    u8 mtx[0x30];          // at 0x80
-    u8 invMtx[0x30];       // at 0xB0
-    EGG::Vector3f spin;    // at 0xE0
-    f32 inertia;           // at 0xEC
-    EGG::Vector3f prevPos; // at 0xF0
 };
 
 // The members of BowlingPhysicsData that RPBowLaneIsMinSpeedZone reads
@@ -105,18 +51,9 @@ struct RPBowMinSpeedZone {
 };
 
 extern "C" void RPBowLaneCalcFrame(RPBowLane* pLane, BowlingPhysicsData* pData);
-extern "C" void RPBowLaneSetPinLinearDamping(RPBowBodyDamping* p, f32 value);
-extern "C" void RPBowLaneSetPinAngularDamping(RPBowBodyDamping* p, f32 value);
-extern "C" void RPBowLaneSetPinInteractionRadius(RPBowBodyDamping* p,
-                                                 f32 value);
-extern "C" void RPBowLaneSetPinAngularResponse(RPBowBodyDamping* p, f32 value);
-extern "C" void RPBowLaneSetBallParam(u8* pBall, const RPBowBallParam* pSrc);
 extern "C" void RPBowLaneSetFullRack(RPBowLane* pLane);
-extern "C" void* RPBowLaneCopyMtx(void* pDst, const void* pSrc);
 extern "C" Vec* RPBowLaneGetVecOutPtr(Vec* p);
 extern "C" Vec* RPBowLaneGetVecPtr(Vec* p);
-extern "C" int* RPBowLaneGetElementPtr(int* pArray, int idx);
-extern "C" f32 RPBowLaneGetElement(f32* pArray, int idx);
 
 // A pointer to a 3x4 matrix
 typedef f32 (*RPBowMtxPtr)[4];
@@ -139,16 +76,6 @@ extern "C" void RPBowPinDebugDraw(PinPhysicsBody* pBody, bool flag0,
 // Begins a triangle strip (in RPUtility)
 extern "C" void RPUtlDrawBeginStrip(u32 color, int arg1, int arg2);
 
-// The lane, as RPBowLaneGetStandingPins and RPBowLaneCountFallenPins read it
-struct RPBowPinLane {
-    u8 _00[0x4];
-    PinPhysicsBody** ppPins; // at 0x4
-    u8 _08[0xC];
-    int pinCount; // at 0x14
-    u8 _18[0x1FE4];
-    int switchSteps; // at 0x1FFC (of the throw context)
-};
-
 // Sets up a pin at its start position (in RPBowPin.cpp)
 extern "C" void RPBowPinSetup(PinPhysicsBody* pBody,
                               const nw4r::math::VEC3* pPos, f32 a, f32 b, f32 c,
@@ -156,7 +83,7 @@ extern "C" void RPBowPinSetup(PinPhysicsBody* pBody,
                               const f32* p3);
 
 extern "C" void RPBowLaneBuildBackSlope();
-extern "C" void RPBowPinCreate(PhysicsBody* pBody);
+extern "C" void RPBowPinCreate(PinPhysicsBody* pBody);
 
 // RPBowDebugRecord::addEvent. The call in ThrowBall passes a
 // temporary, so the last parameter has to be a reference there.
@@ -179,7 +106,7 @@ extern "C" bool RPBowLaneIsPathLeftOfPins(RPBowLane* pLane,
 #define THROW_VEC(pLane, member)                                               \
     static_cast<nw4r::math::VEC3&>((pLane)->throwContext.member)
 
-void PollDebugRecordButton(u32* pRecord);
+void PollDebugRecordButton(RPBowDebugRecord* pRecord);
 
 // ThrowContext with the member types that its copy assignment shows. It copies
 // the ball's parameters as integers, but they are floats.
@@ -233,41 +160,6 @@ struct RPBowThrowCopy {
     int switchSteps;                 // at 0x104
 };
 
-// PinPhysicsBody with the member types that its copy assignment shows
-struct RPBowPinCopy : public PhysicsBody {
-    nw4r::math::VEC3 startPos; // at 0xFC
-    nw4r::math::MTX34 restMtx; // at 0x108
-    nw4r::math::MTX34 invMtx;  // at 0x138
-    f32 height;                // at 0x168
-    f32 centerHeight;          // at 0x16C
-    PinSphere pinVecs[8];      // at 0x170
-    u8 isFallen;               // at 0x250
-    u8 isActive;               // at 0x251
-    int pOutlineRadii;         // at 0x254
-    int pSphereRadii;          // at 0x258
-    int pWideSphereRadii;      // at 0x25C
-    int pSphereSpacings;       // at 0x260
-    int hasLeftBoards;         // at 0x264
-    u8 byte268;                // at 0x268
-    u8 hasBallSound;           // at 0x269
-    u8 hasLaneSound;           // at 0x26A
-    f32 pinSoundFlags[4];      // at 0x26C
-    f32 fallenMaxMove;         // at 0x27C
-    f32 fallenMaxSpin;         // at 0x280
-    f32 standingMaxMove;       // at 0x284
-    f32 standingMaxSpin;       // at 0x288
-    int mode;                  // at 0x28C
-    u8 hasHitPitFloor;         // at 0x290
-    f32 spinLimit;             // at 0x294
-    int pSound;                // at 0x298
-    u8 hasHitSlope;            // at 0x29C
-    int pEffect;               // at 0x2A0
-    int settleFrames;          // at 0x2A4
-    u8 isSettled;              // at 0x2A8
-    int offBoardsSteps;        // at 0x2AC
-    int enlargeSteps;          // at 0x2B0
-};
-
 extern "C" {
 // These are in RPBowRigid.cpp and RPBowPin.cpp
 
@@ -297,95 +189,6 @@ struct RPBowThrowInput {
  * Inline functions
  *
  ******************************************************************************/
-
-extern "C" inline u8* RPBowLaneGetBallParam(u8* pBall) {
-    return pBall + 0x60;
-}
-
-extern "C" inline void RPBowLaneSetPinInvMtx(u8* pBody,
-                                             const nw4r::math::MTX34& rSrc) {
-    *reinterpret_cast<nw4r::math::MTX34*>(pBody + 0x138) = rSrc;
-}
-
-extern "C" inline u8* RPBowLaneGetPinPos(u8* pBody) {
-    return pBody + 0x4;
-}
-
-/**
- * @brief Gets the ball's spin around its own axes
- */
-extern "C" inline u8* RPBowLaneGetLocalSpin(u8* pBall) {
-    return pBall + 0xE0;
-}
-
-/**
- * @brief Sets the ball's spin around its own axes
- */
-extern "C" inline void RPBowLaneSetLocalSpin(u8* pBall,
-                                             const EGG::Vector3f& rSpin) {
-    *reinterpret_cast<EGG::Vector3f*>(pBall + 0xE0) = rSpin;
-}
-
-/**
- * @brief Copies the ball's parameters one by one
- */
-extern "C" inline void RPBowLaneCopyBallParam(RPBowBallParam* pDst,
-                                              const RPBowBallParam* pSrc) {
-    pDst->unk0 = pSrc->unk0;
-    pDst->values[0] = pSrc->values[0];
-    pDst->values[1] = pSrc->values[1];
-    pDst->values[2] = pSrc->values[2];
-    pDst->values[3] = pSrc->values[3];
-    pDst->values[4] = pSrc->values[4];
-    pDst->values[5] = pSrc->values[5];
-    pDst->values[6] = pSrc->values[6];
-}
-
-extern "C" inline void RPBowLaneSetBallParam(u8* pBall,
-                                             const RPBowBallParam* pSrc) {
-    RPBowLaneCopyBallParam(reinterpret_cast<RPBowBallParam*>(pBall + 0x60),
-                           pSrc);
-}
-
-/**
- * @brief Saves the ball for a replay frame
- */
-extern "C" inline void RPBowLaneSaveBall(RPBowBallMembers* pBall,
-                                         RPBowBallState* pOut) {
-    RPBowLaneCopyBallParam(&pOut->param, &pBall->param);
-    RPBowLaneCopyMtx(pOut->mtx, pBall->mtx);
-    RPBowLaneCopyMtx(pOut->invMtx, pBall->invMtx);
-    pOut->spin = pBall->spin;
-    pOut->inertia = pBall->inertia;
-    pOut->prevPos = pBall->prevPos;
-    pOut->vecs[0] = pBall->vecs[0];
-    pOut->vecs[1] = pBall->vecs[1];
-    pOut->vecs[2] = pBall->vecs[2];
-    pOut->vecs[3] = pBall->vecs[3];
-    pOut->vecs[4] = pBall->vecs[4];
-    pOut->vecs[5] = pBall->vecs[5];
-    pOut->scale = pBall->scale;
-}
-
-/**
- * @brief Restores the ball of a replay frame
- */
-extern "C" inline void RPBowLaneRestoreBall(RPBowBallMembers* pBall,
-                                            const RPBowBallState* pIn) {
-    RPBowLaneCopyBallParam(&pBall->param, &pIn->param);
-    RPBowLaneCopyMtx(pBall->mtx, pIn->mtx);
-    RPBowLaneCopyMtx(pBall->invMtx, pIn->invMtx);
-    pBall->spin = pIn->spin;
-    pBall->inertia = pIn->inertia;
-    pBall->prevPos = pIn->prevPos;
-    pBall->vecs[0] = pIn->vecs[0];
-    pBall->vecs[1] = pIn->vecs[1];
-    pBall->vecs[2] = pIn->vecs[2];
-    pBall->vecs[3] = pIn->vecs[3];
-    pBall->vecs[4] = pIn->vecs[4];
-    pBall->vecs[5] = pIn->vecs[5];
-    pBall->scale = pIn->scale;
-}
 
 extern "C" inline void RPBowLaneDrawVertex(f32 x, f32 y, f32 z) {
     RPUtlDrawVertex3D(x, y, z);
@@ -424,15 +227,6 @@ extern "C" inline void RPBowLaneCopyPinBits(RPBowPinBits* pDst,
     pDst->count = pSrc->count;
 }
 
-extern "C" inline int RPBowLaneGetPinEnlargeSteps(RPBowMisc* pBody) {
-    return pBody->pinEnlargeSteps;
-}
-
-extern "C" inline void* RPBowLaneCopyMtx(void* pDst, const void* pSrc) {
-    RPBowLaneCopyMtxFloats(static_cast<f32*>(pDst), (f32*)pSrc);
-    return pDst;
-}
-
 /**
  * @brief Writes the normalized source into the destination
  */
@@ -449,10 +243,9 @@ extern "C" inline RPBowMtxPtr RPBowLaneSetIdentity(RPBowMtxPtr p) {
 /**
  * @brief Gets the ball's spin in world space
  */
-extern "C" inline EGG::Vector3f RPBowLaneGetWorldSpin(u8* pBall) {
-    return RPUtlMathLibRotate(
-        reinterpret_cast<const nw4r::math::MTX34*>(pBall + 0x80),
-        reinterpret_cast<const nw4r::math::VEC3*>(pBall + 0xE0));
+extern "C" inline EGG::Vector3f
+RPBowLaneGetWorldSpin(RPSportsUtlModelRigid* pBall) {
+    return RPUtlMathLibRotate(&pBall->GetRotMtx(), &pBall->GetSpin());
 }
 
 extern "C" inline f32 RPBowLaneGetLength(Vec* p) {
@@ -461,25 +254,6 @@ extern "C" inline f32 RPBowLaneGetLength(Vec* p) {
 
 extern "C" inline f32 RPBowLaneAbs(f32 x) {
     return fabsf(x);
-}
-
-/**
- * @brief Copies the twelve floats of a matrix one by one
- */
-extern "C" inline void RPBowLaneCopyMtxFloats(f32* pDst, f32* pSrc) {
-    for (int i = 0; i < 12; i++) {
-        *reinterpret_cast<f32*>(
-            RPBowLaneGetElementPtr(reinterpret_cast<int*>(pDst), i)) =
-            RPBowLaneGetElement(pSrc, i);
-    }
-}
-
-extern "C" inline int* RPBowLaneGetElementPtr(int* pArray, int idx) {
-    return &pArray[idx];
-}
-
-extern "C" inline f32 RPBowLaneGetElement(f32* pArray, int idx) {
-    return pArray[idx];
 }
 
 /**
@@ -543,10 +317,6 @@ extern "C" inline void RPBowLaneSetPinSettleLimits(PinPhysicsBody* pBody,
     pBody->standingMaxSpin = standingMaxSpin;
 }
 
-extern "C" inline int RPBowLaneIsPinSettled(RPBowMisc* pBody) {
-    return pBody->isPinSettled;
-}
-
 extern "C" inline void* RPBowLaneGetPinEffect(PinPhysicsBody* pBody) {
     return pBody->pEffect;
 }
@@ -602,26 +372,6 @@ RPBowLaneGetPinStartPos(PinPhysicsBody* pBody) {
     return &pBody->startPos;
 }
 
-extern "C" inline void RPBowLaneSetPinLinearDamping(RPBowBodyDamping* p,
-                                                    f32 value) {
-    p->linearDamping = value;
-}
-
-extern "C" inline void RPBowLaneSetPinAngularDamping(RPBowBodyDamping* p,
-                                                     f32 value) {
-    p->angularDamping = value;
-}
-
-extern "C" inline void RPBowLaneSetPinInteractionRadius(RPBowBodyDamping* p,
-                                                        f32 value) {
-    p->interactionRadius = value;
-}
-
-extern "C" inline void RPBowLaneSetPinAngularResponse(RPBowBodyDamping* p,
-                                                      f32 value) {
-    p->angularResponseScale = value;
-}
-
 extern "C" inline Vec* RPBowLaneGetVecPtr(Vec* p) {
     return p;
 }
@@ -633,11 +383,9 @@ extern "C" inline Vec* RPBowLaneGetVecOutPtr(Vec* p) {
 /**
  * @brief Sets the ball's spin from a vector in world space
  */
-extern "C" inline void RPBowLaneSetWorldSpin(u8* pBall,
+extern "C" inline void RPBowLaneSetWorldSpin(RPSportsUtlModelRigid* pBall,
                                              const EGG::Vector3f& rSpin) {
-    EGG::Vector3f local = RPUtlMathLibRotate(
-        reinterpret_cast<const nw4r::math::MTX34*>(pBall + 0xB0), &rSpin);
-    *reinterpret_cast<EGG::Vector3f*>(pBall + 0xE0) = local;
+    pBall->GetSpin() = RPUtlMathLibRotate(&pBall->GetInvRotMtx(), &rSpin);
 }
 
 /**
@@ -685,8 +433,21 @@ struct RPBowPhysicsBuffer {
 };
 
 // Work buffer for the pins of the lanes, and its state
-u32 gPhysicsBuffer[0x12000 / 4];
+alignas(PinPhysicsBody) u32 gPhysicsBuffer[0x12000 / 4];
 RPBowPhysicsBuffer gPhysicsBufferState;
+
+// Gets the size of a block in the work buffer
+static constexpr size_t GetBlockSize(size_t size) {
+    return (size / 32 + 1) * 32;
+}
+
+// The lane of Power Throws needs the most. Pins are larger on 64-bit.
+static_assert(RPBowLaneNagitaoshi::PIN_MAX *
+                          GetBlockSize(sizeof(PinPhysicsBody)) +
+                      GetBlockSize(RPBowLaneNagitaoshi::PIN_MAX *
+                                   sizeof(PinPhysicsBody*)) <=
+                  sizeof(gPhysicsBuffer),
+              "The pins do not fit into the work buffer");
 
 f32 gPinSplitMinSpeed;  // smallest speed that counts when the push between two
                         // pins is split
@@ -721,7 +482,7 @@ extern "C" void RPBowLaneResetBuffer() {
  */
 extern "C" u32* RPBowLaneAllocBuffer(int size) {
     u32* pBlock = gPhysicsBufferState.pNext;
-    gPhysicsBufferState.pNext = pBlock + ((size / 32 + 1) * 32) / 4;
+    gPhysicsBufferState.pNext = pBlock + GetBlockSize(size) / 4;
     return pBlock;
 }
 
@@ -941,8 +702,7 @@ extern "C" void RPBowLaneCalcFrame(RPBowLane* pLane,
     } else {
         isMain = true;
     }
-    if (RPBowLaneGetPinEnlargeSteps(reinterpret_cast<RPBowMisc*>(
-            pLane->pPinManager->pPinBodies[0]))) {
+    if (pLane->pPinManager->pPinBodies[0]->enlargeSteps) {
         stepNum = 2;
     }
 
@@ -957,11 +717,7 @@ extern "C" void RPBowLaneCalcFrame(RPBowLane* pLane,
                 nw4r::math::VEC3 point =
                     static_cast<EGG::Vector3f&>(pLane->pBall->GetPos()) +
                     EGG::Vector3f(
-                        pInput->offset *
-                        reinterpret_cast<RPSportsUtlModelRigidParam*>(
-                            RPBowLaneGetBallParam(
-                                reinterpret_cast<u8*>(pLane->pBall)))
-                            ->radius);
+                        pInput->offset * pLane->pBall->GetParam().radius);
                 nw4r::math::VEC3 push = pInput->push * 0.25f;
                 pLane->pBall->ApplyContact(EGG::Vector3f(point),
                                            EGG::Vector3f(push), 0.0f, 1.0f,
@@ -970,21 +726,14 @@ extern "C" void RPBowLaneCalcFrame(RPBowLane* pLane,
             }
 
             if (pThrow->stepCount == pInput->flipStep) {
-                nw4r::math::VEC3 spin(
-                    RPBowLaneGetWorldSpin(reinterpret_cast<u8*>(pLane->pBall))
-                        .x,
-                    -RPBowLaneGetWorldSpin(reinterpret_cast<u8*>(pLane->pBall))
-                         .y,
-                    -RPBowLaneGetWorldSpin(reinterpret_cast<u8*>(pLane->pBall))
-                         .z);
-                RPBowLaneSetWorldSpin(reinterpret_cast<u8*>(pLane->pBall),
-                                      EGG::Vector3f(spin));
+                EGG::Vector3f old = RPBowLaneGetWorldSpin(pLane->pBall);
+                nw4r::math::VEC3 spin(old.x, -old.y, -old.z);
+                RPBowLaneSetWorldSpin(pLane->pBall, EGG::Vector3f(spin));
                 RPBowLaneRecordPoint(pLane->ballHistory, 2, &spin);
             }
 
             if (pThrow->stepCount == pInput->spinStep) {
-                RPBowLaneSetLocalSpin(reinterpret_cast<u8*>(pLane->pBall),
-                                      EGG::Vector3f(pInput->spin));
+                pLane->pBall->GetSpin() = EGG::Vector3f(pInput->spin);
                 RPBowLaneRecordPoint(pLane->ballHistory, 3, &pInput->spin);
             }
         }
@@ -992,15 +741,14 @@ extern "C" void RPBowLaneCalcFrame(RPBowLane* pLane,
         // Move the ball. A dropped ball has more drag.
         if (pThrow->throwState == ThrowContext::EState_Rolling ||
             pThrow->throwState == ThrowContext::EState_Impact) {
-            pLane->ballHistory->recordState(
-                reinterpret_cast<BallPhysicsState*>(pLane->pBall));
+            pLane->ballHistory->recordState(pLane->pBall);
 
             f32 drag = reinterpret_cast<f32&>(pThrow->ballDrag);
             reinterpret_cast<f32&>(pThrow->ballDrag) =
                 pThrow->isDropped ? 0.002f : drag;
-            RPBowLaneSetBallParam(
-                reinterpret_cast<u8*>(pLane->pBall),
-                reinterpret_cast<RPBowBallParam*>(&pThrow->ballParamUnk0));
+            pLane->pBall->SetParam(
+                *reinterpret_cast<RPSportsUtlModelRigidParam*>(
+                    &pThrow->ballParamUnk0));
             pLane->pBall->Step();
             reinterpret_cast<f32&>(pThrow->ballDrag) = drag;
         }
@@ -1014,18 +762,14 @@ extern "C" void RPBowLaneCalcFrame(RPBowLane* pLane,
                 // Save a replay frame
                 pThrow->isReplaySaved = true;
                 pLane->replayCount++;
-                RPBowLaneSaveBall(
-                    reinterpret_cast<RPBowBallMembers*>(pLane->pBall),
-                    reinterpret_cast<RPBowBallState*>(
-                        &pLane->ballSnapshots[pLane->replaySlot]));
+                pLane->pBall->SaveState(
+                    &pLane->ballSnapshots[pLane->replaySlot].state);
                 reinterpret_cast<RPBowThrowCopy&>(
                     pLane->throwSnapshots[pLane->replaySlot]) =
                     reinterpret_cast<RPBowThrowCopy&>(pLane->throwContext);
                 for (int i = 0; i < pLane->pinCount; i++) {
-                    reinterpret_cast<RPBowPinCopy&>(
-                        pLane->pinSnapshots[i][pLane->replaySlot]) =
-                        reinterpret_cast<RPBowPinCopy&>(
-                            *pLane->pPinManager->pPinBodies[i]);
+                    pLane->pinSnapshots[i][pLane->replaySlot] =
+                        *pLane->pPinManager->pPinBodies[i];
                 }
                 pLane->SaveReplayExtra();
                 if (++pLane->replaySlot == RPBowLane::REPLAY_FRAME_NUM) {
@@ -1053,17 +797,13 @@ extern "C" void RPBowLaneCalcFrame(RPBowLane* pLane,
                 } else {
                     // Go back to the saved frame
                     pLane->SetPins(&pLane->pinStatus);
-                    RPBowLaneRestoreBall(
-                        reinterpret_cast<RPBowBallMembers*>(pLane->pBall),
-                        reinterpret_cast<RPBowBallState*>(
-                            &pLane->ballSnapshots[slot]));
+                    pLane->pBall->RestoreState(
+                        pLane->ballSnapshots[slot].state);
                     *pThrow = reinterpret_cast<RPBowThrowCopy&>(
                         pLane->throwSnapshots[slot]);
                     for (int i = 0; i < pLane->pinCount; i++) {
-                        reinterpret_cast<RPBowPinCopy&>(
-                            *pLane->pPinManager->pPinBodies[i]) =
-                            reinterpret_cast<RPBowPinCopy&>(
-                                pLane->pinSnapshots[i][slot]);
+                        *pLane->pPinManager->pPinBodies[i] =
+                            pLane->pinSnapshots[i][slot];
                     }
                     pThrow->throwState = ThrowContext::EState_Rolling;
                     pThrow->isReplaySaveOff = true;
@@ -1106,19 +846,15 @@ extern "C" void RPBowLaneCalcFrame(RPBowLane* pLane,
                     *RPBowLaneGetPinRestMtx(pLane->pPinManager->pPinBodies[i]);
                 nw4r::math::MTX34 inv;
                 RPBowLaneInvertMtx(&inv, &pose);
-                RPBowLaneSetPinInvMtx(reinterpret_cast<u8*>(
-                                          pLane->pPinManager->pPinBodies[i]),
-                                      inv);
+                pLane->pPinManager->pPinBodies[i]->invMtx = inv;
 
                 pLane->MovePin(pLane->pPinManager->pPinBodies[i], pData);
                 pLane->CollidePinWithSweeper(pLane->pPinManager->pPinBodies[i],
                                              &pose);
 
                 // Drop the pin once it is far behind the lane
-                if (reinterpret_cast<nw4r::math::VEC3*>(
-                        RPBowLaneGetPinPos(reinterpret_cast<u8*>(
-                            pLane->pPinManager->pPinBodies[i])))
-                        ->z < pData->pinRemoveZ) {
+                if (pLane->pPinManager->pPinBodies[i]->state.position.z <
+                    pData->pinRemoveZ) {
                     RPBowLaneSetPinActive(pLane->pPinManager->pPinBodies[i],
                                           false);
                 }
@@ -1226,8 +962,7 @@ extern "C" void RPBowLaneCalcFrame(RPBowLane* pLane,
                         pLane->pPinManager->pPinBodies[i], maxMove, maxSpin,
                         pData->restMaxMove, pData->restMaxSpin);
                     RPBowPinCheckSettled(pLane->pPinManager->pPinBodies[i]);
-                    if (!RPBowLaneIsPinSettled(reinterpret_cast<RPBowMisc*>(
-                            pLane->pPinManager->pPinBodies[i]))) {
+                    if (!pLane->pPinManager->pPinBodies[i]->isSettled) {
                         movingNum++;
                     }
                     if (!RPBowLaneIsPinFallen(
@@ -1399,7 +1134,7 @@ extern "C" void RPBowLaneCalcFrame(RPBowLane* pLane,
         }
     }
 
-    PollDebugRecordButton(reinterpret_cast<u32*>(pLane->ballHistory));
+    PollDebugRecordButton(pLane->ballHistory);
 }
 
 /**
@@ -1409,8 +1144,7 @@ void RPBowLane::UpdateBallState() {
     BowlingPhysicsData* pData = &gBowlingPhysicsData;
 
     THROW_VEC(this, velocity) = pBall->GetVelocity();
-    THROW_VEC(this, spin) = *reinterpret_cast<nw4r::math::VEC3*>(
-        RPBowLaneGetLocalSpin(reinterpret_cast<u8*>(pBall)));
+    THROW_VEC(this, spin) = pBall->GetSpin();
     throwContext.ballMtx = nw4r::math::MTX34(
         static_cast<f32>(pBall->GetAxisX().x),
         static_cast<f32>(pBall->GetAxisY().x),
@@ -1499,8 +1233,7 @@ void RPBowLane::ThrowBall(nw4r::math::VEC3* pVel, u8 isDropped) {
     pBall->SetAxisY(EGG::Vector3f(GetBallAxisY()));
     pBall->SetAxisZ(EGG::Vector3f(GetBallAxisZ()));
     pBall->SetVelocity(EGG::Vector3f(nw4r::math::VEC3(0.0f, 0.0f, 0.0f)));
-    RPBowLaneSetLocalSpin(reinterpret_cast<u8*>(pBall),
-                          EGG::Vector3f(nw4r::math::VEC3(0.0f, 0.0f, 0.0f)));
+    pBall->GetSpin() = EGG::Vector3f(0.0f, 0.0f, 0.0f);
     pBall->UpdateMtx();
 
     nw4r::math::VEC3 point =
@@ -1641,16 +1374,15 @@ int RPBowLane::IsThrowOver() {
  */
 RPBowPinBits RPBowLaneGetStandingPins(RPBowLane* pLane) {
     RPBowPinBits status;
-    RPBowPinLane* pPins = reinterpret_cast<RPBowPinLane*>(pLane);
 
     RPBowLaneClearPinBits(&status);
-    RPBowLaneSetPinBitCount(&status, pPins->pinCount);
+    RPBowLaneSetPinBitCount(&status, pLane->pinCount);
 
-    switch (pPins->switchSteps) {
+    switch (pLane->throwContext.switchSteps) {
     case 0:
-        for (int i = 0; i < pPins->pinCount; i++) {
-            if (RPBowLaneIsPinActive(pPins->ppPins[i]) &&
-                !RPBowLaneIsPinFallen(pPins->ppPins[i])) {
+        for (int i = 0; i < pLane->pinCount; i++) {
+            if (RPBowLaneIsPinActive(pLane->pPinManager->pPinBodies[i]) &&
+                !RPBowLaneIsPinFallen(pLane->pPinManager->pPinBodies[i])) {
                 RPBowLaneSetPinBit(&status, i);
             }
         }
@@ -1662,11 +1394,11 @@ RPBowPinBits RPBowLaneGetStandingPins(RPBowLane* pLane) {
 /**
  * @brief Counts the pins that have fallen and are not removed yet
  */
-extern "C" int RPBowLaneCountFallenPins(RPBowPinLane* pLane) {
+extern "C" int RPBowLaneCountFallenPins(RPBowLane* pLane) {
     int num = 0;
     for (int i = 0; i < pLane->pinCount; i++) {
-        if (RPBowLaneIsPinActive(pLane->ppPins[i]) &&
-            RPBowLaneIsPinFallen(pLane->ppPins[i])) {
+        if (RPBowLaneIsPinActive(pLane->pPinManager->pPinBodies[i]) &&
+            RPBowLaneIsPinFallen(pLane->pPinManager->pPinBodies[i])) {
             num++;
         }
     }
@@ -2046,24 +1778,16 @@ void RPBowLane::ApplyTuning() {
     throwContext.contact.spinFriction = (*pData).ballSpinFriction;
 
     for (int i = 0; i < pinCount; i++) {
-        RPBowLaneSetPinLinearDamping(
-            reinterpret_cast<RPBowBodyDamping**>(pPinManager)[i],
-            (*pData).pinLinearDamping);
-        RPBowLaneSetPinAngularDamping(
-            reinterpret_cast<RPBowBodyDamping**>(pPinManager)[i],
-            (*pData).pinAngularDamping);
-        RPBowLaneSetPinInteractionRadius(
-            reinterpret_cast<RPBowBodyDamping**>(pPinManager)[i],
-            (*pData).pinInteractionRadius);
-        RPBowLaneSetPinAngularResponse(
-            reinterpret_cast<RPBowBodyDamping**>(pPinManager)[i],
-            (*pData).pinAngularResponse);
+        PhysicsBodyState& rState = pPinManager->pPinBodies[i]->state;
+        rState.linearDamping = (*pData).pinLinearDamping;
+        rState.angularDamping = (*pData).pinAngularDamping;
+        rState.interactionRadius = (*pData).pinInteractionRadius;
+        rState.angularResponseScale = (*pData).pinAngularResponse;
     }
 
     if (pBall != NULL) {
-        RPBowLaneSetBallParam(
-            reinterpret_cast<u8*>(pBall),
-            reinterpret_cast<RPBowBallParam*>(&throwContext.ballParamUnk0));
+        pBall->SetParam(*reinterpret_cast<RPSportsUtlModelRigidParam*>(
+            &throwContext.ballParamUnk0));
     }
 }
 

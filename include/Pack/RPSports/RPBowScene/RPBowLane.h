@@ -5,6 +5,7 @@
 #include <Pack/RPKernel.h>
 #include <Pack/RPSports/RPBowScene/RPBowDebugRecord.h>
 #include <Pack/RPSports/RPBowScene/RPBowPinStatus.h>
+#include <Pack/RPUtility/RPSportsUtlModelRigid.h>
 #include <Pack/RPUtility/RPUtlKcl.h>
 
 struct BowlingPhysicsData;
@@ -14,7 +15,6 @@ struct PinManager;
 struct PinPhysicsBody;
 class RPBowDebugRecord;
 class RPBowPinsetter;
-class RPSportsUtlModelRigid;
 
 //! @addtogroup rp_bow
 //! @{
@@ -181,13 +181,13 @@ struct PinSetterAnimation {
 };
 
 /**
- * @brief The ball in a replay frame. RPBowLane.cpp has the layout
+ * @brief The ball in a replay frame
  *
  * The constructor and the destructor are in RPBowScene.cpp.
  */
 struct RPBowBallSnapshot {
     // total size: 0xE8
-    f32 values[58];  // offset 0x0, size 0xE8
+    RPSportsUtlModelRigidState state;  // offset 0x0, size 0xE8
 
     RPBowBallSnapshot();
     ~RPBowBallSnapshot();

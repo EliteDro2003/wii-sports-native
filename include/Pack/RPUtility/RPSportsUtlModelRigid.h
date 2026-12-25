@@ -8,6 +8,8 @@
 #include <egg/math.h>
 #include <nw4r/math.h>
 
+#include <cfloat>
+
 //! @addtogroup rp_utility
 //! @{
 
@@ -18,7 +20,12 @@
  * @details All rates are per physics step.
  */
 struct RPSportsUtlModelRigidParam {
-    RPSportsUtlModelRigidParam();
+    RPSportsUtlModelRigidParam() {
+        unk10 = FLT_EPSILON;
+        restSpeed = FLT_EPSILON;
+        drag = 0.0f;
+        unk1C = 0.0f;
+    }
 
     u32 unk0;      // at 0x0, copied but never read
     f32 mass;      // at 0x4
@@ -94,6 +101,25 @@ struct RPSportsUtlModelRigidHit {
 };
 
 /**
+ * @brief The values of a rigid model that a replay needs
+ */
+struct RPSportsUtlModelRigidState {
+    RPSportsUtlModelRigidParam param;
+    nw4r::math::MTX34 mtx;
+    nw4r::math::MTX34 invMtx;
+    EGG::Vector3f spin;
+    f32 inertia;
+    EGG::Vector3f prevPos;
+    nw4r::math::VEC3 pos;
+    nw4r::math::VEC3 velocity;
+    nw4r::math::VEC3 vec28;
+    nw4r::math::VEC3 axisZ;
+    nw4r::math::VEC3 axisY;
+    nw4r::math::VEC3 axisX;
+    f32 scale;
+};
+
+/**
  * @brief Model that moves as a rigid sphere: the ball of Bowling
  * @details The owner calls Step once per physics step, finds the contacts
  * itself, passes them to Collide and applies the response. The base class holds
@@ -163,6 +189,59 @@ public:
      * @brief Rebuilds the rotation matrix and its inverse from the axes
      */
     void UpdateMtx();
+
+    const RPSportsUtlModelRigidParam& GetParam() const {
+        return mParam;
+    }
+    void SetParam(const RPSportsUtlModelRigidParam& rParam) {
+        mParam = rParam;
+    }
+
+    //! @brief Gets the rotation from the axes of the body to the world
+    const nw4r::math::MTX34& GetRotMtx() const {
+        return mMtx;
+    }
+    //! @brief Gets the rotation from the world to the axes of the body
+    const nw4r::math::MTX34& GetInvRotMtx() const {
+        return mInvMtx;
+    }
+
+    //! @brief Gets the spin around the axes of the body
+    EGG::Vector3f& GetSpin() {
+        return mSpin;
+    }
+
+    void SaveState(RPSportsUtlModelRigidState* pState) const {
+        pState->param = mParam;
+        pState->mtx = mMtx;
+        pState->invMtx = mInvMtx;
+        pState->spin = mSpin;
+        pState->inertia = mInertia;
+        pState->prevPos = mPrevPos;
+        pState->pos = mPos;
+        pState->velocity = mVelocity;
+        pState->vec28 = mVec28;
+        pState->axisZ = mAxisZ;
+        pState->axisY = mAxisY;
+        pState->axisX = mAxisX;
+        pState->scale = mScale;
+    }
+
+    void RestoreState(const RPSportsUtlModelRigidState& rState) {
+        mParam = rState.param;
+        mMtx = rState.mtx;
+        mInvMtx = rState.invMtx;
+        mSpin = rState.spin;
+        mInertia = rState.inertia;
+        mPrevPos = rState.prevPos;
+        mPos = rState.pos;
+        mVelocity = rState.velocity;
+        mVec28 = rState.vec28;
+        mAxisZ = rState.axisZ;
+        mAxisY = rState.axisY;
+        mAxisX = rState.axisX;
+        mScale = rState.scale;
+    }
 
 protected:
     RPSportsUtlModelRigidParam mParam; // at 0x60
