@@ -13,7 +13,7 @@ This is a source port, not a static recompilation.
 ## State
 
 - The source is imported from the decompilation at `4c655feb`. The shared headers are changed for the PC, see below.
-- CMake with MSVC compiles Bowling and `RPUtility`. The whole source compiles too, as 32-bit and 64-bit, except two files that need data from the disc. It does not link: 427 symbols are missing, and 422 of them are Wii SDK. There is no platform code.
+- CMake with MSVC compiles Bowling and `RPUtility`. The whole source compiles too, as 32-bit and 64-bit, except two files that need data from the disc. It does not link: 396 symbols are missing, and 391 of them are Wii SDK. The platform code has threads, mutexes, messages, alarms and interrupts (`src/port/PortThread.cpp`). The rest is missing.
 - `RPUtility` and Bowling: all 99 files pass the compile check as 32-bit and as 64-bit. Of the other folders, only a few files are checked.
 - [docs/findings.md](docs/findings.md) lists what works and what does not, with the evidence. Keep it up to date.
 - [docs/port_notes.md](docs/port_notes.md) lists what was copied, what was left out and why, and the task list. [docs/code_map.md](docs/code_map.md) explains the game code.
@@ -49,12 +49,13 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **`include/nw4r/math.h` hides the system's `math.h`** if `include/nw4r` is a normal include folder. Search it last (`-idirafter`). `CMakeLists.txt` does this with `CMAKE_CXX_STANDARD_INCLUDE_DIRECTORIES`.
 - **MSVC needs `/Zc:__cplusplus`.** Without it, `lang.h` takes the compiler for C++98 and redefines `noexcept`. `ALIGN` must stand in front of a declaration, MSVC accepts it nowhere else.
 - **Do not store pointers in the data of a file.** They do not fit on 64-bit. Keep the offsets, and put pointers in a separate struct when loading, as `RPUtlKclFile` and `RPUtlKclHeader` do. If the file has a slot of 4 bytes for a pointer, use `port/PortAddress.h`.
+- **Only one thread of the game runs at a time,** as on the Wii, and threads change only inside of OS functions. A loop that waits for an interrupt needs `OSYieldThread()`. Threads of other libraries, such as the callbacks of Aurora, must not call the game or the OS. They use `PortInterruptPost` (`port/PortInterrupt.h`).
 - **All game data is big-endian.** NW4R, EGG and the game read it in place through structs. This will touch most loaders, and a compile check cannot find it.
 - **`clang-tidy --allow-no-checks` does nothing when no check is on, and still exits with 0.** The script tests itself with a deliberate error first. Keep that.
 
 ## Known hard parts
 
-- [Aurora](https://github.com/encounter/aurora) (MIT) covers 231 of the 422 SDK names: GX, DVD, the Wii Remote (without its speaker), math and the clock. It has no sound, no threads and no Wii save data. Our GX and DVD headers match its types and parameters. Keep it so, because the linker does not notice a difference. Read [docs/aurora.md](docs/aurora.md) before you use it.
+- [Aurora](https://github.com/encounter/aurora) (MIT) covers 231 of the 422 SDK names: GX, DVD, the Wii Remote (without its speaker), math and the clock. It has no sound, no threads and no Wii save data. The threads are our own. Our GX and DVD headers match its types and parameters. Keep it so, because the linker does not notice a difference. Read [docs/aurora.md](docs/aurora.md) before you use it.
 - [SportsRecomp](https://github.com/Hottuck71/SportsRecomp) already runs the game as a static recompilation. Use it to compare behavior. It is GPL-3.0: take facts, not code, unless the owner chooses the GPL.
 - Two data files are missing on purpose (`rp_Static_sound.brsar.inc`, `strap.szs.inc`). They are game data. Load them from the player's disc.
 
@@ -105,3 +106,4 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-25 (Aurora):** compared the 422 SDK names with the source of Aurora. The result is in `docs/aurora.md`. No platform code was written, and Aurora was not built.
 - **2026-12-25 (headers):** `GXTexObj`, `GXTlutObj`, `DVDFileInfo`, `GXSetArray` and four smaller things now match Aurora. The texture objects of materials moved out of the model files (`port/PortSideData.h`). Both sizes compile and link as before, 427 symbols are missing. Tested with synthetic data at both sizes, not with a real model. `ResTexPlttInfoData` still had the wrong size on 64-bit.
 - **2026-12-25 (file structs):** fixed `ResTexPlttInfoData`, the texture patterns and the five structs of the effect files. Compared all class layouts at both sizes to find them. Both sizes compile and link as before. Tested with synthetic files.
+- **2026-12-25 (threads):** wrote the 31 functions for threads, mutexes, messages, alarms and interrupts, the first platform code. 396 symbols are missing now, 391 of them Wii SDK. Tested alone at both sizes. No game code has run on it yet.

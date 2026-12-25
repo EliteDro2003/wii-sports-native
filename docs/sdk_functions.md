@@ -2,12 +2,12 @@
 
 Written by `tools/sdk_list.py`. Do not edit it by hand.
 
-The linker asks for 422 functions and variables of the SDK when it links the whole source. The number behind a name says how many files use it. Names in bold are used by Bowling or `RPUtility` directly: 28 of them.
+The linker asks for 391 functions and variables of the SDK when it links the whole source. The number behind a name says how many files use it. Names in bold are used by Bowling or `RPUtility` directly: 28 of them.
 
 | Library | Names |
 | --- | --- |
 | GX | 147 |
-| OS | 74 |
+| OS | 43 |
 | MTX | 32 |
 | WPAD | 28 |
 | AX | 27 |
@@ -189,19 +189,8 @@ The linker asks for 422 functions and variables of the SDK when it links the who
 - `LCStoreBlocks` 1
 - `LCStoreData` 1
 - `OSCalendarTimeToTicks` 1
-- `OSCancelAlarm` 8
-- `OSCancelThread` 1
-- `OSCreateAlarm` 7
-- `OSCreateThread` 4
-- `OSDetachThread` 1
-- `OSDisableInterrupts` 22
-- `OSDisableScheduler` 2
-- `OSEnableInterrupts` 2
-- `OSEnableScheduler` 1
 - `OSFillFPUContext` 1
-- `OSGetAlarmUserData` 5
 - `OSGetArenaHi` 1
-- `OSGetCurrentThread` 3
 - `OSGetFontEncode` 1
 - `OSGetFontTexture` 1
 - `OSGetFontWidth` 1
@@ -210,45 +199,25 @@ The linker asks for 422 functions and variables of the SDK when it links the who
 - `OSGetMEM2ArenaHi` 2
 - `OSGetMEM2ArenaLo` 2
 - **`OSGetTick`** 31
-- **`OSGetTime`** 8
+- **`OSGetTime`** 9
 - `OSInitAlloc` 2
 - `OSInitFont` 1
-- `OSInitMessageQueue` 8
-- `OSInitMutex` 16
-- `OSInitThreadQueue` 3
-- `OSIsThreadTerminated` 1
-- `OSJamMessage` 1
-- `OSJoinThread` 2
-- `OSLockMutex` 27
 - `OSPanic` 4
 - `OSProtectRange` 1
-- `OSReceiveMessage` 9
 - `OSRegisterVersion` 6
-- `OSRestoreInterrupts` 22
-- `OSResumeThread` 5
 - `OSReturnToMenu` 1
-- `OSSendMessage` 9
-- `OSSetAlarm` 7
-- `OSSetAlarmUserData` 6
 - `OSSetErrorHandler` 1
 - `OSSetMEM1ArenaHi` 2
 - `OSSetMEM1ArenaLo` 2
 - `OSSetMEM2ArenaHi` 2
 - `OSSetMEM2ArenaLo` 2
-- `OSSetPeriodicAlarm` 2
 - `OSSetPowerCallback` 1
 - `OSSetResetCallback` 1
-- `OSSetSwitchThreadCallback` 1
-- `OSSetThreadPriority` 1
 - `OSShutdownSystem` 1
-- `OSSleepThread` 2
 - **`OSTicksToCalendarTime`** 3
-- `OSUnlockMutex` 27
 - `OSVReport` 2
-- `OSWakeupThread` 2
-- `OSYieldThread` 3
 - `OS_BOOT_INFO` 2
-- `OS_BUS_CLOCK_SPEED` 15
+- `OS_BUS_CLOCK_SPEED` 16
 - `__OSFpscrEnableBits` 1
 
 ## MTX

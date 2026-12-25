@@ -232,6 +232,8 @@ RFLErrcode RFLWaitAsync(void) {
     volatile RFLErrcode status;
 
     do {
+        // Interrupts only run inside of OS functions on the PC
+        OSYieldThread();
         status = RFLGetAsyncStatus();
     } while (status == RFLErrcode_Busy);
 

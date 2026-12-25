@@ -99,11 +99,11 @@ MSVC compiles 735 of the 737 other files in the build (with `src/main.cpp`), as 
 
 `tools/link_check.py --others` links every file that compiles, with `src/main.cpp`. Nothing is defined twice. The full list is in `build/<bits>-Release/missing_all.txt`.
 
-As 32-bit and as 64-bit, 835 of 837 files compile, and the linker misses the same 427 symbols:
+As 32-bit and as 64-bit, 836 of 838 files compile, and the linker misses the same 396 symbols. Before the thread functions it was 427:
 
 | Count | What | What to do |
 | --- | --- | --- |
-| 422 | Wii SDK, see [sdk_functions.md](sdk_functions.md) | Platform code |
+| 391 | Wii SDK, see [sdk_functions.md](sdk_functions.md) | Platform code |
 | 5 | Four functions of `RPSndStaticMgr`, and `gStrapArchive` | Load the two files from the player's disc |
 
 Before, 15 files did not compile as 32-bit and 37 as 64-bit. The other 35 are fixed:
@@ -136,3 +136,15 @@ The linker finds only names. It does not find code that reads the Wii's hardware
 ## Not tried yet
 
 - Running any game code with real game data
+
+## Threads and interrupts, 2026-12-25
+
+`src/port/PortThread.cpp` has the 31 functions of the Wii SDK for threads, mutexes, messages, alarms and interrupts.
+
+- Every `OSThread` has a thread of Windows, but only one runs at a time. The most important one that is ready runs, as on the Wii. The game shares data between threads without a lock, so it needs this.
+- Threads change only inside of the OS functions. Alarms and posted interrupts also run only there, or while all threads wait. The Wii can interrupt a thread at any place.
+- A thread that works long without an OS call therefore delays the sound thread. This has not been measured with the game.
+- Five loops waited for an interrupt without an OS call: `SoundSystem` (two), `GraphicsFifo`, `db_mapFile.cpp` and `RFLWaitAsync`. They call `OSYieldThread` now. The search went through the loops with an empty body and the ones that ask for a status.
+- `OSThread::val`, the result of a thread, was a `u32`. It is a `void*` now.
+
+The test ran alone, without game code, at both sizes: order by priority, inheritance of priority by a mutex, full and empty queues, cancelling a thread in every state, 12,000 steps of four threads with alarms and posts from outside, and two wrong uses that stop the program. It passed 336 times in a row, also with 24 copies at once and next to a compiler. Before that, one run under heavy load counted two failed checks and then hung. The hang was a mistake in the test. Which checks failed is not known, probably the limits for the time of alarms. On an idle PC, alarms were at most 0.6 ms late. A change of threads takes about 10 microseconds.
