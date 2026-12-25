@@ -108,7 +108,7 @@ void RPSysEffectMgr::setCaptureEfb(void* pTexture, const EfbTexData& data) {
             res.ptr()->format = data.format;
             res.ptr()->width = data.width;
             res.ptr()->height = data.height;
-            res.ptr()->texture = static_cast<u8*>(pTexture);
+            res.ptr()->SetTexture(pTexture);
         }
     }
 }

@@ -25,7 +25,7 @@ struct ParticleParameterDesc {
     math::VEC2 textureScale[TEX_LAYER_MAX];         // at 0x2C
     f32 textureRotate[TEX_LAYER_MAX];               // at 0x44
     math::VEC2 textureTranslate[TEX_LAYER_MAX];     // at 0x50
-    TextureData* mTexture[TEX_LAYER_MAX];           // at 0x68
+    u32 textureAddress[TEX_LAYER_MAX];              // at 0x68, PortAddress.h
     u16 textureWrap;                                // at 0x74
     u8 textureReverse;                              // at 0x76
     u8 mACmpRef0;                                   // at 0x77
@@ -34,6 +34,8 @@ struct ParticleParameterDesc {
     f32 rotateOffset[AXIS_MAX];                     // at 0x7C
     u8 textureNames[1];                             // at 0x88
 };
+static_assert(offsetof(ParticleParameterDesc, textureNames) == 0x88,
+              "The file has this layout");
 
 class ParticleParameter {
 public:

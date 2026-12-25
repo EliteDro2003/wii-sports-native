@@ -2,6 +2,8 @@
 #include <nw4r/math.h>
 #include <nw4r/ut.h>
 
+#include <port/PortAddress.h>
+
 namespace nw4r {
 namespace g3d {
 
@@ -64,8 +66,8 @@ void ResAnmTexPat::GetAnmResult(TexPatAnmResult* pResult, u32 idx,
     u32 flags = pMatData->flags;
 
     const ResAnmTexPatData& r = ref();
-    const ResTex* pResTexArray = ofs_to_ptr<ResTex>(r.toResTexArray);
-    const ResPltt* pResPlttArray = ofs_to_ptr<ResPltt>(r.toResPlttArray);
+    const u32* pResTexArray = ofs_to_ptr<u32>(r.toResTexArray);
+    const u32* pResPlttArray = ofs_to_ptr<u32>(r.toResPlttArray);
 
     pResult->bTexExist = 0;
     pResult->bPlttExist = 0;
@@ -94,7 +96,7 @@ void ResAnmTexPat::GetAnmResult(TexPatAnmResult* pResult, u32 idx,
         u32 targetBit = 1 << i;
 
         if (flags & ResAnmTexPatMatData::FLAG_ANM_TEX) {
-            ResTex tex(pResTexArray[texIndex]);
+            ResTex tex(PortPointerFromAddress(pResTexArray[texIndex]));
 
             if (tex.IsValid()) {
                 pResult->tex[i] = tex;
@@ -103,7 +105,7 @@ void ResAnmTexPat::GetAnmResult(TexPatAnmResult* pResult, u32 idx,
         }
 
         if (flags & ResAnmTexPatMatData::FLAG_ANM_PLTT) {
-            ResPltt pltt(pResPlttArray[plttIndex]);
+            ResPltt pltt(PortPointerFromAddress(pResPlttArray[plttIndex]));
 
             if (pltt.IsValid()) {
                 pResult->pltt[i] = pltt;
@@ -123,13 +125,13 @@ bool ResAnmTexPat::Bind(const ResFile file) {
     s32* pTexNameArray = ofs_to_ptr<s32>(ref().toTexNameArray);
     s32* pPlttNameArray = ofs_to_ptr<s32>(ref().toPlttNameArray);
 
-    ResTex* pResTexArray = ofs_to_ptr<ResTex>(ref().toResTexArray);
-    ResPltt* pResPlttArray = ofs_to_ptr<ResPltt>(ref().toResPlttArray);
+    u32* pResTexArray = ofs_to_ptr<u32>(ref().toResTexArray);
+    u32* pResPlttArray = ofs_to_ptr<u32>(ref().toResPlttArray);
 
     int numBound = 0;
 
     for (int i = 0; i < numTexture; i++) {
-        ResTex tex(pResTexArray[i]);
+        ResTex tex(PortPointerFromAddress(pResTexArray[i]));
 
         if (tex.IsValid()) {
             numBound++;
@@ -138,14 +140,14 @@ bool ResAnmTexPat::Bind(const ResFile file) {
                 file.GetResTex(GetResNameFromOffsetArray(pTexNameArray, i));
 
             if (found.IsValid()) {
-                pResTexArray[i] = found;
+                pResTexArray[i] = PortAddressFromPointer(found.ptr());
                 numBound++;
             }
         }
     }
 
     for (int i = 0; i < numPalette; i++) {
-        ResPltt pltt(pResPlttArray[i]);
+        ResPltt pltt(PortPointerFromAddress(pResPlttArray[i]));
 
         if (pltt.IsValid()) {
             numBound++;
@@ -154,7 +156,7 @@ bool ResAnmTexPat::Bind(const ResFile file) {
                 file.GetResPltt(GetResNameFromOffsetArray(pPlttNameArray, i));
 
             if (found.IsValid()) {
-                pResPlttArray[i] = found;
+                pResPlttArray[i] = PortAddressFromPointer(found.ptr());
                 numBound++;
             }
         }
@@ -168,15 +170,15 @@ void ResAnmTexPat::Release() {
     int numTexture = rInfoData.numTexture;
     int numPalette = rInfoData.numPalette;
 
-    ResTex* pResTexArray = ofs_to_ptr<ResTex>(ref().toResTexArray);
-    ResPltt* pResPlttArray = ofs_to_ptr<ResPltt>(ref().toResPlttArray);
+    u32* pResTexArray = ofs_to_ptr<u32>(ref().toResTexArray);
+    u32* pResPlttArray = ofs_to_ptr<u32>(ref().toResPlttArray);
 
     for (int i = 0; i < numTexture; i++) {
-        pResTexArray[i] = ResTex(NULL);
+        pResTexArray[i] = 0;
     }
 
     for (int i = 0; i < numPalette; i++) {
-        pResPlttArray[i] = ResPltt(NULL);
+        pResPlttArray[i] = 0;
     }
 }
 

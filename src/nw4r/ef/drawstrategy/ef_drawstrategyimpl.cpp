@@ -751,14 +751,14 @@ bool DrawStrategyImpl::_SetupTexture(Particle* pParticle,
             case GX_TF_C4:
             case GX_TF_C8:
             case GX_TF_C14X2: {
-                GXInitTlutObj(&tlutObj, pTexData->tlut,
+                GXInitTlutObj(&tlutObj, pTexData->GetTlut(),
                               static_cast<GXTlutFmt>(pTexData->tlutFormat),
                               pTexData->tlutEntries);
 
                 GXLoadTlut(&tlutObj, static_cast<GXTlut>(mTexmapMap[i]));
 
-                GXInitTexObjCI(&texObj, pTexData->texture, pTexData->width,
-                               pTexData->height, static_cast<GXTexFmt>(format),
+                GXInitTexObjCI(&texObj, pTexData->GetTexture(),
+                               pTexData->width, pTexData->height, static_cast<GXTexFmt>(format),
                                wrapS, wrapT, pTexData->mipmap > 1,
                                mTexmapMap[i]);
                 break;
@@ -772,7 +772,7 @@ bool DrawStrategyImpl::_SetupTexture(Particle* pParticle,
             case GX_TF_RGB5A3:
             case GX_TF_RGBA8:
             case GX_TF_CMPR: {
-                GXInitTexObj(&texObj, pTexData->texture, pTexData->width,
+                GXInitTexObj(&texObj, pTexData->GetTexture(), pTexData->width,
                              pTexData->height, static_cast<GXTexFmt>(format),
                              wrapS, wrapT, pTexData->mipmap > 1);
                 break;

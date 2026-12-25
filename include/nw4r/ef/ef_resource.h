@@ -13,20 +13,26 @@ namespace ef {
 // Forward declarations
 struct EmitterResource;
 
-struct EffectProject {
+// Start of the data in a file with effects or with their textures
+struct ProjectData {
     u32 headersize;       // at 0x0
-    ut::Link projectlink; // at 0x4
+    u32 unusedLink[2];    // at 0x4, room for the list link of the Wii
     u16 projectnameLen;   // at 0xC
     u16 PADDING_0xE;      // at 0xE
     u8 projectname[4];    // at 0x10
 };
+static_assert(sizeof(ProjectData) == 0x14, "The file has this layout");
 
+// Not part of the file, see PortSideData.h
+struct EffectProject {
+    ut::Link projectlink;
+    ProjectData* pData;
+};
+
+// Not part of the file, see PortSideData.h
 struct TextureProject {
-    u32 headersize;       // at 0x0
-    ut::Link projectlink; // at 0x4
-    u16 projectnameLen;   // at 0xC
-    u16 PADDING_0xE;      // at 0xE
-    u8 projectname[4];    // at 0x10
+    ut::Link projectlink;
+    ProjectData* pData;
 };
 
 class Resource {

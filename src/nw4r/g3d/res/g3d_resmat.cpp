@@ -1461,7 +1461,7 @@ bool ResMat::Bind(const ResFile file) {
     bool bound = false;
     for (i = 0; i < texPlttInfoNum; i++) {
         const ResTexPlttInfoData& r = GetResTexPlttInfo(i).ref();
-        bound = bound || r.pTexData != NULL || r.pPlttData != NULL;
+        bound = bound || r.texBound || r.plttBound;
     }
     if (!bound) {
         Terminate();
@@ -1533,7 +1533,7 @@ ResTev ResMat::GetResTev() const {
  ******************************************************************************/
 void ResTexPlttInfo::BindTex_(const ResTex tex, ResTexObj texObj) {
     ResTexPlttInfoData& r = ref();
-    r.pTexData = const_cast<ResTexData*>(&tex.ref());
+    r.texBound = TRUE;
 
     void* pTexData;
     u16 width, height;
@@ -1567,7 +1567,7 @@ void ResTexPlttInfo::BindTex_(const ResTex tex, ResTexObj texObj) {
 
 void ResTexPlttInfo::BindPltt_(const ResPltt pltt, ResTlutObj tlutObj) {
     ResTexPlttInfoData& r = ref();
-    r.pPlttData = const_cast<ResPlttData*>(&pltt.ref());
+    r.plttBound = TRUE;
 
     // @bug Shouldn't this be the TLUT id?
     GXTlutObj* pGXObj = tlutObj.GetTlut(static_cast<GXTlut>(r.mapID));
@@ -1584,7 +1584,7 @@ bool ResTexPlttInfo::Bind(const ResFile file, ResTexObj texObj,
     bool success = true;
     ResName texName = GetTexResName();
 
-    if (ref().pTexData == NULL) {
+    if (!ref().texBound) {
         ResTex tex = file.GetResTex(texName);
 
         if (tex.IsValid() && (!IsCIFmt() || tex.IsCIFmt())) {
@@ -1594,7 +1594,7 @@ bool ResTexPlttInfo::Bind(const ResFile file, ResTexObj texObj,
         }
     }
 
-    if (ref().pPlttData == NULL) {
+    if (!ref().plttBound) {
         ResName plttName = GetPlttResName();
 
         if (plttName.IsValid()) {
@@ -1614,8 +1614,8 @@ bool ResTexPlttInfo::Bind(const ResFile file, ResTexObj texObj,
 void ResTexPlttInfo::Release(ResTexObj texObj, ResTlutObj tlutObj) {
     ResTexPlttInfoData& r = ref();
 
-    r.pTexData = NULL;
-    r.pPlttData = NULL;
+    r.texBound = FALSE;
+    r.plttBound = FALSE;
 
     texObj.Invalidate(r.mapID);
     // @bug Shouldn't this be the TLUT id?

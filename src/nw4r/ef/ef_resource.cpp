@@ -1,6 +1,7 @@
 #include <nw4r/ef.h>
 
 #include <port/PortAddress.h>
+#include <port/PortSideData.h>
 
 #include <cstring>
 
@@ -50,8 +51,8 @@ struct NameTable {
 };
 
 /* static */ void breffRelocate(EffectProject* pEffProject) {
-    u8* pPtr = reinterpret_cast<u8*>(pEffProject);
-    pPtr += pEffProject->headersize;
+    u8* pPtr = reinterpret_cast<u8*>(pEffProject->pData);
+    pPtr += pEffProject->pData->headersize;
 
     u8* pData = pPtr;
     NameTable* pNameTable = reinterpret_cast<NameTable*>(pPtr);
@@ -76,24 +77,23 @@ struct NameTable {
         EmitterResource* pResource = reinterpret_cast<EmitterResource*>(
             reinterpret_cast<u8*>(pNameTable) + offset);
 
-        // I think they really did this, the member is private...
-        *reinterpret_cast<char**>(pResource) = pName;
+        pResource->SetName(pName);
 
         pResource->LocateTracks();
     }
 }
 
 static u16 breffNumEmitter(EffectProject* pEffProject) {
-    u8* pPtr = reinterpret_cast<u8*>(pEffProject);
-    pPtr += pEffProject->headersize;
+    u8* pPtr = reinterpret_cast<u8*>(pEffProject->pData);
+    pPtr += pEffProject->pData->headersize;
 
     NameTable* pNameTable = reinterpret_cast<NameTable*>(pPtr);
     return pNameTable->numEntry;
 }
 
 static u16 breftNumTexture(TextureProject* pTexProject) {
-    u8* pPtr = reinterpret_cast<u8*>(pTexProject);
-    pPtr += pTexProject->headersize;
+    u8* pPtr = reinterpret_cast<u8*>(pTexProject->pData);
+    pPtr += pTexProject->pData->headersize;
 
     NameTable* pNameTable = reinterpret_cast<NameTable*>(pPtr);
     return pNameTable->numEntry;
@@ -102,8 +102,8 @@ static u16 breftNumTexture(TextureProject* pTexProject) {
 static EmitterResource* breffSearchName(EffectProject* pEffProject,
                                         const char* pEffName) {
 
-    u8* pPtr = reinterpret_cast<u8*>(pEffProject);
-    pPtr += pEffProject->headersize;
+    u8* pPtr = reinterpret_cast<u8*>(pEffProject->pData);
+    pPtr += pEffProject->pData->headersize;
 
     u8* pData = pPtr;
     NameTable* pNameTable = reinterpret_cast<NameTable*>(pPtr);
@@ -134,8 +134,8 @@ static EmitterResource* breffSearchName(EffectProject* pEffProject,
 }
 
 static EmitterResource* breffIndexOf(EffectProject* pEffProject, u16 idx) {
-    u8* pPtr = reinterpret_cast<u8*>(pEffProject);
-    pPtr += pEffProject->headersize;
+    u8* pPtr = reinterpret_cast<u8*>(pEffProject->pData);
+    pPtr += pEffProject->pData->headersize;
 
     u8* pData = pPtr;
     NameTable* pNameTable = reinterpret_cast<NameTable*>(pPtr);
@@ -170,8 +170,8 @@ static EmitterResource* breffIndexOf(EffectProject* pEffProject, u16 idx) {
 }
 
 static void breftRelocate(TextureProject* pTexProject) {
-    u8* pPtr = reinterpret_cast<u8*>(pTexProject);
-    pPtr += pTexProject->headersize;
+    u8* pPtr = reinterpret_cast<u8*>(pTexProject->pData);
+    pPtr += pTexProject->pData->headersize;
 
     u8* pData = pPtr;
     NameTable* pNameTable = reinterpret_cast<NameTable*>(pPtr);
@@ -196,19 +196,20 @@ static void breftRelocate(TextureProject* pTexProject) {
         TextureData* pTexData = reinterpret_cast<TextureData*>(
             reinterpret_cast<u8*>(pNameTable) + offset);
 
-        pTexData->name = pName;
-        pTexData->texture =
-            reinterpret_cast<u8*>(pTexData) + sizeof(TextureData);
-        pTexData->tlut = reinterpret_cast<u8*>(pTexData) + sizeof(TextureData) +
-                         pTexData->dataSize;
+        u8* pTexture = reinterpret_cast<u8*>(pTexData) + sizeof(TextureData);
+
+        pTexData->nameAddress = PortAddressFromPointer(pName);
+        pTexData->SetTexture(pTexture);
+        pTexData->tlutAddress =
+            PortAddressFromPointer(pTexture + pTexData->dataSize);
     }
 }
 
 static TextureData* breftSearchName(TextureProject* pTexProject,
                                     const char* pTexName) {
 
-    u8* pPtr = reinterpret_cast<u8*>(pTexProject);
-    pPtr += pTexProject->headersize;
+    u8* pPtr = reinterpret_cast<u8*>(pTexProject->pData);
+    pPtr += pTexProject->pData->headersize;
 
     u8* pData = pPtr;
     NameTable* pNameTable = reinterpret_cast<NameTable*>(pPtr);
@@ -252,7 +253,9 @@ EffectProject* Resource::Add(u8* pData) {
     BlockHeader* pBlockHeader = reinterpret_cast<BlockHeader*>(pPtr);
     pPtr += sizeof(BlockHeader);
 
-    EffectProject* pEffProject = reinterpret_cast<EffectProject*>(pPtr);
+    EffectProject* pEffProject = static_cast<EffectProject*>(
+        PortSideDataGet(pPtr, sizeof(EffectProject)));
+    pEffProject->pData = reinterpret_cast<ProjectData*>(pPtr);
 
     memset(&pEffProject->projectlink, 0, sizeof(ut::Link));
     ut::List_Append(&mBREFFList, pEffProject);
@@ -382,7 +385,9 @@ TextureProject* Resource::AddTexture(u8* pData) {
     BlockHeader* pBlockHeader = reinterpret_cast<BlockHeader*>(pPtr);
     pPtr += sizeof(BlockHeader);
 
-    TextureProject* pTexProject = reinterpret_cast<TextureProject*>(pPtr);
+    TextureProject* pTexProject = static_cast<TextureProject*>(
+        PortSideDataGet(pPtr, sizeof(TextureProject)));
+    pTexProject->pData = reinterpret_cast<ProjectData*>(pPtr);
 
     memset(&pTexProject->projectlink, 0, sizeof(ut::Link));
     ut::List_Append(&mBREFTList, pTexProject);
@@ -482,16 +487,17 @@ u32 Resource::RelocateCommand() {
 
         ParticleParameterDesc* pPtclDesc =
             pResource->GetParticleParameterDesc();
-        TextureData** ppWork = pPtclDesc->mTexture;
+        u32* pWork = pPtclDesc->textureAddress;
         u8* pPtr = pPtclDesc->textureNames;
 
         for (int i = 0; i < TEX_LAYER_MAX; i++) {
             u16 size = *reinterpret_cast<u16*>(pPtr);
             pPtr += sizeof(u16);
 
-            ppWork[i] = _FindTexture(reinterpret_cast<char*>(pPtr), NULL);
+            pWork[i] = PortAddressFromPointer(
+                _FindTexture(reinterpret_cast<char*>(pPtr), NULL));
 
-            if (pPtr[0] != 0 && ppWork[i] == NULL) {
+            if (pPtr[0] != 0 && pWork[i] == 0) {
                 error++;
             }
 
@@ -550,6 +556,8 @@ bool Resource::RemoveEffectProject(EffectProject* pEffProject) {
         mNumEmitter -=
             pEffProject != NULL ? breffNumEmitter(pEffProject) : mNumEmitter;
 
+        PortSideDataFree(pEffProject->pData, 1);
+
         return true;
     }
 
@@ -571,6 +579,8 @@ bool Resource::RemoveTextureProject(TextureProject* pTexProject) {
 
         mNumTexture -=
             pTexProject != NULL ? breftNumTexture(pTexProject) : mNumTexture;
+
+        PortSideDataFree(pTexProject->pData, 1);
 
         return true;
     }
