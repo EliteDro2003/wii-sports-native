@@ -7,7 +7,9 @@
 // repeat the members that they use.
 
 struct AccHistory {
-    u8 _00[0x1A4];
+    u8 _00[0x194];
+    void* pEntries;    // at 0x194
+    int spikeStart[3]; // at 0x198
     f32 slopeScale[2]; // at 0x1A4
     f32 slopeBase[2];  // at 0x1AC
     f32 threshold;     // at 0x1B4
@@ -39,7 +41,8 @@ struct BoxAccTracker {
 extern "C" void RPBoxAccTrackerInit(BoxAccTracker* pTracker, int arg) {
     pTracker->arg = arg;
 
-    AccHistory* pHistory = static_cast<AccHistory*>(operator new(0x1B8));
+    AccHistory* pHistory =
+        static_cast<AccHistory*>(operator new(sizeof(AccHistory)));
     if (pHistory != NULL) {
         pHistory = RPUtlAccComplementerInit(pHistory, 0x100);
     }

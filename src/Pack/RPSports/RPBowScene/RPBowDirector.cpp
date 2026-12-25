@@ -38,6 +38,14 @@ bool fn_8034F53C(RPBowLayoutManager* pSet);
 void fn_8033082C() {}
 
 /**
+ * @brief Gets the size of the state. RPBowScene allocates it, but it only knows
+ * the part in RPBowSequenceUi.
+ */
+u32 RPBowDirectorGetStateSize() {
+    return sizeof(RPBowGameModeState);
+}
+
+/**
  * @brief Stores the messages of the scene. This unit never reads them.
  */
 void RPBowDirectorSetMessage(RPBowGameModeState* pState,

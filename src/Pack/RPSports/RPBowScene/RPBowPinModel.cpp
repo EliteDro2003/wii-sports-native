@@ -2,7 +2,7 @@
 
 // Tests whether a sphere is in view (in RPUtlDraw, which declares it with other
 // types)
-extern "C" bool RPUtlDrawIsInView(nw4r::math::MTX34* pClipper,
+extern "C" BOOL RPUtlDrawIsInView(nw4r::math::MTX34* pClipper,
                                   nw4r::math::VEC3* pPos, f32 radius);
 
 // A pin that is not drawn gets a scale of zero. Its position stays near the

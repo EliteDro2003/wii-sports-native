@@ -56,13 +56,11 @@ extern "C" EGG::Vector3f RPUtlMathLibAddPair(const RPUtlMathLibVecPair* pPair) {
 /**
  * @brief Turns a vector by a matrix, without its translation
  */
-extern "C" void RPUtlMathLibRotate(nw4r::math::VEC3* pOut,
-                                   const nw4r::math::MTX34* pMtx,
-                                   const nw4r::math::VEC3* pVec) {
-    f32 x = pMtx->_00 * pVec->x + pMtx->_01 * pVec->y + pMtx->_02 * pVec->z;
-    f32 y = pMtx->_10 * pVec->x + pMtx->_11 * pVec->y + pMtx->_12 * pVec->z;
-    f32 z = pMtx->_20 * pVec->x + pMtx->_21 * pVec->y + pMtx->_22 * pVec->z;
-    pOut->x = x;
-    pOut->y = y;
-    pOut->z = z;
+extern "C" EGG::Vector3f RPUtlMathLibRotate(const nw4r::math::MTX34* pMtx,
+                                            const nw4r::math::VEC3* pVec) {
+    EGG::Vector3f out;
+    out.x = pMtx->_00 * pVec->x + pMtx->_01 * pVec->y + pMtx->_02 * pVec->z;
+    out.y = pMtx->_10 * pVec->x + pMtx->_11 * pVec->y + pMtx->_12 * pVec->z;
+    out.z = pMtx->_20 * pVec->x + pMtx->_21 * pVec->y + pMtx->_22 * pVec->z;
+    return out;
 }

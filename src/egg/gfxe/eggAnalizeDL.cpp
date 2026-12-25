@@ -2,6 +2,8 @@
 
 #include <nw4r/g3d.h>
 
+#include <port/PortEndian.h>
+
 namespace EGG {
 
 DECOMP_FORCELITERAL(eggAnalizeDL_cpp,
@@ -37,6 +39,7 @@ AnalizeDL::AnalizeDL(const nw4r::g3d::ResShp shp) {
 
     m_DL = p_DL;
     m_DLPtr = p_DL;
+    m_DLEnd = p_DL + shp.GetPrimDLTag().GetCmdSize();
 
     BYTE_0x8 = 0;
 
@@ -82,7 +85,7 @@ AnalizeDL::CmdType AnalizeDL::advance() {
             if (m_vtxAttrSize == sizeof(u8)) {
                 p_result->m_vtxIdx = *p_DL;
             } else {
-                p_result->m_vtxIdx = *reinterpret_cast<const u16*>(p_DL);
+                p_result->m_vtxIdx = PortEndian::ReadHalf(p_DL, 0);
             }
 
             u8 posShift = s_vtxAttr[GX_VA_POS - GX_VA_POS].shift;
@@ -125,36 +128,40 @@ AnalizeDL::CmdType AnalizeDL::advance() {
             }
 
             case GX_U16: {
+                const u16* p_vtx = reinterpret_cast<const u16*>(p_vtxCmd);
+
                 p_result->m_vtxPos.x =
-                    *reinterpret_cast<const u16*>(p_vtxCmd + 0) /
-                    static_cast<f32>(1 << posShift);
+                    static_cast<u16>(p_vtx[0]) / static_cast<f32>(1 << posShift);
 
-                // @bug Load from wrong offset
+                // @bug Load from wrong offset: 1 byte behind X, not 2. The
+                // array has the byte order of the PC, so put the halves of
+                // both numbers together
                 p_result->m_vtxPos.y =
-                    *reinterpret_cast<const u16*>(p_vtxCmd + 1) /
+                    static_cast<u16>(p_vtx[0] << 8 | p_vtx[1] >> 8) /
                     static_cast<f32>(1 << posShift);
 
-                // @bug Load from wrong offset
+                // @bug Load from wrong offset: this is Y
                 p_result->m_vtxPos.z =
-                    *reinterpret_cast<const u16*>(p_vtxCmd + 2) /
-                    static_cast<f32>(1 << posShift);
+                    static_cast<u16>(p_vtx[1]) / static_cast<f32>(1 << posShift);
                 break;
             }
 
             case GX_S16: {
+                const u16* p_vtx = reinterpret_cast<const u16*>(p_vtxCmd);
+
                 p_result->m_vtxPos.x =
-                    *reinterpret_cast<const s16*>(p_vtxCmd + 0) /
-                    static_cast<f32>(1 << posShift);
+                    static_cast<s16>(p_vtx[0]) / static_cast<f32>(1 << posShift);
 
-                // @bug Load from wrong offset
+                // @bug Load from wrong offset: 1 byte behind X, not 2. The
+                // array has the byte order of the PC, so put the halves of
+                // both numbers together
                 p_result->m_vtxPos.y =
-                    *reinterpret_cast<const s16*>(p_vtxCmd + 1) /
+                    static_cast<s16>(p_vtx[0] << 8 | p_vtx[1] >> 8) /
                     static_cast<f32>(1 << posShift);
 
-                // @bug Load from wrong offset
+                // @bug Load from wrong offset: this is Y
                 p_result->m_vtxPos.z =
-                    *reinterpret_cast<const s16*>(p_vtxCmd + 2) /
-                    static_cast<f32>(1 << posShift);
+                    static_cast<s16>(p_vtx[1]) / static_cast<f32>(1 << posShift);
 
                 break;
             }
@@ -185,6 +192,11 @@ AnalizeDL::CmdType AnalizeDL::advance() {
 
         s_result.m_vtxRemain--;
         m_DLPtr += m_vtxDescSize;
+    } else if (m_DLPtr >= m_DLEnd) {
+        // The original goes on until it finds a zero byte. Some lists are full to
+        // the end, and the next bytes are the start of a number. It is zero in
+        // the byte order of the Wii, but not here
+        s_result.m_type = TYPE_NOOP;
     } else {
         switch (*m_DLPtr) {
         case GX_FIFO_CMD_LOAD_INDX_A: {
@@ -215,7 +227,7 @@ AnalizeDL::CmdType AnalizeDL::advance() {
         case GX_FIFO_CMD_DRAW_QUADS: {
             s_result.m_type = TYPE_PRIMITIVE;
             s_result.m_primitive = m_DLPtr[0];
-            s_result.m_vtxNum = *reinterpret_cast<const u16*>(m_DLPtr + 1);
+            s_result.m_vtxNum = PortEndian::ReadHalf(m_DLPtr, 1);
             s_result.m_vtxRemain = s_result.m_vtxNum;
             m_DLPtr += GX_FIFO_CMD_DRAW_SIZE;
             break;

@@ -131,7 +131,7 @@ public:
  */
 class RPBowStandardScore : public IRPBowModeScore {
 public:
-    u8 pad_0x4[0x4];                    // at 0x4
+    void* pHostIOVtable;                // at 0x4
     int currentRound;                   // at 0x8
     u8 pad_0xC[0xC];                    // at 0xC
     int lastRound;                      // at 0x18

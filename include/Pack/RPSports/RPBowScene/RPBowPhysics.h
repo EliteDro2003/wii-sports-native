@@ -425,6 +425,18 @@ struct BowlingPhysicsData {
 
 extern BowlingPhysicsData gBowlingPhysicsData;
 
+extern "C" {
+// RPBowPin.cpp: draws a pin's shape
+void RPBowPinDebugDraw(PinPhysicsBody* pBody, BOOL showSpheres,
+                       BOOL showOutline, BOOL showMarkers);
+
+// RPBowPin.cpp: sets the start position and the shape of a pin
+void RPBowPinSetup(PinPhysicsBody* pBody, const nw4r::math::VEC3* pPos,
+                   f32 height, f32 centerHeight, f32* pSphereRadii,
+                   f32* pSphereSpacings, f32* pOutlineRadii, f32 spinLimit,
+                   f32* pWideSphereRadii);
+}
+
 //! @}
 
 #endif

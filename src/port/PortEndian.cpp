@@ -241,6 +241,100 @@ void PortEndianLights(void* pFile) {
     LightFile(file, pBytes, 0);
 }
 
+/******************************************************************************
+ * Collision
+ ******************************************************************************/
+namespace {
+
+// Goes through a part of the octree. A block is the offset of eight more blocks,
+// or with the top bit set the offset of a list. Both count from the start of the
+// part. A list is a number without use, then prisms, up to a zero
+u32 GetTreeEnd(const u8* pTree, u32 start, u32 count) {
+    u32 end = start + count * 4;
+    for (u32 i = 0; i < count; i++) {
+        const u32 block = PortEndian::ReadWord(pTree, start + i * 4);
+        u32 last;
+        if (block & 0x80000000) {
+            last = start + (block & 0x7FFFFFFF) + 2;
+            while (PortEndian::ReadHalf(pTree, last) != 0) {
+                last += 2;
+            }
+            last += 2;
+        } else {
+            last = GetTreeEnd(pTree, start + block, 8);
+        }
+        end = last > end ? last : end;
+    }
+    return end;
+}
+
+void Tree(PortEndian& rFile, u32 start, u32 count) {
+    for (u32 i = 0; i < count; i++) {
+        const u32 block = rFile.Word(start + i * 4);
+        if (block & 0x80000000) {
+            // The number without use can be the end of a block. Leave it alone
+            u32 prism = start + (block & 0x7FFFFFFF);
+            do {
+                prism += 2;
+            } while (rFile.Half(prism) != 0);
+        } else {
+            Tree(rFile, start + block, 8);
+        }
+    }
+}
+
+} // namespace
+
+void PortEndianCollision(void* pFile) {
+    // The positions follow the header. The offset looks huge when it is already
+    // turned
+    const u32 positions = PortEndian::ReadWord(pFile, 0x0);
+    if (positions > 0xFFFFFF) {
+        return;
+    }
+    const u32 normals = PortEndian::ReadWord(pFile, 0x4);
+    const u32 prisms = PortEndian::ReadWord(pFile, 0x8) + 0x10;
+    const u32 blocks = PortEndian::ReadWord(pFile, 0xC);
+    const u32 shift = PortEndian::ReadWord(pFile, 0x2C);
+    const u32 count = ((~PortEndian::ReadWord(pFile, 0x20) >> shift) + 1) *
+                      ((~PortEndian::ReadWord(pFile, 0x24) >> shift) + 1) *
+                      ((~PortEndian::ReadWord(pFile, 0x28) >> shift) + 1);
+
+    PortEndian file(pFile, blocks + GetTreeEnd(static_cast<u8*>(pFile) + blocks,
+                                               0, count));
+    file.Words(0, 0x3C / 4);
+    file.Words(positions, (normals - positions) / 4);
+    file.Words(normals, (prisms - normals) / 4);
+    for (u32 prism = prisms; prism + 0x10 <= blocks; prism += 0x10) {
+        file.Word(prism);
+        file.Halves(prism + 0x4, 6);
+    }
+    Tree(file, blocks, count);
+}
+
+/******************************************************************************
+ * Tables
+ ******************************************************************************/
+void PortEndianBowlingValues(void* pFile, u32 size) {
+    // The first value is 1.3. All of them have 32 bits
+    if (size < 4 || PortEndian::ReadWord(pFile, 0) >> 24 != 0x3F) {
+        return;
+    }
+    PortEndian(pFile, size).Words(0, size / 4);
+}
+
+void PortEndianBowlingStages(void* pFile) {
+    // The version is a small number. The date of the file follows as text
+    if (PortEndian::ReadWord(pFile, 0x4) > 0xFFFF) {
+        return;
+    }
+    const u32 stages = PortEndian::ReadWord(pFile, 0x2C);
+    const u32 count = PortEndian::ReadWord(pFile, 0x30);
+    PortEndian file(pFile, stages + count * 0x150);
+    file.Word(0x4);
+    file.Words(0x28, (stages - 0x28) / 4 + count * 0x150 / 4);
+}
+
 void PortEndianSmallWords(void* pData, u32 count) {
     u32* pWords = static_cast<u32*>(pData);
     for (u32 i = 0; i < count; i++) {

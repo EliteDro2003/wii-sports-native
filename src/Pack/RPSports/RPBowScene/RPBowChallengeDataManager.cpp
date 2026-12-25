@@ -4,6 +4,8 @@
 #include <Pack/RPSports/RPBowScene/RPBowPinStatus.h>
 #include <Pack/RPSports/RPBowScene/RPBowPinsetter.h>
 
+#include <port/PortEndian.h>
+
 #include <cstring>
 
 // NOTE: No official symbols exist for this unit. Names are guesses.
@@ -35,6 +37,7 @@ extern "C" {
  */
 void RPBowChallengeDataManagerSetFile(RPBowObstacleMgr* pMgr,
                                       RPBowObstacleFile* pFile) {
+    PortEndianBowlingStages(pFile);
     pMgr->pFile = pFile;
     u8* pBase = reinterpret_cast<u8*>(pFile);
     pMgr->unkPtr_0xC = pBase + pFile->unkOffset;

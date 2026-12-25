@@ -60,6 +60,7 @@ private:
 private:
     const u8* m_DL;    // at 0x0
     const u8* m_DLPtr; // at 0x4
+    const u8* m_DLEnd; // Only in this port
 
     u8 BYTE_0x8;
     u8 BYTE_0x9;

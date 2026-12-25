@@ -4,6 +4,8 @@
 
 #include <nw4r/math.h>
 
+#include <port/PortEndian.h>
+
 //! @addtogroup rp_utility
 //! @{
 
@@ -65,9 +67,10 @@ struct RPUtlKclHeader {
     /**
      * @brief Takes over the header of a file
      *
-     * @param pFile KCL file. It does not change, and must stay in memory.
+     * @param pFile KCL file. It must stay in memory.
      */
     void Set(RPUtlKclFile* pFile) {
+        PortEndianCollision(pFile);
         u8* pBase = reinterpret_cast<u8*>(pFile);
         pPositions = reinterpret_cast<nw4r::math::VEC3*>(
             pBase + pFile->positionsOffset);

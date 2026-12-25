@@ -191,6 +191,7 @@ public:
 #include <Pack/RPSports/RPSportsCommon/RPSportsFxSetter.h>
 #include <Pack/RPAudio.h>
 #include <Pack/RPUtility.h>
+#include <Pack/RPUtility/RPUtlLytAnmSocket.h>
 #include <Pack/RPSports/RPSportsCommon/RPSportsRenderUtility.h>
 #include <Pack/RPSports/RPSportsCommon/RPSportsStaticMem.h>
 #include <egg/core/eggController.h>
@@ -209,20 +210,6 @@ public:
 };
 
 // NOTE: No official symbols exist for this unit. Names are guesses.
-
-/**
- * @brief Host I/O of the Excel data (unit RPUtlExcelDataHostIO)
- * @details TODO: split RPUtlLytAnmSocket.h. It merges this class of 4 bytes
- * with the layout animation of RPUtlLayoutSimpleAnm.
- */
-class RPUtlLytAnmSocket : public IRPSysHostIOSocket {
-public:
-    RPUtlLytAnmSocket(s32 arg0, u32 arg1, u32 arg2);
-    virtual ~RPUtlLytAnmSocket(); // at 0x8
-    virtual BOOL VF_0x14();       // at 0x14
-
-    void Register(s32 arg0, const char* pName, void* pValue, s32 arg3);
-};
 
 // The owner of the swing analyzer (no members)
 struct RPBowSwingOwner {};
@@ -271,6 +258,8 @@ void RPBowSequenceStandardInit(IRPBowSequence* pSeq, RPSportsBaseScene* pScene,
                                RPBowLaneManager* pLanes,
                                RPBowAccAnalyzer* pSwing,
                                RPBowNPCManager* pNpcs);
+// The size of the memory behind RPBowSequenceUi
+u32 RPBowDirectorGetStateSize();
 void RPBowDirectorReset(RPBowSequenceUi* pUi);
 void RPBowDirectorSetMessage(RPBowSequenceUi* pUi, RPSysMessage* pMessage);
 void fn_8033082C();
@@ -390,7 +379,7 @@ void RPBowScene::OnConfigure() {
 
     mpCamera = new RPBowCamera();
     mpCamera->initCameraTransformConstants(
-        reinterpret_cast<CameraProjection*>(pScreen3D), mpCameraData);
+        pScreen3D, mpCameraData);
 
     // Layouts, model scenes and views
     RPGrpModelResManager::GetCurrent()->CreateResourceList(0x400);
@@ -435,7 +424,8 @@ void RPBowScene::OnConfigure() {
     mpObjManager = new RPBowObjManager();
     RPBowObjManagerCreate(mpObjManager, this, !isTraining, playerNum);
 
-    mpUi = static_cast<RPBowSequenceUi*>(operator new(0x84));
+    mpUi = static_cast<RPBowSequenceUi*>(
+        operator new(RPBowDirectorGetStateSize()));
     fn_8033082C();
 
     mpAim = new RPBowAim();
@@ -510,12 +500,6 @@ void RPBowScene::OnConfigure() {
     mpFxSetter->Apply(0);
 }
 
-// Gives access to the texture manager of the light map draw path
-struct RPBowLightMapView {
-    u8 _00[0xC];
-    EGG::LightTextureManager* pTextureMgr; // at 0xC
-};
-
 /**
  * @brief Loads the archives and hands the files to the scene parts
  */
@@ -528,9 +512,8 @@ void RPBowScene::OnLoadResource() {
     // Light maps
     void* pLightMap = RPBowResourceManagerGetFile(
         RPBowResourceManager::sInstance, "Environment/scene_Lm.plmap");
-    reinterpret_cast<RPBowLightMapView*>(
-        pModelMgr->GetDrawPathManager(0)->GetDrawPathLightMap())
-        ->pTextureMgr->SetBinary(pLightMap);
+    pModelMgr->GetDrawPathManager(0)->GetDrawPathLightMap()->SetBinary(
+        pLightMap);
 
     // Stages of Spin Control and Picking Up Spares
     RPBowChallengeDataManagerSetFile(

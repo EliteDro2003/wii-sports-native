@@ -217,8 +217,8 @@ AccHistory* RPUtlAccComplementerInit(void* pMem, int size);
 void RPUtlAccComplementerAddSample(AccHistory* pHistory,
                                    const nw4r::math::VEC3* pAcc);
 // Fills the unfinished spikes, as if they ended after some extra samples
-void RPUtlAccComplementerFillSpikes(AccHistory* pHistory, f32 scale0,
-                                    f32 scale1, int extra);
+void RPUtlAccComplementerFillSpikes(AccHistory* pHistory, int extra, f32 scale0,
+                                    f32 scale1);
 
 /**
  * @brief Creates the swing history and sets the swing tuning. RPBowScene calls
@@ -227,7 +227,8 @@ void RPUtlAccComplementerFillSpikes(AccHistory* pHistory, f32 scale0,
 void RPBowAccAnalyzerInit(RPBowAccAnalyzer* pThis, void* pOwner) {
     pThis->pOwner = pOwner;
 
-    AccHistory* pHistory = static_cast<AccHistory*>(operator new(0x1B8));
+    AccHistory* pHistory =
+        static_cast<AccHistory*>(operator new(sizeof(AccHistory)));
     if (pHistory != NULL) {
         pHistory = RPUtlAccComplementerInit(pHistory, 0x200);
     }
@@ -616,8 +617,8 @@ void* RPBowAccAnalyzerUpdate(RPBowAccAnalyzer* pThis,
         if (pTrack->field_0x34 == 0 && pTrack->isReleased) {
             pThis->pHistory->Save();
             RPUtlAccComplementerFillSpikes(
-                pThis->pHistory, pThis->releaseSlope0, pThis->releaseSlope1,
-                pThis->releaseExtra);
+                pThis->pHistory, pThis->releaseExtra, pThis->releaseSlope0,
+                pThis->releaseSlope1);
             pThis->SetPhase(RPBowSwingTrack::EPhase_Released);
 
             // The speed is the highest force of the last frames. The sum is

@@ -24,7 +24,7 @@
 
 // Updates the clipper (in RPUtlDraw, which declares it with other types)
 extern "C" void RPUtlDrawSetupClipper(nw4r::math::MTX34* pMtx,
-                                      CameraProjection* pProj,
+                                      EGG::Frustum* pProj,
                                       RPBowCamera* pCam);
 
 // Gets a file from the common archive
@@ -922,7 +922,7 @@ void RPBowObjManager::resetAllEntities() {
  * @return The clipper (RPUtlLytClipper in RPUtlDraw), not a matrix
  */
 nw4r::math::MTX34*
-RPBowObjManager::updateClipper(CameraProjection* proj,
+RPBowObjManager::updateClipper(EGG::Frustum* proj,
                                RPBowCamera* transform) {
     RPUtlDrawSetupClipper(pClipper, proj, transform);
     return pClipper;
@@ -941,7 +941,7 @@ static inline f32 GetPosX(const RPBowBallModel* pBall) {
 /**
  * @brief Draws the objects that the flags allow
  */
-void RPBowObjManager::renderEntities(CameraProjection* pProj,
+void RPBowObjManager::renderEntities(EGG::Frustum* pProj,
                                      RPBowCamera* pCam) {
     RPBowObjManager* pMgr = this;
     RPBowEntityView* pList = reinterpret_cast<RPBowEntityView*>(pMgr);

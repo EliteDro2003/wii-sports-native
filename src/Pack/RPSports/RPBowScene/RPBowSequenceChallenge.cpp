@@ -80,7 +80,7 @@ struct RPBowChallengeRecord {
  * owns one for each of the two games.
  */
 struct RPBowChallengeScoreView {
-    u8 _00[0x4];
+    void* vtable;
     s32 playerNum;                       // at 0x4, always 4
     s32 recordNo;                        // at 0x8, goes up when the game ends
     union {
@@ -122,8 +122,7 @@ struct RPBowChallengeScoreView {
         if (fixedStage >= 0) {
             return fixedStage;
         }
-        return *reinterpret_cast<const s32*>(
-            reinterpret_cast<const u8*>(this) + recordNo * 0x28 + 0x30);
+        return records[recordNo].clearNum;
     }
 };
 

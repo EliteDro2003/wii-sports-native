@@ -220,7 +220,7 @@ The older tests for threads, platform parts, effects, materials and sound classe
 | "Create a save file for Wii Sports?" | Yes creates `RPSports.dat` and `banner.bin`. The next start loads the file and does not ask again |
 | Main menu, number of players, choice of Mii, hand, safety notice | Shown, with text, pointer and buttons |
 | Faces of the Miis | **White.** Not looked into |
-| Bowling | **Crashes while it loads,** in `RPBowScene::OnLoadResource` |
+| Bowling | Crashed while it loaded. Fixed, see the next section |
 | The other sports, training, fitness | Not tried. For Boxing and Tennis only the number of players was opened |
 
 **New files in `src/port`:**
@@ -250,3 +250,38 @@ The older tests for threads, platform parts, effects, materials and sound classe
 - The log says "Sound Archive is already opened" when a scene starts. Not looked into.
 - The picture was not compared with a Wii. Only one PC was tested.
 - Nothing was tried in a window with a real mouse in this version.
+
+## Bowling loads, 2026-12-25
+
+Bowling with one guest Mii loads and shows the lane. One hidden run stood at "Starting the game" for half a minute and did not stop (82 seconds in all). Another run pressed A and B and went on to the first throw. It ran until the test ended it after 72 seconds. The pictures were looked at.
+
+| What | Result |
+| --- | --- |
+| Lane, pins, ball racks, seats, people in the background, reflections, shadows | Shown |
+| Score sheet, pin display, aiming line, help texts | Shown |
+| Miis in the scene | **Much too dark.** Clothes and skin are nearly black. Not looked into |
+| Throwing a ball | Not tried. The test can only press buttons and move the pointer |
+| Two to four players, Pro balls, the three training games | Not tried |
+
+**Errors found and fixed, in the order of the crashes:**
+
+| Where | What was wrong |
+| --- | --- |
+| Light map, director, score, accelerometer, player | Views of real objects with the offsets of the Wii, or padding over the vtable pointer. They use the real members now |
+| `EGG::Frustum` | Bowling had its own copy of it (`CameraProjection`) |
+| `RPBowPinSetup`, `RPBowPinDebugDraw`, `RPBowRigidPush`, `RPUtlDrawIsInView`, `RPUtlAccComplementerFillSpikes` | Declared with the arguments in another order, or with other types. Works on PowerPC only |
+| `RPSportsLytAButtonMakeVec3`, `RPUtlMathLibRotate` | One got a struct by value but took a pointer. The other did not return the address of its result |
+| `EGG::AnalizeDL` | Read display lists in the order of the PC. It also went past the end of a full list, because it waits for a zero byte. On the Wii the next byte is zero |
+| `RPUtlDraw.cpp` | A view of `RPGrpModel` and its materials for the colors of balls and shadows |
+| Light sets of scenes (`PortEndianModel.cpp`) | The names of the lights count from the list, not from the light set. The converter damaged the names, and no light was found |
+| Matrix arrays of shadows (`g3d_state.cpp`) | Shadows have no normals, but their display lists load normal matrices. Aurora stopped, because the old array was too small. They get the position matrices now, and nothing uses the numbers |
+
+**Files that are turned now:** the collision (`.kcl`), `BowExcelGlobal.bin`, `GateChallengeData.bin` and `TrialData.bin`. In a collision file, the unused first number of a list can be the last half of a block. It must stay as it is.
+
+**Checks:** 855 files compile as 32-bit and 64-bit, and nothing is missing with Aurora. Clang: only the two known files have errors. The older tests pass: threads, platform parts, effects, materials, save data, Aurora and drawing.
+
+**Open:**
+
+- The prototypes were compared by a script that only knows simple types. It finds a wrong order, but not two swapped arguments of the same type.
+- The physics were not checked. The collision files load, but no ball has rolled.
+- Nothing was compared with a Wii.

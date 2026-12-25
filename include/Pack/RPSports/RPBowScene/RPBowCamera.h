@@ -4,6 +4,9 @@
 
 #include <Pack/RPKernel.h>
 
+namespace EGG {
+class Frustum;
+}
 class RPBowCameraData;
 
 //! @addtogroup rp_bow
@@ -11,20 +14,6 @@ class RPBowCameraData;
 
 // NOTE: No official symbols exist for the types and functions of this unit.
 // Names are guesses.
-
-/**
- * @brief The projection of the scene's 3D screen
- * @details The start of EGG::Frustum. RPBowScene casts its screen to this.
- */
-struct CameraProjection {
-    int projType;    // at 0x0
-    int canvasMode;  // at 0x4
-    float resWidth;  // at 0x8
-    float resHeight; // at 0xC
-    float fov;       // at 0x10, vertical, in degrees
-    float tanFov;    // at 0x14, tangent of half the field of view
-    float nearZ;     // at 0x18, distance of the near plane
-};
 
 /**
  * @brief The changing values of the camera, cleared before every game
@@ -188,7 +177,7 @@ enum BowlingCameraStates {
  */
 class RPBowCamera : public RPGrpCamera {
 public:
-    CameraProjection* projection;      // at 0x178
+    EGG::Frustum* projection;          // at 0x178
     CameraTransformSub ctSub;          // at 0x17C
     CameraParams params;               // at 0x258
     BowlingCameraStates state;         // at 0x328
@@ -204,7 +193,7 @@ public:
     // After a failed throw: turn around and follow the ball behind the bowler
     bool followBallBehind;             // at 0x348
 
-    void initCameraTransformConstants(CameraProjection* proj,
+    void initCameraTransformConstants(EGG::Frustum* proj,
                                       RPBowCameraData* ctrl);
     void resetCameraTransform();
     void applyCameraAnimation();

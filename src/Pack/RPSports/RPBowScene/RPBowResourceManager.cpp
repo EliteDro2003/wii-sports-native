@@ -2,6 +2,8 @@
 
 #include <Pack/RPSystem/RPSysResourceManager.h>
 
+#include <port/PortEndian.h>
+
 // NOTE: No official symbols exist for this unit. Names are guesses.
 
 RPBowResourceManager* RPBowResourceManager::sInstance;
@@ -23,8 +25,10 @@ extern "C" {
 void RPBowResourceManagerLoad(RPBowResourceManager* pData) {
     pData->pCommonArc = RPSysResourceManager::LoadGameCommonArchive();
     pData->pLocalArc = RPSysResourceManager::LoadGameLocalArchive();
+    u32 size = 0;
     pData->pGlobalFile = RPSysResourceManager::GetFileFromArchive(
-        pData->pCommonArc, "BowExcelGlobal.bin");
+        pData->pCommonArc, "BowExcelGlobal.bin", &size);
+    PortEndianBowlingValues(pData->pGlobalFile, size);
 }
 
 } // extern "C"

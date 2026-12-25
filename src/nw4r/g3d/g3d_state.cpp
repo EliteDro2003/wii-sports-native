@@ -849,10 +849,22 @@ public:
             GXSetArray(GX_NRM_MTX_ARRAY, mpViewNrmMtxArray,
                        mtxNum * sizeof(math::MTX33), sizeof(math::MTX33),
                        GX_ARRAY_LE);
+        } else if (mpViewPosMtxArray != NULL) {
+            // Shadows have no normals, but the display lists load them. The Wii
+            // reads what is left of the last model. Aurora knows the size and
+            // stops, so give it an array that is large enough
+            GXSetArray(GX_NRM_MTX_ARRAY, mpViewPosMtxArray,
+                       mtxNum * sizeof(math::MTX34), sizeof(math::MTX33),
+                       GX_ARRAY_LE);
         }
 
         if (mpViewEnvTexMtxArray != NULL) {
             GXSetArray(GX_TEX_MTX_ARRAY, mpViewEnvTexMtxArray,
+                       mtxNum * sizeof(math::MTX34), sizeof(math::MTX34),
+                       GX_ARRAY_LE);
+        } else if (mpViewPosMtxArray != NULL) {
+            // See above
+            GXSetArray(GX_TEX_MTX_ARRAY, mpViewPosMtxArray,
                        mtxNum * sizeof(math::MTX34), sizeof(math::MTX34),
                        GX_ARRAY_LE);
         }

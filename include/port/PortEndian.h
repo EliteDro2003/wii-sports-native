@@ -32,6 +32,9 @@ void PortEndianText(void* pText);           // Text with 16 bits, up to its zero
 void PortEndianTextureImage(void* pFile);   // BTI
 void PortEndianModels(void* pFile);         // BRRES
 void PortEndianLights(void* pFile);         // PLIGHT, PLMAP, PBLM
+void PortEndianCollision(void* pFile);      // KCL
+void PortEndianBowlingValues(void* pFile, u32 size); // BowExcelGlobal.bin
+void PortEndianBowlingStages(void* pFile);  // BWCH
 void PortEndianSmallWords(void* pData, u32 count); // A table of small numbers
 void PortEndianEffects(void* pFile);        // BREFF
 void PortEndianEffectTextures(void* pFile); // BREFT
