@@ -5,12 +5,13 @@
     python tools/link_check.py --bits 32
     python tools/link_check.py --config Debug
     python tools/link_check.py --others         # link the other folders too
+    python tools/link_check.py --aurora         # the same with the libraries of Aurora
 
 The list goes to build/<bits>-<config>/missing.txt. With --others, it goes to
 missing_all.txt and covers the whole source with src/main.cpp. Files that do
 not compile are left out: what they define is missing, and what they need is not
 in the list. They are named at the end of the list, and others.log has the
-errors.
+errors. --aurora writes missing_aurora.txt. Run tools/aurora_build.py first.
 """
 
 import argparse
@@ -28,6 +29,10 @@ MISSING = re.compile(r"error LNK20(?:01|19): unresolved external symbol (.*?)(?:
 DOUBLE = re.compile(r"(?:error LNK2005|warning LNK4006): (.*)$")
 OBJECT = re.compile(r"CMakeFiles[\\/][^\\/]+\.dir[\\/](src[\\/].*)\.obj")
 SDK_HEADERS = os.path.join(ROOT, "include", "revolution")
+AURORA = os.path.join(ROOT, "build", "aurora-64")
+# What Aurora needs from Windows, see its cmake/aurora_core.cmake
+AURORA_SYSTEM = ["wbemuuid.lib", "comsuppw.lib", "ntdll.lib", "dxgi.lib", "user32.lib", "gdi32.lib", "shell32.lib",
+                 "ole32.lib", "oleaut32.lib", "advapi32.lib"]
 
 
 def vs_environment(bits):
@@ -79,6 +84,19 @@ def objects_of(build, failed):
     return sorted(found)
 
 
+def aurora_libraries():
+    """The libraries of Aurora and of what it uses."""
+    found = []
+    for folder, _, names in os.walk(AURORA):
+        # Imgui brings libraries for its examples. nod is there twice, the other one is a DLL
+        if "examples" not in folder:
+            found += [os.path.relpath(os.path.join(folder, n), ROOT) for n in names
+                      if n.endswith(".lib") and n not in ("nod_static.lib", "SDL3_test.lib")]
+    if not found:
+        sys.exit("Aurora is not there, run tools/aurora_build.py first")
+    return sorted(found) + AURORA_SYSTEM
+
+
 def sdk_names():
     """Name to library, for each function and variable in the SDK headers."""
     names = {}
@@ -122,7 +140,11 @@ def main():
     ap.add_argument("--config", choices=["Release", "Debug"], default="Release")
     ap.add_argument("--others", action="store_true")
     ap.add_argument("-j", "--jobs", type=int, default=min(8, os.cpu_count() or 4))
+    ap.add_argument("--aurora", action="store_true")
     args = ap.parse_args()
+    if args.aurora and (args.bits, args.config) != (64, "Release"):
+        ap.error("Aurora is built as 64-bit Release only")
+    args.others |= args.aurora
 
     env = vs_environment(args.bits)
     name = f"build/{args.bits}-{args.config}"
@@ -148,7 +170,7 @@ def main():
         objects = objects_of(build, failed)
         print(f"whole source: {len(objects)} files compile, {len(failed)} do not")
         with open(build + "/all.rsp", "w", encoding="utf-8") as f:
-            f.write("\n".join(f'"{o}"' for o in objects))
+            f.write("\n".join(f'"{o}"' for o in objects + (aurora_libraries() if args.aurora else [])))
         code, text = run(["link", "/nologo", "/dll", "/incremental:no", f"/out:{name}/all_link_check.dll",
                           f"@{name}/all.rsp"], env, build + "/link.log")
     else:
@@ -193,7 +215,7 @@ def main():
         lines += ["", "Defined twice"] + ["    " + d for d in sorted(doubles)]
     if failed:
         lines += ["", "Not in the link, because they do not compile"] + ["    " + f for f in failed]
-    report = "missing_all.txt" if args.others else "missing.txt"
+    report = "missing_aurora.txt" if args.aurora else "missing_all.txt" if args.others else "missing.txt"
     with open(f"{build}/{report}", "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
     print("\n".join(summary) + f"\nsee {name}/{report}")

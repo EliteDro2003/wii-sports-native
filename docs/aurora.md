@@ -2,18 +2,47 @@
 
 Compared on 2026-12-25 with [Aurora](https://github.com/encounter/aurora) at commit `f77492f7` of 2026-11-05 (MIT license). The other side is the list of 422 names in [sdk_functions.md](sdk_functions.md).
 
-This is a comparison of source code. The headers of both sides were compiled with MSVC to compare types and constants. Aurora itself was not built, and nothing was linked against it.
+This is a comparison of source code. The headers of both sides were compiled with MSVC to compare types and constants. After that, Aurora was built and the game was linked against it, see the next section.
 
-## Result
+## Built and linked, 2026-12-25
 
-Aurora defines 231 of the 422 names. The other 191 have to be written, or the calls removed.
+`python tools/aurora_build.py` downloads this commit and builds it with MSVC as 64-bit Release, with Aurora's option for the Wii (`AURORA_RVL`). It took about 3 minutes and needed no change in Aurora. The result is in `build/aurora-64`, outside of git. CMake downloads finished programs of Dawn, SDL3 and nod. There is no such Dawn for 32-bit, so the port runs as 64-bit when it uses Aurora.
+
+`python tools/link_check.py --aurora` links the whole source with it. The list is in `build/64-Release/missing_aurora.txt`.
+
+| | Missing symbols |
+| --- | --- |
+| Without Aurora | 396 |
+| With Aurora | 186 |
+
+Aurora gives 210 names, and all of them come from its own libraries. Nothing is defined twice. These are the 186:
+
+| Part | Count | What to do |
+| --- | --- | --- |
+| Sound: AX, AXFX, AI | 51 | Silent functions first, a mixer later |
+| Save data: NAND, ESP, VF | 30 | Files on the PC |
+| Rest of OS | 25 | Memory areas (8), system font (4), errors and reports (6), reset and power (4), three others |
+| Math under another name | 19 | Small functions that call `C_MTXConcat` and so on |
+| Message board: NWC24, WENC | 13 | Leave out if the callers allow it |
+| Screen timing: VI | 11 | Has to fit the frame loop of Aurora |
+| Pairing and Mii data: WPAD, KPAD | 11 | |
+| Rest of GX | 10 | `WGPIPE` (28 files) is the hard one, see "The graphics pipe". Most of the others can be empty |
+| Settings: SC | 7 | Fixed answers |
+| Game data | 5 | From the player's disc |
+| Processor: BASE | 4 | Can be almost empty |
+
+A small program with our headers and `PortThread.cpp` ran with the libraries. The clock of Aurora has the speed that `OS_TIME_SPEED` expects, the date is right, 20 alarms of 10 ms took 200 ms, and a `GXTexObj` gave back what was put in. No window was opened and nothing was drawn.
+
+## Result of the comparison
+
+Aurora defines 229 of the 422 names. The other 193 have to be written, or the calls removed. The 31 thread functions are written since then.
 
 | | Count | Meaning |
 | --- | --- | --- |
-| Works | 178 | The function has a real body |
+| Works | 176 | The function has a real body |
 | Does nothing | 34 | It is empty, returns a constant, or always fails |
 | Other name | 19 | `PSMTXConcat` and others are macros for `C_MTXConcat` and so on. The linker needs our own small functions |
-| Declared only | 56 | In a header of Aurora, without a definition |
+| Declared only | 58 | In a header of Aurora, without a definition. `OSPanic` and `OSVReport` are in its source, but switched off |
 | Not there | 135 | |
 
 Of the 28 names that Bowling and `RPUtility` call directly, 27 are covered (13 under the other name). Only `WGPIPE` is missing.
@@ -21,7 +50,7 @@ Of the 28 names that Bowling and `RPUtility` call directly, 27 are covered (13 u
 | Library | Names | Works | Does nothing | Other name | Declared only | Not there |
 | --- | --- | --- | --- | --- | --- | --- |
 | GX | 147 | 123 | 14 |  | 3 | 7 |
-| OS | 74 | 11 | 9 |  | 39 | 15 |
+| OS | 74 | 9 | 9 |  | 41 | 15 |
 | MTX | 32 | 13 |  | 19 |  |  |
 | WPAD | 28 | 11 | 7 |  |  | 10 |
 | AX | 27 |  |  |  |  | 27 |
@@ -43,13 +72,13 @@ Of the 28 names that Bowling and `RPUtility` call directly, 27 are covered (13 u
 | Part | Size | Notes |
 | --- | --- | --- |
 | Sound: AX, AXFX, AI | 51 | Nothing in Aurora. This is the largest piece: a voice mixer, and the effects chorus, delay and reverb |
-| Threads, mutexes, messages, alarms, interrupts | 31 | Aurora only declares them. The most used are `OSLockMutex` (27 files) and `OSDisableInterrupts` (22 files) |
+| Threads, mutexes, messages, alarms, interrupts | 31 | Done, `src/port/PortThread.cpp`. Aurora only declares them. The most used are `OSLockMutex` (27 files) and `OSDisableInterrupts` (22 files) |
 | Save data: NAND, ESP, VF | 30 | Files on the PC. Aurora has only GameCube memory cards |
 | Screen timing: VI | 11 | `VIWaitForRetrace` and the retrace callbacks. They have to fit the frame loop of Aurora |
 | Settings: SC | 7 | Fixed answers are enough at first |
 | Wii Remote pairing and Mii data: 10 of WPAD, 1 of KPAD | 11 | |
 | Message board: NWC24, WENC | 13 | Candidates to leave out. Look at the callers first |
-| The rest: 10 of GX, 23 of OS, 4 of BASE | 37 | Memory areas, system font, reset, power and clock |
+| The rest: 10 of GX, 25 of OS, 4 of BASE | 39 | Memory areas, system font, reset, power and clock |
 
 ## Our headers match Aurora since 2026-12-25
 
