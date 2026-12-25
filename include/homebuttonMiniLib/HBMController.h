@@ -69,7 +69,6 @@ public:
     void disconnect();
 
     void initSound();
-    void updateSound();
     void playSound(nw4r::snd::SoundArchivePlayer* pPlayer, int id);
 
     void soundOn();

@@ -103,10 +103,8 @@ private:
 public:
     static void createInstance(const HBMDataInfo* pDataInfo);
     static HomeButton* getInstance();
-    static void deleteInstance();
 
     HomeButton(const HBMDataInfo* pDataInfo);
-    ~HomeButton();
 
     const HBMDataInfo* getHBMDataInfo() {
         return mpHBInfo;
@@ -203,10 +201,6 @@ private:
     void reset_guiManager(int num);
     void reset_window();
 
-public:
-    void update_sound();
-
-private:
     static HomeButton* spHomeButtonObj;
     static OSMutex sMutex;
 

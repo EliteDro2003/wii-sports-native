@@ -6,6 +6,7 @@
 #include <RPSports/RPSportsCommon/RPSportsPlayer.h>
 #include <RPSports/RPSportsCommon/RPSportsPlayerMgr.h>
 #include <Pack/RPSports/RPSportsCommon/RPSportsLytABPress.h>
+#include <Pack/RPUtility/RPUtlCollisionBox.h>
 
 #include <egg/core.h>
 #include <nw4r/lyt.h>
@@ -15,12 +16,12 @@
 // NOTE: Only the class name is official (from upstream's unit name). The
 // other names are guesses.
 
-//! The twelve edges of a box, as pairs of a corner and a direction. It is
-//! RPUtlBoxShape::Edge in RPUtlCollisionBox.h, and RPTnsWall uses it. Why it is
-//! in this file is unknown.
-extern const u8 BOX_EDGES[24];
-const u8 BOX_EDGES[24] = {0, 2, 1, 4, 2, 3, 3, 1, 4, 4, 5, 2,
-                          6, 1, 7, 3, 0, 5, 1, 5, 2, 5, 3, 5};
+//! The twelve edges of a box, as pairs of a corner and a direction.
+//! RPTnsWall uses it. Why it is in this file is unknown.
+const RPUtlBoxShape::Edge BOX_EDGES[12] = {
+    {0, 2}, {1, 4}, {2, 3}, {3, 1}, {4, 4}, {5, 2},
+    {6, 1}, {7, 3}, {0, 5}, {1, 5}, {2, 5}, {3, 5},
+};
 
 /**
  * @brief Values of gLayoutSport

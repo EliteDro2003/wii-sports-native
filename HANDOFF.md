@@ -13,7 +13,7 @@ This is a source port, not a static recompilation.
 ## State
 
 - The source is imported from the decompilation at `4c655feb`. The shared headers are changed for the PC, see below.
-- CMake with MSVC compiles Bowling and `RPUtility`. They do not link: 351 symbols are missing. The whole source misses 494 symbols as 32-bit, and 406 of them are Wii SDK. There is no platform code.
+- CMake with MSVC compiles Bowling and `RPUtility`. They do not link: 351 symbols are missing. The whole source misses 486 symbols as 32-bit, and 406 of them are Wii SDK. There is no platform code.
 - `RPUtility` and Bowling: all 99 files pass the compile check as 32-bit and as 64-bit. Of the other folders, only a few files are checked.
 - [docs/findings.md](docs/findings.md) lists what works and what does not, with the evidence. Keep it up to date.
 - [docs/port_notes.md](docs/port_notes.md) lists what was copied, what was left out and why, and the task list. [docs/code_map.md](docs/code_map.md) explains the game code.
@@ -23,7 +23,7 @@ This is a source port, not a static recompilation.
 1. Run `python tools/clang_check.py`. It should print the numbers in the next section. `--bits 32 -j 6` and `--bits 64 -j 6` can run at the same time.
 2. Replace the code in Bowling that depends on the Wii's object layout, see Traps. `RPBowCtrl.cpp`, the camera of the game flows, the sound object, the pin and the ball are done. Next: the other open items in `docs/findings.md`.
 3. Fix the other files that MSVC does not compile: 37 as 64-bit, 15 as 32-bit. Two of them need data from the disc. `build/64-Release/others.log` has the errors.
-4. Make Bowling link. `python tools/link_check.py --others` links the whole source and lists what is missing. Fix the three wrong declarations and the six undefined functions in `docs/findings.md`, then write the platform code (Aurora). [docs/sdk_functions.md](docs/sdk_functions.md) lists the SDK functions it needs. `tools/sdk_list.py` writes that list.
+4. Make Bowling link. `python tools/link_check.py --others` links the whole source and lists what is missing. Next: write the platform code (Aurora). [docs/sdk_functions.md](docs/sdk_functions.md) lists the SDK functions it needs. `tools/sdk_list.py` writes that list.
 
 ## Compile check, 2026-12-24
 
@@ -99,4 +99,5 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-25 (build):** added `CMakeLists.txt` and `tools/link_check.py`. Bowling compiles with MSVC and misses 356 symbols when linking. The list is sorted in `docs/findings.md`. Nothing was run.
 - **2026-12-25 (declarations):** fixed the six wrong declarations and two double definitions that the first link found. 351 symbols are missing now, and all of them are in other folders or in the Wii SDK.
 - **2026-12-25 (math and sound manager):** the four files that Bowling needs compile now: `math_types.cpp`, `math_arithmetic.cpp`, `snd_AxManager.cpp` and `RPSysStringUtility.cpp`. Of the 351 missing symbols, 323 are in files that compile, and 28 are Wii SDK functions.
-- **2026-12-25 (whole link):** the link covers the whole source now, except the files that do not compile (15 as 32-bit, 37 as 64-bit). The port needs 406 functions and variables of the Wii SDK. The link also found three wrong declarations and six functions that nothing defines. They are not fixed.
+- **2026-12-25 (whole link):** the link covers the whole source now, except the files that do not compile (15 as 32-bit, 37 as 64-bit). The port needs 406 functions and variables of the Wii SDK. The link also found three wrong declarations and six functions that nothing defines.
+- **2026-12-25 (nine names):** those nine are fixed. Every symbol that is still missing is Wii SDK or belongs to a file that does not compile. The Home Menu has no code to delete itself, because the original has none. The port has to add it if it needs it.

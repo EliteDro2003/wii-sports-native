@@ -46,12 +46,6 @@
 
 #include <revolution/OS.h>
 
-// MATCH: The call below passes an archive, but the known name of the function
-// has no parameters. The function does not use the archive.
-extern "C" void
-LoadResource__21RPSportsPTMenuBgModelFv(RPSportsPTMenuBgModel* pModel,
-                                        EGG::Archive* pArchive);
-
 /**
  * @brief Views of the scene. The renderer draws them in this order
  */
@@ -210,8 +204,7 @@ void RPSysPlayerSelectScene::LoadResource() {
         mpBgModel->createData(pCommon);
         mpLogoModel->createData(pCommon);
     } else if (RPSportsPTMenuBgModel::GetInstance() != NULL) {
-        LoadResource__21RPSportsPTMenuBgModelFv(
-            RPSportsPTMenuBgModel::GetInstance(), pCommon);
+        RPSportsPTMenuBgModel::GetInstance()->LoadResource();
     }
 
     LoadBgLayout(pLocal);

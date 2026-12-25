@@ -19,7 +19,7 @@ public:
 
     virtual u32 GetSize() const = 0; // at 0x40
 
-    virtual void Seek(s32 offset, u32 origin); // at 0x44
+    virtual void Seek(s32 offset, u32 origin) = 0; // at 0x44
 
     virtual void Cancel(); // at 0x48
     virtual bool CancelAsync(StreamCallback pCallback,

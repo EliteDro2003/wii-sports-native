@@ -12,6 +12,7 @@
 #include <Pack/RPKernel/RPSysSystemWinMgr.h>
 #include <Pack/RPKernel/RPSysTextWriter.h>
 #include <Pack/RPSystem/RPSysBootScene.h>
+#include <Pack/RPSports/RPSportsCommon/RPSportsStrapArchive.h>
 #include <Pack/RPSystem/RPSysPauseMgr.h>
 #include <Pack/RPSystem/RPSysProjectLocal.h>
 #include <Pack/RPSystem/RPSysResourceManager.h>
@@ -22,9 +23,6 @@
 #include <egg/core.h>
 
 #include <revolution/OS.h>
-
-//! Compressed archive that holds strap.arc (RPSportsStrapArchive.cpp)
-extern "C" u8 gStrapArchive[];
 
 /**
  * @brief States of the scene (RPSysBootScene::mState)

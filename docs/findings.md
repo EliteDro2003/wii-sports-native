@@ -89,7 +89,7 @@ Of the 736 other files in the build (with `src/main.cpp`), MSVC compiles 721 as 
 
 | Missing | 32-bit | 64-bit |
 | --- | --- | --- |
-| All symbols | 494 | 598 |
+| All symbols | 486 | 590 |
 | Files left out, because they do not compile | 15 | 37 |
 
 The 32-bit list says more, because more files are in it:
@@ -97,26 +97,20 @@ The 32-bit list says more, because more files are in it:
 | Count | What | What to do |
 | --- | --- | --- |
 | 406 | Wii SDK, see [sdk_functions.md](sdk_functions.md) | Platform code |
-| 79 | Defined in the files that do not compile | Fix those files |
-| 3 | Wrong declarations | Fix the declarations |
-| 6 | Defined nowhere | Decide for each one, see below |
+| 80 | Defined in the files that do not compile | Fix those files. `gStrapArchive` also needs data from the disc |
 
 The SDK list also has 15 functions that only files call that do not compile. They come from a text search. Most are for the crash screen in `nw4r/db`.
 
-The wrong declarations:
+The first link of the whole source also found nine defects. They are fixed:
 
-| Name | Problem |
-| --- | --- |
-| `BOX_EDGES` | `RPUtlCollisionBox.h` declares it as `extern "C"` with 12 `Edge` values. `RPSportsLytPlayerChange.cpp` defines it as 24 `u8` with C++ linkage |
-| `RPSportsPTMenuBgModel::LoadResource` | `RPSportsPlayerSelectScene.cpp` calls it by the name that the Wii compiler gave it |
-| `gStrapArchive` | `RPSportsPackBootScene.cpp` declares it as `extern "C" u8[]`. `RPSportsStrapArchive.cpp` has `const u8[]` with C++ linkage. That file also needs data from the disc |
-
-Declared and used, but defined nowhere. The symbol list of the decompilation does not have them either:
-
-- `nw4r::g3d::AnmObj::Release` and `nw4r::ut::FileStream::Seek`, virtual functions that the derived classes replace
-- `RPUtlLoadSaveDataScene::UserDraw`, also virtual
-- `homebutton::HomeButton::~HomeButton` and `homebutton::Controller::updateSound`
-- The constructor of `RP_DEBUG_STUB_0`
+| Name | Problem | Fix |
+| --- | --- | --- |
+| `BOX_EDGES` | Declared as 12 `Edge` values with C linkage, defined as 24 `u8` with C++ linkage | One type and one declaration. The values are the same |
+| `RPSportsPTMenuBgModel::LoadResource` | Called by the name that the Wii compiler gave it | A normal call |
+| `gStrapArchive` | Declared without `const` in the file that uses it | One declaration in `RPSportsStrapArchive.h`. `EGG::Decomp` takes `const` input now |
+| `AnmObj::Release`, `FileStream::Seek`, `RPUtlLoadSaveDataScene::UserDraw` | Virtual functions without a definition | Pure virtual. Every class that the game creates has its own version |
+| `HomeButton::~HomeButton`, `Controller::updateSound` | Only `HomeButton::deleteInstance` and `update_sound` used them, and nothing calls those | All four are removed. The original program does not contain them |
+| Constructor of `RP_DEBUG_STUB_0` | No definition | Empty constructor and destructor, like `RP_DEBUG_STUB_1` |
 
 Three source files are copies of code in another file, so `CMakeLists.txt` leaves them out: `RPGrpModelMisc.cpp`, and `ef_drawstrategybuilder.cpp` and `ef_emform.cpp` directly in `src/nw4r/ef`. The decompilation does not build them from there either.
 

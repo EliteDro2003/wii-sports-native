@@ -52,8 +52,8 @@ public:
     nw4r::math::VEC3 normals[6]; // at 0x60
 };
 
-//! The twelve edges of a box
-extern "C" const RPUtlBoxShape::Edge BOX_EDGES[12];
+//! The twelve edges of a box (RPSportsLytPlayerChange.cpp)
+extern const RPUtlBoxShape::Edge BOX_EDGES[12];
 
 //! @}
 

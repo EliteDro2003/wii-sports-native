@@ -267,12 +267,6 @@ void HomeButton::createInstance(const HBMDataInfo* pDataInfo) {
     }
 }
 
-void HomeButton::deleteInstance() {
-    spHomeButtonObj->~HomeButton();
-    HBMFreeMem(spHomeButtonObj);
-    spHomeButtonObj = NULL;
-}
-
 HomeButton* HomeButton::getInstance() {
     return spHomeButtonObj;
 }
@@ -3066,16 +3060,6 @@ const int HomeButton::scSoundHeapSize_but2 = 0x60000;
 const int HomeButton::scSoundHeapSize_but3 = 0x6f800;
 const int HomeButton::scSoundThreadPrio = 4;
 const int HomeButton::scDvdThreadPrio = 3;
-
-void HomeButton::update_sound() {
-    if (mpSoundArchivePlayer != NULL) {
-        nw4r::ut::detail::AutoLock<OSMutex> lock(sMutex);
-        mpSoundArchivePlayer->Update();
-    }
-
-    for (int i = 0; i < WPAD_MAX_CONTROLLERS; i++)
-        mpController[i]->updateSound();
-}
 
 void HomeButton::play_sound(int id) {
     int ret = 0;
