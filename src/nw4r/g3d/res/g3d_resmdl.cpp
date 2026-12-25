@@ -236,6 +236,11 @@ void ResMdl::Init() {
 void ResMdl::Terminate() {
     u32 i;
 
+    u32 matNum = GetResMatNumEntries();
+    for (i = 0; i < matNum; i++) {
+        GetResMat(i).Terminate();
+    }
+
     u32 shpNum = GetResShpNumEntries();
     for (i = 0; i < shpNum; i++) {
         GetResShp(i).Terminate();

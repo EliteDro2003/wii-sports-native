@@ -45,7 +45,7 @@ The check finds compile errors only. It says nothing about linking or about corr
 
 - **Some game code depends on the Wii's object layout, and compiles anyway.** Files describe real objects with padding such as `u8 _10[0x440]`, or the same object with a different struct in each file. The PC lays out vtables, base classes and pointers differently, so this will crash. Use the real types. To find candidates in Bowling and `RPUtility`: `git grep -nE "u8 _[0-9A-F]+\[0x"` (19 files).
 - **`extern "C"` prototypes can be wrong without any error.** Many files declare functions of other files themselves. `RPBowCtrlReset` had two arguments swapped, which works on PowerPC and not on the PC. Compare them with the definition, and move them to a shared header.
-- **File structs with pointer members change size on 64-bit,** for example `EmitterResource` (`char* name`). A `static_assert` on the size finds it. The compiler does not report it.
+- **File structs with pointer members change size on 64-bit,** for example `EmitterResource` (`char* name`) and `ResTexPlttInfoData`. A `static_assert` on the size finds it. The compiler does not report it.
 - **`include/nw4r/math.h` hides the system's `math.h`** if `include/nw4r` is a normal include folder. Search it last (`-idirafter`). `CMakeLists.txt` does this with `CMAKE_CXX_STANDARD_INCLUDE_DIRECTORIES`.
 - **MSVC needs `/Zc:__cplusplus`.** Without it, `lang.h` takes the compiler for C++98 and redefines `noexcept`. `ALIGN` must stand in front of a declaration, MSVC accepts it nowhere else.
 - **Do not store pointers in the data of a file.** They do not fit on 64-bit. Keep the offsets, and put pointers in a separate struct when loading, as `RPUtlKclFile` and `RPUtlKclHeader` do.
@@ -54,7 +54,7 @@ The check finds compile errors only. It says nothing about linking or about corr
 
 ## Known hard parts
 
-- [Aurora](https://github.com/encounter/aurora) (MIT) covers 231 of the 422 SDK names: GX, DVD, the Wii Remote (without its speaker), math and the clock. It has no sound, no threads and no Wii save data. Some of its types and functions have the same name as ours but another size or other parameters, and the linker does not notice. Read [docs/aurora.md](docs/aurora.md) before you use it.
+- [Aurora](https://github.com/encounter/aurora) (MIT) covers 231 of the 422 SDK names: GX, DVD, the Wii Remote (without its speaker), math and the clock. It has no sound, no threads and no Wii save data. Our GX and DVD headers match its types and parameters. Keep it so, because the linker does not notice a difference. Read [docs/aurora.md](docs/aurora.md) before you use it.
 - [SportsRecomp](https://github.com/Hottuck71/SportsRecomp) already runs the game as a static recompilation. Use it to compare behavior. It is GPL-3.0: take facts, not code, unless the owner chooses the GPL.
 - Two data files are missing on purpose (`rp_Static_sound.brsar.inc`, `strap.szs.inc`). They are game data. Load them from the player's disc.
 
@@ -103,3 +103,4 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-25 (nine names):** those nine are fixed. Every symbol that is still missing is Wii SDK or belongs to a file that does not compile. The Home Menu has no code to delete itself, because the original has none. The port has to add it if it needs it.
 - **2026-12-25 (rest of the source):** 35 more files compile, so only the two that need disc data are left out. 427 symbols are missing at both sizes, and 422 are Wii SDK. Added `port/PortAddress.h`. Fonts, texture palettes and the Golf collision are no longer changed in memory. Tested the new code with synthetic data at both sizes. Nothing was run with real game data.
 - **2026-12-25 (Aurora):** compared the 422 SDK names with the source of Aurora. The result is in `docs/aurora.md`. No platform code was written, and Aurora was not built.
+- **2026-12-25 (headers):** `GXTexObj`, `GXTlutObj`, `DVDFileInfo`, `GXSetArray` and four smaller things now match Aurora. The texture objects of materials moved out of the model files (`port/PortSideData.h`). Both sizes compile and link as before, 427 symbols are missing. Tested with synthetic data at both sizes, not with a real model. `ResTexPlttInfoData` still has the wrong size on 64-bit.

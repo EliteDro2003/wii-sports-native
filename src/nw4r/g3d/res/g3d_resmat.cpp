@@ -1,5 +1,9 @@
 #include <nw4r/g3d.h>
 
+#include <port/PortSideData.h>
+
+#include <cstring>
+
 namespace nw4r {
 namespace g3d {
 
@@ -164,8 +168,7 @@ ResTexObj ResTexObj::CopyTo(void* pDst) const {
             continue;
         }
 
-        detail::Copy32ByteBlocks(&pData->texObj[i], &rSrc.texObj[i],
-                                 sizeof(GXTexObj));
+        pData->texObj[i] = rSrc.texObj[i];
     }
 
     return ResTexObj(pData);
@@ -220,21 +223,7 @@ ResTlutObj ResTlutObj::CopyTo(void* pDst) const {
     pData->flagUsedTlutID = flag;
 
     if (flag != 0) {
-        if (!(flag & static_cast<u8>(~(1 << GX_TLUT0 | 1 << GX_TLUT1)))) {
-            // At most two tlut objects can fit into 64 bytes
-            detail::Copy32ByteBlocks(&pData->tlutObj, &rSrc.tlutObj, 32);
-
-        } else if (!(flag & static_cast<u8>(~(1 << GX_TLUT0 | 1 << GX_TLUT1 |
-                                              1 << GX_TLUT2 | 1 << GX_TLUT3 |
-                                              1 << GX_TLUT4)))) {
-            // At most five tlut objects can fit into 64 bytes
-            detail::Copy32ByteBlocks(&pData->tlutObj, &rSrc.tlutObj, 64);
-
-        } else {
-            // Full copy is divisible by 32
-            detail::Copy32ByteBlocks(&pData->tlutObj, &rSrc.tlutObj,
-                                     sizeof(GXTlutObj) * (GX_TLUT7 + 1));
-        }
+        std::memcpy(pData->tlutObj, rSrc.tlutObj, sizeof(pData->tlutObj));
     }
 
     return ResTlutObj(pData);
@@ -1466,6 +1455,18 @@ bool ResMat::Bind(const ResFile file) {
     u32 bindNum = 0;
 
     u32 texPlttInfoNum = GetNumResTexPlttInfo();
+
+    // Without a texture there are no valid objects. Objects that are still here
+    // are from another file that was at this address before.
+    bool bound = false;
+    for (i = 0; i < texPlttInfoNum; i++) {
+        const ResTexPlttInfoData& r = GetResTexPlttInfo(i).ref();
+        bound = bound || r.pTexData != NULL || r.pPlttData != NULL;
+    }
+    if (!bound) {
+        Terminate();
+    }
+
     for (i = 0; i < texPlttInfoNum; i++) {
         if (GetResTexPlttInfo(i).Bind(file, GetResTexObj(), GetResTlutObj())) {
             bindNum++;
@@ -1482,6 +1483,35 @@ void ResMat::Release() {
     for (i = 0; i < texPlttInfoNum; i++) {
         GetResTexPlttInfo(i).Release(GetResTexObj(), GetResTlutObj());
     }
+}
+
+/**
+ * @brief Frees the texture and palette objects, which are not in the file
+ */
+void ResMat::Terminate() {
+    PortSideDataFree(ptr(), ref().size);
+}
+
+namespace {
+
+struct MatObjects {
+    ResTexObjData tex;
+    ResTlutObjData tlut;
+};
+
+MatObjects* GetMatObjects(const ResMatData& rData) {
+    return static_cast<MatObjects*>(
+        PortSideDataGet(&rData, sizeof(MatObjects)));
+}
+
+} // namespace
+
+ResTexObj ResMat::GetResTexObj() {
+    return ResTexObj(&GetMatObjects(ref())->tex);
+}
+
+ResTlutObj ResMat::GetResTlutObj() {
+    return ResTlutObj(&GetMatObjects(ref())->tlut);
 }
 
 void ResMat::Init() {

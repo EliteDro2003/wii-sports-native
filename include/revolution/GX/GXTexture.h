@@ -8,8 +8,10 @@
 extern "C" {
 #endif
 
-GX_PUBLIC_STRUCT_DECL(GXTexObj, 32);
-GX_PUBLIC_STRUCT_DECL(GXTlutObj, 0x0C);
+// Larger than on the Wii (32 and 12 bytes). Aurora keeps a pointer and more in
+// them. Game files have room for the sizes of the Wii only.
+GX_PUBLIC_STRUCT_DECL(GXTexObj, 64);
+GX_PUBLIC_STRUCT_DECL(GXTlutObj, 40);
 
 GX_PUBLIC_STRUCT_DECL(GXTexRegion, 16);
 GX_PUBLIC_STRUCT_DECL(GXTlutRegion, 16);

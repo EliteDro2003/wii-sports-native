@@ -240,15 +240,11 @@ namespace {
  *
  ******************************************************************************/
 inline bool IsEqualTexObj(const GXTexObj& rLhs, const GXTexObj& rRhs) {
-    return rLhs.dummy[0] == rRhs.dummy[0] && rLhs.dummy[1] == rRhs.dummy[1] &&
-           rLhs.dummy[2] == rRhs.dummy[2] && rLhs.dummy[3] == rRhs.dummy[3] &&
-           rLhs.dummy[4] == rRhs.dummy[4] && rLhs.dummy[5] == rRhs.dummy[5] &&
-           rLhs.dummy[6] == rRhs.dummy[6] && rLhs.dummy[7] == rRhs.dummy[7];
+    return std::memcmp(&rLhs, &rRhs, sizeof(GXTexObj)) == 0;
 }
 
 inline bool IsEqualTlutObj(const GXTlutObj& rLhs, const GXTlutObj& rRhs) {
-    return rLhs.dummy[0] == rRhs.dummy[0] && rLhs.dummy[1] == rRhs.dummy[1] &&
-           rLhs.dummy[2] == rRhs.dummy[2];
+    return std::memcmp(&rLhs, &rRhs, sizeof(GXTlutObj)) == 0;
 }
 
 } // namespace
@@ -838,24 +834,27 @@ public:
 
     void SetViewPosNrmMtxArray(const math::MTX34* pViewPosMtxArray,
                                const math::MTX33* pViewNrmMtxArray,
-                               const math::MTX34* pViewEnvTexMtxArray) {
+                               const math::MTX34* pViewEnvTexMtxArray, u32 mtxNum) {
         mpViewPosMtxArray = pViewPosMtxArray;
         mpViewNrmMtxArray = pViewNrmMtxArray;
         mpViewEnvTexMtxArray = pViewEnvTexMtxArray;
 
         if (mpViewPosMtxArray != NULL) {
             GXSetArray(GX_POS_MTX_ARRAY, mpViewPosMtxArray,
-                       sizeof(math::MTX34));
+                       mtxNum * sizeof(math::MTX34), sizeof(math::MTX34),
+                       GX_ARRAY_LE);
         }
 
         if (mpViewNrmMtxArray != NULL) {
             GXSetArray(GX_NRM_MTX_ARRAY, mpViewNrmMtxArray,
-                       sizeof(math::MTX33));
+                       mtxNum * sizeof(math::MTX33), sizeof(math::MTX33),
+                       GX_ARRAY_LE);
         }
 
         if (mpViewEnvTexMtxArray != NULL) {
             GXSetArray(GX_TEX_MTX_ARRAY, mpViewEnvTexMtxArray,
-                       sizeof(math::MTX34));
+                       mtxNum * sizeof(math::MTX34), sizeof(math::MTX34),
+                       GX_ARRAY_LE);
         }
     }
 
@@ -1821,10 +1820,10 @@ void LoadResShpPrimitive(const ResShp shp, const math::MTX34* pViewPos,
 
 void SetViewPosNrmMtxArray(const math::MTX34* pViewPosMtxArray,
                            const math::MTX33* pViewNrmMtxArray,
-                           const math::MTX34* pViewEnvTexMtxArray) {
+                           const math::MTX34* pViewEnvTexMtxArray, u32 mtxNum) {
 
     sPosNrmArrayState.SetViewPosNrmMtxArray(pViewPosMtxArray, pViewNrmMtxArray,
-                                            pViewEnvTexMtxArray);
+                                            pViewEnvTexMtxArray, mtxNum);
 }
 
 const math::MTX33* GetViewNrmMtxPtr(u32 id) {

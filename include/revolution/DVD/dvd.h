@@ -15,11 +15,12 @@ typedef struct DVDFileInfo DVDFileInfo;
 typedef struct OSAlarm OSAlarm;
 
 typedef enum {
+    // -3 on the Wii. This is the value of Aurora.
+    DVD_RESULT_CANCELED = -6,
     DVD_RESULT_COVER_CLOSED = -4,
-    DVD_RESULT_CANCELED,
-    DVD_RESULT_IGNORED,
-    DVD_RESULT_FATAL_ERROR,
-    DVD_RESULT_GOOD,
+    DVD_RESULT_IGNORED = -2,
+    DVD_RESULT_FATAL_ERROR = -1,
+    DVD_RESULT_GOOD = 0,
 } DVDResult;
 
 typedef enum {
@@ -87,6 +88,7 @@ typedef struct DVDFileInfo {
     u32 offset;                // at 0x30
     u32 size;                  // at 0x34
     DVDAsyncCallback callback; // at 0x38
+    void* auroraHandle;        // not on the Wii, belongs to Aurora
 } DVDFileInfo;
 
 extern volatile u32 __DVDLayoutFormat;

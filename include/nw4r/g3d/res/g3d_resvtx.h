@@ -49,6 +49,11 @@ public:
         return ref().size;
     }
 
+    // The array is the last part
+    u32 GetDataSize() const {
+        return ref().size - ref().toVtxPosArray;
+    }
+
     void* GetData() {
         return ofs_to_ptr<void>(ref().toVtxPosArray);
     }
@@ -101,6 +106,11 @@ public:
         return ref().size;
     }
 
+    // The array is the last part
+    u32 GetDataSize() const {
+        return ref().size - ref().toVtxNrmArray;
+    }
+
     void* GetData() {
         return ofs_to_ptr<void>(ref().toVtxNrmArray);
     }
@@ -151,6 +161,11 @@ public:
 
     u32 GetSize() const {
         return ref().size;
+    }
+
+    // The array is the last part
+    u32 GetDataSize() const {
+        return ref().size - ref().toVtxClrArray;
     }
 
     void* GetData() {

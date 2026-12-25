@@ -51,21 +51,25 @@ Of the 28 names that Bowling and `RPUtility` call directly, 27 are covered (13 u
 | Message board: NWC24, WENC | 13 | Candidates to leave out. Look at the callers first |
 | The rest: 10 of GX, 23 of OS, 4 of BASE | 37 | Memory areas, system font, reset, power and clock |
 
-## Traps: the names match, but the code does not
+## Our headers match Aurora since 2026-12-25
 
-The linker compares C functions by name only. These would link without an error and then go wrong.
+These had the same name on both sides, but another size or other parameters. The linker compares C functions by name only, so nothing would have reported it. Our headers now follow Aurora.
 
-| Where | Ours | Aurora | What happens |
-| --- | --- | --- | --- |
-| `GXTexObj` | 32 bytes | 64 bytes | Aurora writes past the end of the object |
-| `GXTlutObj` | 12 bytes | 40 bytes | The same |
-| `DVDFileInfo` | 60 bytes, 88 as 64-bit | 64 bytes, 96 as 64-bit | The same. Aurora adds a handle at the end |
-| `GXSetArray` | `(attr, base, stride)` | `(attr, data, size, stride, le)` | The stride arrives as the size. There are 59 calls, 37 of them in `RFL_Model.c`. `le` says that the data is little-endian |
-| `GXGetGPFifo` | Fills an object and returns `BOOL` | Returns a pointer and takes nothing | The object stays empty. Only the EGG process meter calls it |
-| `GXGetNumXfbLines` | Returns `u32` | Returns `u16` | The upper bits are undefined |
-| `DVD_RESULT_CANCELED` | -3 | -6 | A canceled read looks like another result. Three places test it |
+| Where | Before | Now |
+| --- | --- | --- |
+| `GXTexObj` | 32 bytes | 64 bytes |
+| `GXTlutObj` | 12 bytes | 40 bytes |
+| `DVDFileInfo` | 60 bytes, 88 as 64-bit | 64 bytes, 96 as 64-bit. Aurora keeps a handle at the end |
+| `GXSetArray` | `(attr, base, stride)` | `(attr, base, size, stride, le)`. All 59 calls pass the size |
+| `GXGetGPFifo`, `GXGetCPUFifo` | Fill an object and return `BOOL` | Return a pointer and take nothing |
+| `GXGetNumXfbLines` | Returns `u32` | Returns `u16` |
+| `DVD_RESULT_CANCELED` | -3 | -6 |
+| `GX_TF_A8` | The value of `GX_CTF_YUVA8` | The value of `GX_CTF_A8` |
 
-`ResTexObjData` and `ResTlutObjData` are part of the material data in model files, and they contain `GXTexObj` and `GXTlutObj`. Larger objects do not fit there. They have to move out of the file data.
+What follows from this:
+
+- **Materials.** Model files have room for the texture and palette objects of the Wii only. `ResMat::GetResTexObj` and `GetResTlutObj` now return objects that are kept outside of the file (`port/PortSideData.h`). `ResFile::Terminate` frees them. The layout of the file is the same as before.
+- **Byte order.** `GX_ARRAY_LE` says that all vertex arrays are in the byte order of the PC. The game calculates with them, so the loaders have to swap the arrays of model files.
 
 ## The graphics pipe
 
@@ -80,12 +84,12 @@ The linker compares C functions by name only. These would link without an error 
 
 - KPAD and WPAD exist, although the README of Aurora does not say so. `KPADStatus` and `WPADInfo` have the same layout as ours. Pointer, acceleration and buttons come from the mouse, the keyboard or a gamepad, and the port can set pointer and acceleration itself (`aurora/wpad.h`). The speaker of the remote does not work.
 - The 10 DVD functions are there, and Aurora reads disc images. The callbacks run on another thread, so they need the same locks that `OSDisableInterrupts` gave on the Wii.
-- 655 of 661 shared constants have the same value. Of the six others, the source uses only `DVD_RESULT_CANCELED` and `OS_ERROR_MAX`.
-- 177 of the 209 functions with the same name have the same parameters. Most of the other 32 only differ in names of types.
+- 657 of 661 shared constants have the same value. Of the four others, the source uses only `OS_ERROR_MAX`.
+- 180 of the 209 functions with the same name have the same parameters. The other 29 mostly differ in names of types.
 
 ## Recommendation
 
-Use Aurora for GX, DVD, KPAD, WPAD, the matrix functions and the clock. Change our headers to match it (`GXTexObj`, `GXTlutObj`, `DVDFileInfo`, `GXSetArray`), so that the compiler finds the wrong calls. Write threads and mutexes first, because almost everything needs them. Start sound with silent functions.
+Use Aurora for GX, DVD, KPAD, WPAD, the matrix functions and the clock. Write threads and mutexes first, because almost everything needs them. Start sound with silent functions.
 
 ## All names
 

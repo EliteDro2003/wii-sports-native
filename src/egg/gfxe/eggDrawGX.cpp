@@ -675,8 +675,10 @@ void DrawGX::SetVtxState(VtxType vtxType) {
         GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_S16, 14);
         GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_NRM, GX_NRM_XYZ, GX_S16, 14);
 
-        GXSetArray(GX_VA_POS, CUBE_VTX, sizeof(s16) * 3);
-        GXSetArray(GX_VA_NRM, CUBE_NRM, sizeof(s16) * 3);
+        GXSetArray(GX_VA_POS, CUBE_VTX, sizeof(CUBE_VTX), sizeof(s16) * 3,
+                   GX_ARRAY_LE);
+        GXSetArray(GX_VA_NRM, CUBE_NRM, sizeof(CUBE_NRM), sizeof(s16) * 3,
+                   GX_ARRAY_LE);
 
         GXSetVtxDesc(GX_VA_POS, GX_INDEX8);
         GXSetVtxDesc(GX_VA_NRM, GX_INDEX8);
@@ -741,8 +743,10 @@ void DrawGX::SetVtxState(VtxType vtxType) {
             GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
         }
 
-        GXSetArray(GX_VA_POS, QUAD_VTX, sizeof(s16) * 3);
-        GXSetArray(GX_VA_NRM, QUAD_NRM, sizeof(s16) * 3);
+        GXSetArray(GX_VA_POS, QUAD_VTX, sizeof(QUAD_VTX), sizeof(s16) * 3,
+                   GX_ARRAY_LE);
+        GXSetArray(GX_VA_NRM, QUAD_NRM, sizeof(QUAD_NRM), sizeof(s16) * 3,
+                   GX_ARRAY_LE);
         break;
     }
 
@@ -770,8 +774,10 @@ void DrawGX::SetVtxState(VtxType vtxType) {
         GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_NRM, GX_NRM_XYZ, GX_S16, 14);
         GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
 
-        GXSetArray(GX_VA_POS, QUAD_VTX, sizeof(s16) * 3);
-        GXSetArray(GX_VA_NRM, QUAD_NRM, sizeof(s16) * 3);
+        GXSetArray(GX_VA_POS, QUAD_VTX, sizeof(QUAD_VTX), sizeof(s16) * 3,
+                   GX_ARRAY_LE);
+        GXSetArray(GX_VA_NRM, QUAD_NRM, sizeof(QUAD_NRM), sizeof(s16) * 3,
+                   GX_ARRAY_LE);
         break;
     }
 
@@ -817,9 +823,12 @@ void DrawGX::SetVtxState(VtxType vtxType) {
             GXSetVtxDesc(GX_VA_TEX0, GX_INDEX8);
         }
 
-        GXSetArray(GX_VA_POS, lu ? SCREEN_VTX_LU : SCREEN_VTX, sizeof(s16) * 3);
+        // Both arrays have the same size
+        GXSetArray(GX_VA_POS, lu ? SCREEN_VTX_LU : SCREEN_VTX,
+                   sizeof(SCREEN_VTX), sizeof(s16) * 3, GX_ARRAY_LE);
         if (texture) {
-            GXSetArray(GX_VA_TEX0, SCREEN_UV, sizeof(s16) * 2);
+            GXSetArray(GX_VA_TEX0, SCREEN_UV, sizeof(SCREEN_UV),
+                       sizeof(s16) * 2, GX_ARRAY_LE);
         }
 
         GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_S16, 0);

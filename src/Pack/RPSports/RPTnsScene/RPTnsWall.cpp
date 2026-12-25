@@ -933,9 +933,12 @@ void RPTnsWall::SetupGX() {
     GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_S16, 14);
     GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_NRM, GX_NRM_XYZ, GX_S16, 14);
     GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_S16, 14);
-    GXSetArray(GX_VA_POS, sBlockPositions, sizeof(sBlockPositions[0]));
-    GXSetArray(GX_VA_NRM, sBlockNormals, sizeof(sBlockNormals[0]));
-    GXSetArray(GX_VA_TEX0, sBlockTexCoords, sizeof(sBlockTexCoords[0]));
+    GXSetArray(GX_VA_POS, sBlockPositions, sizeof(sBlockPositions),
+               sizeof(sBlockPositions[0]), GX_ARRAY_LE);
+    GXSetArray(GX_VA_NRM, sBlockNormals, sizeof(sBlockNormals),
+               sizeof(sBlockNormals[0]), GX_ARRAY_LE);
+    GXSetArray(GX_VA_TEX0, sBlockTexCoords, sizeof(sBlockTexCoords),
+               sizeof(sBlockTexCoords[0]), GX_ARRAY_LE);
 
     u32 lightMask;
     GXColor ambColor;

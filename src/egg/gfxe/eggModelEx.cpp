@@ -365,7 +365,7 @@ void ModelEx::drawShapeDirectly(u32 drawFlag, bool opa, bool xlu,
                 mScnObj->GetMtxPtr(nw4r::g3d::ScnObj::MTX_VIEW));
         }
 
-        nw4r::g3d::G3DState::SetViewPosNrmMtxArray(pViewMtx, NULL, NULL);
+        nw4r::g3d::G3DState::SetViewPosNrmMtxArray(pViewMtx, NULL, NULL, 1);
 
         // clang-format off
         nw4r::g3d::Draw1Mat1ShpDirectly(
@@ -379,7 +379,7 @@ void ModelEx::drawShapeDirectly(u32 drawFlag, bool opa, bool xlu,
         );
         // clang-format on
 
-        nw4r::g3d::G3DState::SetViewPosNrmMtxArray(NULL, NULL, NULL);
+        nw4r::g3d::G3DState::SetViewPosNrmMtxArray(NULL, NULL, NULL, 0);
         break;
     }
 

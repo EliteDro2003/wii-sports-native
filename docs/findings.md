@@ -68,6 +68,9 @@ The compile check cannot find these. They come from code that assumes the object
 | `RPUtlDohCollision.cpp`, `RPUtlKclOwner` | Expects a pointer at offset `0x44` of another object | Open |
 | `RPBowLaneCollision.h`, `RPBowPinHitState` and `RPBowBallView` | Described the pin and the ball with fixed padding | Fixed. Both are gone |
 | `ef_res_emitter.h`, `EmitterResource` | File struct with a `char*`, so its size changes on 64-bit | Open |
+| `g3d_resmat.h`, `ResTexPlttInfoData` | File struct with two pointers. It has 52 bytes in the file and 64 on 64-bit, so the second texture of a material is read at the wrong place | Open. Found while matching the headers with Aurora |
+| `g3d_resmat.h`, `ResMatData` | Had the texture and palette objects inside the file data. Those of Aurora are larger | Fixed. They are outside of the file, see `port/PortSideData.h`. A `static_assert` checks the offsets behind them |
+| `eggShadowTexture.cpp:220` | Calculates with a `void*`. MSVC accepts it, Clang does not | Open |
 | All loaders | Game data is big-endian and is read in place | Open |
 
 To find candidates in Bowling and `RPUtility`: `git grep -nE "u8 _[0-9A-F]+\[0x"`.
@@ -93,7 +96,7 @@ MSVC compiles 735 of the 737 other files in the build (with `src/main.cpp`), as 
 
 `tools/link_check.py --others` links every file that compiles, with `src/main.cpp`. Nothing is defined twice. The full list is in `build/<bits>-Release/missing_all.txt`.
 
-As 32-bit and as 64-bit, 834 of 836 files compile, and the linker misses the same 427 symbols:
+As 32-bit and as 64-bit, 835 of 837 files compile, and the linker misses the same 427 symbols:
 
 | Count | What | What to do |
 | --- | --- | --- |
