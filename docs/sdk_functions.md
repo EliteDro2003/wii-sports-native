@@ -2,21 +2,21 @@
 
 Written by `tools/sdk_list.py`. Do not edit it by hand.
 
-The linker asks for 285 functions and variables of the SDK when it links the whole source. The number behind a name says how many files use it. Names in bold are used by Bowling or `RPUtility` directly: 15 of them.
+The linker asks for 255 functions and variables of the SDK when it links the whole source. The number behind a name says how many files use it. Names in bold are used by Bowling or `RPUtility` directly: 16 of them.
 
 | Library | Names |
 | --- | --- |
-| GX | 147 |
+| GX | 131 |
 | WPAD | 28 |
 | NAND | 26 |
 | OS | 18 |
-| VI | 15 |
 | MTX | 13 |
 | NWC24 | 12 |
 | KPAD | 11 |
 | DVD | 10 |
 | ESP | 2 |
 | VF | 2 |
+| VI | 1 |
 | WENC | 1 |
 
 ## GX
@@ -25,23 +25,19 @@ The linker asks for 285 functions and variables of the SDK when it links the who
 - `GXBeginDisplayList` 3
 - `GXCallDisplayList` 7
 - `GXClearVtxDesc` 20
-- `GXCopyDisp` 1
 - `GXCopyTex` 3
 - `GXDisableBreakPt` 1
 - **`GXDrawCylinder`** 1
-- `GXDrawDone` 5
 - `GXDrawSphere` 1
 - `GXEnableBreakPt` 1
 - `GXEnableTexOffsets` 7
+- **`GXEnd`** 24
 - `GXEndDisplayList` 3
-- `GXEurgb60Hz480IntDf` 2
-- `GXFlush` 2
+- `GXFlush` 3
 - `GXGetCullMode` 1
-- `GXGetCurrentGXThread` 1
 - `GXGetFifoPtrs` 1
 - `GXGetGPFifo` 1
 - `GXGetGPStatus` 1
-- `GXGetLightDir` 1
 - `GXGetLightPos` 1
 - `GXGetNumXfbLines` 1
 - `GXGetProjectionv` 2
@@ -60,8 +56,6 @@ The linker asks for 285 functions and variables of the SDK when it links the who
 - `GXGetVtxAttrFmt` 1
 - `GXGetVtxDesc` 1
 - `GXGetYScaleFactor` 1
-- `GXInit` 1
-- `GXInitFogAdjTable` 1
 - `GXInitLightAttn` 2
 - `GXInitLightAttnA` 2
 - `GXInitLightAttnK` 2
@@ -79,11 +73,9 @@ The linker asks for 285 functions and variables of the SDK when it links the who
 - `GXInitTexObjTlut` 1
 - `GXInitTexObjWrapMode` 1
 - `GXInitTlutObj` 4
-- `GXInitTlutRegion` 1
 - `GXInvalidateTexAll` 9
 - `GXInvalidateVtxCache` 4
-- `GXLoadLightObjImm` 1
-- `GXLoadLightObjIndx` 1
+- `GXLoadLightObjImm` 2
 - **`GXLoadNrmMtxImm`** 7
 - `GXLoadNrmMtxIndx3x3` 1
 - **`GXLoadPosMtxImm`** 26
@@ -91,9 +83,6 @@ The linker asks for 285 functions and variables of the SDK when it links the who
 - `GXLoadTexMtxImm` 10
 - `GXLoadTexObj` 16
 - `GXLoadTlut` 3
-- `GXMpal480IntDf` 2
-- `GXNtsc480IntDf` 2
-- `GXPal528IntDf` 2
 - `GXPixModeSync` 3
 - `GXSetAlphaCompare` 16
 - **`GXSetAlphaUpdate`** 11
@@ -115,9 +104,6 @@ The linker asks for 285 functions and variables of the SDK when it links the who
 - `GXSetDispCopySrc` 1
 - `GXSetDispCopyYScale` 1
 - `GXSetDither` 4
-- `GXSetDrawDoneCallback` 1
-- `GXSetDrawSync` 1
-- `GXSetDrawSyncCallback` 1
 - `GXSetDstAlpha` 5
 - `GXSetFog` 10
 - `GXSetFogRangeAdj` 4
@@ -156,8 +142,6 @@ The linker asks for 285 functions and variables of the SDK when it links the who
 - `GXSetTexCoordScaleManually` 2
 - `GXSetTexCopyDst` 3
 - `GXSetTexCopySrc` 3
-- `GXSetTexRegionCallback` 1
-- `GXSetTlutRegionCallback` 1
 - `GXSetViewport` 6
 - `GXSetViewportJitter` 1
 - `GXSetVtxAttrFmt` 22
@@ -166,8 +150,8 @@ The linker asks for 285 functions and variables of the SDK when it links the who
 - `GXSetZMode` 20
 - `GXSetZScaleOffset` 1
 - `GXSetZTexture` 6
-- **`WGPIPE`** 28
-- `__GXSetIndirectMask` 1
+- `PortAuroraPublish` 2
+- **`PortAuroraWrite`** 29
 
 ## WPAD
 
@@ -246,27 +230,9 @@ The linker asks for 285 functions and variables of the SDK when it links the who
 - `OSCalendarTimeToTicks` 1
 - `OSGetArenaHi` 1
 - **`OSGetTick`** 31
-- **`OSGetTime`** 10
+- **`OSGetTime`** 11
 - `OSInitAlloc` 2
 - **`OSTicksToCalendarTime`** 3
-
-## VI
-
-- `VIConfigure` 2
-- `VIEnableDimming` 1
-- `VIFlush` 6
-- `VIGetCurrentFrameBuffer` 3
-- `VIGetDTVStatus` 2
-- `VIGetRetraceCount` 2
-- `VIGetScanMode` 1
-- `VIGetTvFormat` 4
-- `VIInit` 2
-- `VISetBlack` 10
-- `VISetNextFrameBuffer` 2
-- `VISetPostRetraceCallback` 3
-- `VISetPreRetraceCallback` 2
-- `VISetTrapFilter` 1
-- `VIWaitForRetrace` 5
 
 ## MTX
 
@@ -335,6 +301,10 @@ The linker asks for 285 functions and variables of the SDK when it links the who
 
 - `VFInitEx` 1
 - `VFIsAvailable` 1
+
+## VI
+
+- `VIConfigure` 2
 
 ## WENC
 

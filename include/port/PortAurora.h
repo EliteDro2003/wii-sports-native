@@ -1,0 +1,68 @@
+#ifndef PORT_AURORA_H
+#define PORT_AURORA_H
+
+/**
+ * @brief The functions that the port adds to aurora.dll
+ * @details src/port_aurora/PortAurora.cpp has them. tools/aurora_build.py puts
+ * them into the DLL. They use the plain types of C, so that this header fits
+ * the types of the game as well as those of Aurora.
+ */
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum {
+    PORT_AURORA_OK,
+    PORT_AURORA_CLOSE,      // The user wants to close the window
+    PORT_AURORA_CLOSE_NOW,  // The same, and there is no frame to go on with
+} PortAuroraResult;
+
+/**
+ * @brief Opens the window and the first frame
+ * @param hidden Draw without a window, for tests
+ */
+void PortAuroraStart(int hidden);
+
+/**
+ * @brief Settings for each frame. GXInit has to run before it.
+ */
+void PortAuroraSetup(void);
+
+/**
+ * @brief Ends the program's use of the window. Only for the thread that opened it
+ */
+void PortAuroraStop(void);
+
+/**
+ * @brief Shows the last copy of the picture and opens the next frame
+ * @details Waits as long as the window is minimized.
+ */
+PortAuroraResult PortAuroraPresent(void);
+
+/**
+ * @brief Handles what happened to the window
+ */
+PortAuroraResult PortAuroraUpdate(void);
+
+/**
+ * @brief Makes the picture in work black
+ */
+void PortAuroraClearBlack(void);
+
+/**
+ * @brief Writes bytes to the graphics pipe, or to the display list that the
+ * game records at the moment
+ */
+void PortAuroraWrite(const void* data, unsigned int size);
+
+/**
+ * @brief Lets Aurora start with everything that is in the pipe
+ */
+void PortAuroraPublish(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

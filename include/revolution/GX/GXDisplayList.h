@@ -11,10 +11,10 @@ void GXBeginDisplayList(void* list, u32 size);
 u32 GXEndDisplayList(void);
 void GXCallDisplayList(void* list, u32 size);
 
-static void GXFastCallDisplayList(void* list, u32 size) {
-    WGPIPE.c = GX_FIFO_CMD_CALL_DL;
-    WGPIPE.p = list;
-    WGPIPE.ui = size;
+// Aurora does not follow a pointer to a list, so the commands go into the pipe
+static inline void GXFastCallDisplayList(void* list, u32 size) {
+    PortAuroraWrite(list, size);
+    PortAuroraPublish();
 }
 
 #ifdef __cplusplus
