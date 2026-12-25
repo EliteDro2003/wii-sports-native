@@ -23,7 +23,7 @@ This is a source port, not a static recompilation.
 1. Run `python tools/clang_check.py`. It should print the numbers in the next section. `--bits 32 -j 6` and `--bits 64 -j 6` can run at the same time.
 2. Replace the code in Bowling that depends on the Wii's object layout, see Traps. `RPBowCtrl.cpp`, the camera of the game flows, the sound object, the pin and the ball are done. Next: the other open items in `docs/findings.md`.
 3. Load the data of `RPSndStaticMgr.cpp` and `RPSportsStrapArchive.cpp` from the player's disc. They are the only files that do not compile.
-4. Make it link. `python tools/link_check.py --others` links the whole source and lists what is missing. Next: write the platform code (Aurora). At the start it has to register all game memory with `PortAddressRegister`: the arenas, and static data that display lists or the sound DSP use. [docs/sdk_functions.md](docs/sdk_functions.md) lists the SDK functions it needs. `tools/sdk_list.py` writes that list.
+4. Make it link. `python tools/link_check.py --others` links the whole source and lists what is missing. Next: write the platform code with Aurora, see [docs/aurora.md](docs/aurora.md). At the start it has to register all game memory with `PortAddressRegister`: the arenas, and static data that display lists or the sound DSP use. [docs/sdk_functions.md](docs/sdk_functions.md) lists the SDK functions it needs. `tools/sdk_list.py` writes that list.
 
 ## Compile check, 2026-12-24
 
@@ -54,7 +54,7 @@ The check finds compile errors only. It says nothing about linking or about corr
 
 ## Known hard parts
 
-- [Aurora](https://github.com/encounter/aurora) (MIT) covers GX and disc images on Windows, Linux and macOS, by its README. The README does not mention Wii Remote input or the Wii's AX audio, so expect to write both. Check this before you plan around it.
+- [Aurora](https://github.com/encounter/aurora) (MIT) covers 231 of the 422 SDK names: GX, DVD, the Wii Remote (without its speaker), math and the clock. It has no sound, no threads and no Wii save data. Some of its types and functions have the same name as ours but another size or other parameters, and the linker does not notice. Read [docs/aurora.md](docs/aurora.md) before you use it.
 - [SportsRecomp](https://github.com/Hottuck71/SportsRecomp) already runs the game as a static recompilation. Use it to compare behavior. It is GPL-3.0: take facts, not code, unless the owner chooses the GPL.
 - Two data files are missing on purpose (`rp_Static_sound.brsar.inc`, `strap.szs.inc`). They are game data. Load them from the player's disc.
 
@@ -102,3 +102,4 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-25 (whole link):** the link covers the whole source now, except the files that do not compile (15 as 32-bit, 37 as 64-bit). The port needs 406 functions and variables of the Wii SDK. The link also found three wrong declarations and six functions that nothing defines.
 - **2026-12-25 (nine names):** those nine are fixed. Every symbol that is still missing is Wii SDK or belongs to a file that does not compile. The Home Menu has no code to delete itself, because the original has none. The port has to add it if it needs it.
 - **2026-12-25 (rest of the source):** 35 more files compile, so only the two that need disc data are left out. 427 symbols are missing at both sizes, and 422 are Wii SDK. Added `port/PortAddress.h`. Fonts, texture palettes and the Golf collision are no longer changed in memory. Tested the new code with synthetic data at both sizes. Nothing was run with real game data.
+- **2026-12-25 (Aurora):** compared the 422 SDK names with the source of Aurora. The result is in `docs/aurora.md`. No platform code was written, and Aurora was not built.
