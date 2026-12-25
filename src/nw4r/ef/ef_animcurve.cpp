@@ -476,9 +476,10 @@ static inline u32 CalcSeed(u16 seed, AnimCurveHeader* pHeader, u32 loop,
     rndSeed.value = seed * 0x3F81F635 + pHeader->randomSeed * 0x30A74193 +
                     rangeIdx * 0x371097E7 + loop * 0x7B929 + 0x4BF53;
 
-    rndSeed.bytes[2] ^= rndSeed.bytes[3];
-    rndSeed.bytes[1] ^= rndSeed.bytes[2];
-    rndSeed.bytes[0] ^= rndSeed.bytes[1];
+    // From the lowest byte up. It comes first on the PC
+    rndSeed.bytes[1] ^= rndSeed.bytes[0];
+    rndSeed.bytes[2] ^= rndSeed.bytes[1];
+    rndSeed.bytes[3] ^= rndSeed.bytes[2];
 
     return rndSeed.value;
 }
@@ -1413,9 +1414,10 @@ void AnimCurveExecuteTexture(u8* pCmdList, Particle* pParticle, u32 tick,
         mix.value = seed * 0x3F81F635 + pHeader->randomSeed * 0x30A74193 +
                     (loop * 0x7B929 + idx * 0x371097E7 + 0x4BF53);
 
-        mix.bytes[2] ^= mix.bytes[3];
-        mix.bytes[1] ^= mix.bytes[2];
-        mix.bytes[0] ^= mix.bytes[1];
+        // From the lowest byte up. It comes first on the PC
+        mix.bytes[1] ^= mix.bytes[0];
+        mix.bytes[2] ^= mix.bytes[1];
+        mix.bytes[3] ^= mix.bytes[2];
 
         if (!(flag & KEY_RANDOM_TABLE)) {
             AnimCurveTextureRange* pValue =
@@ -1489,9 +1491,10 @@ void createChild(u8* pKeyData, u16 seed, AnimCurveHeader* pHeader,
             loop * 0x7B929 + idx * 0x371097E7 +
             (seed * 0x3F81F635 + pHeader->randomSeed * 0x30A74193) + 0x4BF53;
 
-        mix.bytes[2] ^= mix.bytes[3];
-        mix.bytes[1] ^= mix.bytes[2];
-        mix.bytes[0] ^= mix.bytes[1];
+        // From the lowest byte up. It comes first on the PC
+        mix.bytes[1] ^= mix.bytes[0];
+        mix.bytes[2] ^= mix.bytes[1];
+        mix.bytes[3] ^= mix.bytes[2];
 
         // The original leaves the value unset without this flag
         if (pKey->head.random & KEY_RANDOM_TABLE) {

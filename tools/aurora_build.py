@@ -27,10 +27,11 @@ BUILD = os.path.join(ROOT, "build", "aurora-64")
 GLUE = os.path.join(ROOT, "src", "port_aurora", "PortAurora.cpp")
 
 # The port has its own versions of these. The DLL gives them out as AuroraGX...
-RENAMED = {"GXInit", "GXCopyDisp", "GXDrawDone", "GXSetDrawDoneCallback"}
+RENAMED = {"GXInit", "GXCopyDisp", "GXDrawDone", "GXSetDrawDoneCallback", "KPADEnableDPD", "KPADDisableDPD",
+           "DVDReadAsyncPrio", "DVDCancel", "DVDClose"}
 # The same, but Aurora's do nothing. The game cannot use the variables of a DLL,
 # so the screen modes are in src/port/PortGraphics.cpp
-LEFT_OUT = {"GXSetDrawSync", "VIInit", "VIFlush", "VIGetTvFormat",
+LEFT_OUT = {"DVDReadPrio", "DVDCancelAsync", "GXSetDrawSync", "VIInit", "VIFlush", "VIGetTvFormat",
             "GXNtsc480Int", "GXNtsc480IntDf", "GXMpal480IntDf", "GXPal528IntDf"}
 
 

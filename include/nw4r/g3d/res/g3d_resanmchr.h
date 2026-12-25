@@ -63,8 +63,9 @@ struct ResAnmChrFrm32Data {
         u32 fvsU32; // at 0x0
 
         struct {
-            u8 frame; // at 0x0
-            u8 vs[3]; // at 0x1
+            // The frame is the top byte of the number
+            u8 vs[3]; // at 0x0
+            u8 frame; // at 0x3
         } fvs;
     };
 };

@@ -4,6 +4,10 @@
 
 #include <string.h>
 
+// The file does not compile if the placeholder is too small
+typedef char RFLCharModelIsLargeEnough
+    [sizeof(RFLCharModel) >= sizeof(RFLiCharModel) ? 1 : -1];
+
 #define NUM_VTX_POS(size) ((size) / VTX_POS_SIZE)
 #define SIZE_VTX_POS(count) ((count) * VTX_POS_SIZE)
 

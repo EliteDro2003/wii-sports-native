@@ -4,6 +4,8 @@
 
 #include <egg/prim.h>
 
+#include <port/PortEndian.h>
+
 namespace EGG {
 
 template <typename T> class IBinary {
@@ -59,6 +61,7 @@ template <typename T> void IBinary<T>::SetBinary(const void* bin) {
             && GetBinaryType()[3] == pMagic[3],
             "Not for this class.");
 
+    PortEndianLights(const_cast<void*>(bin));
     SetBinaryInner(*static_cast<const Bin*>(bin));
 }
 

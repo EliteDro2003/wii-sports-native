@@ -16,21 +16,22 @@ This is a comparison of source code. The headers of both sides were compiled wit
 | With Aurora, first link | 186 |
 | With Aurora as a DLL and the small platform parts | 84 |
 | With the graphics pipe and screen timing | 59 |
+| With save data, disc and pairing | 0 |
 
 Aurora gives 210 names, and all of them come from its own libraries. Nothing is defined twice. These were the 186:
 
 | Part | Count | What to do |
 | --- | --- | --- |
 | Sound: AX, AXFX, AI | 51 | Done without sound, `src/port/PortSound.cpp`. The mixer comes later |
-| Save data: NAND, ESP, VF | 30 | Files on the PC |
+| Save data: NAND, ESP, VF | 30 | Done, `PortNand.cpp`. ESP and VF answer that there is nothing |
 | Rest of OS | 25 | Done, `PortSystem.cpp` and `PortFont.cpp` |
 | Math under another name | 19 | Done, `PortMath.cpp` |
-| Message board: NWC24, WENC | 13 | Leave out if the callers allow it |
+| Message board: NWC24, WENC | 13 | Every call fails, `PortDevice.cpp`. The callers accept that |
 | Screen timing: VI | 11 | Done, `PortVideo.cpp` |
-| Pairing and Mii data: WPAD, KPAD | 11 | |
+| Pairing and Mii data: WPAD, KPAD | 11 | Stand-ins that find nothing, `PortDevice.cpp` |
 | Rest of GX | 10 | Done, `PortPipe.h` and `PortGraphics.cpp`, see "The graphics pipe". Four screen modes such as `GXNtsc480IntDf` came back with the DLL, which cannot give variables to the game |
 | Settings: SC | 7 | Done, fixed answers in `PortSystem.cpp` |
-| Game data | 5 | From the player's disc |
+| Game data | 5 | Done, read from `main.dol` on the disc, `PortDisc.cpp` |
 | Processor: BASE | 4 | Done, `PortSystem.cpp` |
 
 A small program with our headers and `PortThread.cpp` ran with the libraries. The clock of Aurora has the speed that `OS_TIME_SPEED` expects, the date is right, 20 alarms of 10 ms took 200 ms, and a `GXTexObj` gave back what was put in. No window was opened and nothing was drawn.
@@ -100,14 +101,14 @@ These had the same name on both sides, but another size or other parameters. The
 What follows from this:
 
 - **Materials.** Model files have room for the texture and palette objects of the Wii only. `ResMat::GetResTexObj` and `GetResTlutObj` now return objects that are kept outside of the file (`port/PortSideData.h`). `ResFile::Terminate` frees them. The layout of the file is the same as before.
-- **Byte order.** `GX_ARRAY_LE` says that all vertex arrays are in the byte order of the PC. The game calculates with them, so the loaders have to swap the arrays of model files.
+- **Byte order.** `GX_ARRAY_LE` says that all vertex arrays are in the byte order of the PC. The game calculates with them, so the loaders swap the arrays of model files (`PortEndianModel.cpp`).
 
 ## The graphics pipe
 
 Done on 2026-12-25. This is how it works now:
 
 - `WGPIPE` is gone. The inline functions call `port/PortPipe.h`, which writes the bytes to the FIFO of Aurora, high byte first. The FIFO is not public, so a small file of ours is compiled into the DLL (`src/port_aurora/PortAurora.cpp`). `tools/aurora_build.py` does this.
-- Four functions of Aurora have the name `AuroraGX...` in the DLL, because our own functions call them: `GXInit`, `GXCopyDisp`, `GXDrawDone` and `GXSetDrawDoneCallback`. Its versions of `GXSetDrawSync` and of the VI functions are left out.
+- Some functions of Aurora have a name with `Aurora` in front in the DLL, because our own functions call them, see `RENAMED` in `tools/aurora_build.py`. For DVD and KPAD, ours bring the callbacks to the thread of the game. In GX they are `GXInit`, `GXCopyDisp`, `GXDrawDone` and `GXSetDrawDoneCallback`. Its versions of `GXSetDrawSync` and of the VI functions are left out.
 - `ResShp` sends its vertex arrays with `GXSetArray` just before it calls its list. The list keeps its old size.
 - `eggLightManager.cpp` calls `GXLoadLightObjImm`.
 

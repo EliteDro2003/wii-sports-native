@@ -1,4 +1,6 @@
 #include <nw4r/ef.h>
+
+#include <port/PortEndian.h>
 #include <nw4r/math.h>
 #include <nw4r/ut.h>
 
@@ -137,9 +139,10 @@ static inline u32 CalcFieldSeed(u16 seed, u16 curveSeed, u16 tick) {
 
     mix.value = seed * 0x3F81F635 + curveSeed * 0x30A74193 + tick * 0x371097E7 + 0x4BF53;
 
-    mix.bytes[2] ^= mix.bytes[3];
-    mix.bytes[1] ^= mix.bytes[2];
-    mix.bytes[0] ^= mix.bytes[1];
+    // From the lowest byte up. It comes first on the PC
+    mix.bytes[1] ^= mix.bytes[0];
+    mix.bytes[2] ^= mix.bytes[1];
+    mix.bytes[3] ^= mix.bytes[2];
 
     return mix.value;
 }
@@ -287,7 +290,7 @@ void ParticleManager::Calc() {
             }
 
             // Load curveFlag and kindEnable
-            u16 ctrl = *reinterpret_cast<u16*>(&pTrackAsHeader->curveFlag);
+            u16 ctrl = PortEndian::ReadHalf(&pTrackAsHeader->curveFlag, 0);
             u8 kind = pTrackAsHeader->kindType;
 
             switch (ctrl >> 8) {

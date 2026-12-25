@@ -354,7 +354,8 @@ private:
     //! Resource heap size
     static const u32 RESOURCE_HEAP_SIZE = OS_MEM_MB_TO_B(24);
     //! Error handling heap size
-    static const u32 ASSERT_HEAP_SIZE = 256;
+    // 256 on the Wii. The heap itself is larger on a 64-bit PC
+    static const u32 ASSERT_HEAP_SIZE = 1024;
     //! Reserve heap size
     static const u32 RESERVE_HEAP_SIZE = OS_MEM_KB_TO_B(512);
     //! Sound heap size

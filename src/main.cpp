@@ -1,16 +1,28 @@
 #include <Pack/RPSystem.h>
 
+#include <port/PortCrash.h>
+#include <port/PortDisc.h>
+#include <port/PortOptions.h>
+
 #include <revolution/OS.h>
 
-// Stubbed for release
-void OSReport(const char* /* msg */, ...) {
-    ;
+#include <cstdarg>
+#include <cstdio>
+
+// Does nothing in the original
+void OSReport(const char* msg, ...) {
+    std::va_list args;
+    va_start(args, msg);
+    std::vfprintf(stderr, msg, args);
+    va_end(args);
 }
 
 #if defined(__MWERKS__)
 void main(int /* argc */, char** /* argv */) {
 #else
-int main(int /* argc */, char** /* argv */) {
+int main(int argc, char** argv) {
+    PortCrashInitialize();
+    PortDiscOpen(PortOptionsRead(argc, argv));
 #endif
     RPSysSystem::initialize();
     RPSysSystem::create();

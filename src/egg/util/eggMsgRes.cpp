@@ -4,6 +4,8 @@
 #include <egg/prim.h>
 #include <egg/util.h>
 
+#include <port/PortEndian.h>
+
 namespace EGG {
 
 const u32 MsgRes::cDataBlkKindCodeSet[DATABLK_MAX] = {
@@ -110,8 +112,10 @@ void MsgRes::analyzeTag(u16 code, const wchar_t* tag, u8* tagLength, u32* tagID,
 #line 164
     EGG_ASSERT(cTagMark == code);
 
-    *tagLength = *reinterpret_cast<const u8*>(tag) - 2;
-    *tagID = *reinterpret_cast<const u32*>(tag) & 0x00FFFFFF;
+    // One byte for the length and three for the ID. The port has turned the text
+    // as numbers of 16 bits
+    *tagLength = (tag[0] >> 8) - 2;
+    *tagID = (tag[0] & 0xFF) << 16 | tag[1];
 
     if (*tagLength > 4) {
         *param = const_cast<wchar_t*>(tag + 2);
@@ -136,6 +140,7 @@ const wchar_t* MsgRes::getMsg(u32 group, u32 idx) {
 void MsgRes::extractMsgHeader(const void* data) {
 #line 223
     EGG_ASSERT(data);
+    PortEndianMessages(const_cast<void*>(data));
     mMsgHeader = static_cast<const MessageHeader*>(data);
 }
 

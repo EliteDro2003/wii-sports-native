@@ -1,11 +1,15 @@
 #include <nw4r/snd.h>
 #include <nw4r/ut.h>
 
+#include <port/PortEndian.h>
+
 namespace nw4r {
 namespace snd {
 namespace detail {
 
 bool SeqFileReader::IsValidFileHeader(const void* pSeqBin) {
+    PortEndianSequence(const_cast<void*>(pSeqBin));
+
     const ut::BinaryFileHeader* pFileHeader =
         static_cast<const ut::BinaryFileHeader*>(pSeqBin);
 

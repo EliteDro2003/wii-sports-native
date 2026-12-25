@@ -1,5 +1,7 @@
 #include <nw4r/ef.h>
 
+#include <port/PortEndian.h>
+
 #include <revolution/MTX.h>
 
 namespace nw4r {
@@ -711,7 +713,7 @@ void Emitter::CalcEmitter() {
         }
 
         // Load curveFlag and kindEnable
-        u16 ctrl = *reinterpret_cast<u16*>(&pTrackAsHeader->curveFlag);
+        u16 ctrl = PortEndian::ReadHalf(&pTrackAsHeader->curveFlag, 0);
         u8 kind = pTrackAsHeader->kindType;
 
         switch (ctrl) {

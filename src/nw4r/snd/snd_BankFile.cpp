@@ -1,6 +1,8 @@
 #include <nw4r/snd.h>
 #include <nw4r/ut.h>
 
+#include <port/PortEndian.h>
+
 namespace nw4r {
 namespace snd {
 namespace detail {
@@ -14,6 +16,8 @@ enum {
 };
 
 bool BankFileReader::IsValidFileHeader(const void* pBankBin) {
+    PortEndianBank(const_cast<void*>(pBankBin));
+
     const ut::BinaryFileHeader* pFileHeader =
         static_cast<const ut::BinaryFileHeader*>(pBankBin);
 

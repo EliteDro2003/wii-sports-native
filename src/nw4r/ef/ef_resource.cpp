@@ -1,6 +1,7 @@
 #include <nw4r/ef.h>
 
 #include <port/PortAddress.h>
+#include <port/PortEndian.h>
 #include <port/PortSideData.h>
 
 #include <cstring>
@@ -245,6 +246,7 @@ static TextureData* breftSearchName(TextureProject* pTexProject,
  *
  ******************************************************************************/
 EffectProject* Resource::Add(u8* pData) {
+    PortEndianEffects(pData);
     u8* pPtr = pData;
 
     FileHeader* pFileHeader = reinterpret_cast<FileHeader*>(pPtr);
@@ -377,6 +379,7 @@ Resource::_GetEmitterIndexOf(u32 idx, EffectProject* pEffProject) const {
 }
 
 TextureProject* Resource::AddTexture(u8* pData) {
+    PortEndianEffectTextures(pData);
     u8* pPtr = pData;
 
     FileHeader* pFileHeader = reinterpret_cast<FileHeader*>(pPtr);
@@ -514,7 +517,7 @@ u32 Resource::RelocateCommand() {
             }
 
             // Load curveFlag and kindEnable
-            u16 ctrl = *reinterpret_cast<u16*>(&pTrackAsHeader->curveFlag);
+            u16 ctrl = PortEndian::ReadHalf(&pTrackAsHeader->curveFlag, 0);
 
             switch (ctrl) {
             case (AC_TYPE_PARTICLE_TEXTURE << 8 | 0b001): {

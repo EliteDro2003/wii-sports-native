@@ -1,5 +1,9 @@
 #include <RVLFaceLib/RVLFaceLibInternal.h>
 
+// The file does not compile if the placeholder is too small
+typedef char RFLMiddleDBIsLargeEnough
+    [sizeof(RFLMiddleDB) >= sizeof(RFLiMiddleDB) ? 1 : -1];
+
 typedef struct RandomParam {
     u8 sex;     // at 0x0
     u8 age;     // at 0x1

@@ -43,8 +43,9 @@ public:
     }
 
     virtual void AssignObjectID(void* pObj) {
-        static_cast< ::nw4r::ef::LinkedObject*>(pObj)->mObjectID +=
-            OBJECT_ID_BASE;
+        // MSVC puts the pointer to the virtual functions in front of
+        // LinkedObject, so a cast to that class needs the real type
+        static_cast<T*>(pObj)->mObjectID += OBJECT_ID_BASE;
     } // at 0x8
 
     // Not implemented for Particle

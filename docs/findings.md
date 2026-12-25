@@ -24,7 +24,7 @@ What works and what does not in the native version, with the evidence. Update it
 | Fonts, texture palettes (TPL) and the header of the Golf collision: the file stays as it is | Same test, with small synthetic files, each loaded twice. The search for Golf collisions was not run |
 | `port/PortAddress.h`: addresses with 32 bits for game memory | Same test, with two blocks, and with the sample positions of `snd_AxVoice.cpp` |
 
-These tests use synthetic data in the byte order of the PC. No real game file has been loaded yet. The test programs are not in the repository.
+These tests use synthetic data in the byte order of the PC. The test programs are not in the repository. For real game files, see the last section.
 
 ## Does not work
 
@@ -72,7 +72,11 @@ The compile check cannot find these. They come from code that assumes the object
 | `g3d_resanmtexpat.cpp`, texture patterns | Used slots of 4 bytes in the file as arrays of `ResTex` and `ResPltt`, which hold a pointer | Fixed. The slots hold numbers of `port/PortAddress.h` |
 | `g3d_resmat.h`, `ResMatData` | Had the texture and palette objects inside the file data. Those of Aurora are larger | Fixed. They are outside of the file, see `port/PortSideData.h`. A `static_assert` checks the offsets behind them |
 | `eggShadowTexture.cpp:220` | Calculates with a `void*`. MSVC accepts it, Clang does not | Open |
-| All loaders | Game data is big-endian and is read in place | Open |
+| `RPGrpModelAnmImplement.cpp` | Four template functions are specialized after their first use. MSVC accepts it, Clang does not | Open |
+| All loaders | Game data is big-endian and is read in place | Common formats done, see the last section. The files of the sports are open |
+| `RPBowScene.cpp`, `RPBowLightMapView` | Reads the texture manager of the light maps at the fixed offset `0xC`. Bowling crashes here while it loads | Open, next |
+| `ef_memorymanagertmp.h`, `AssignObjectID` | Cast from `void*` to `LinkedObject`. MSVC puts the vtable pointer in front of that base, so the number went into the link of a list | Fixed, it casts to the real class |
+| `RFL_Model.h`, `RFLi_Types.h` and others of the Mii library | Room for structs with 4-byte pointers | Fixed |
 
 **Other file structs with pointers, 2026-12-25:** MSVC printed the layout of every class in every source file (`/d1reportAllClassLayout`) as 32-bit and as 64-bit. About 570 plain structs change size. Going through the names, only the ones above describe file data, and the rest are objects in memory. A search for arrays of pointers in file data found only the texture patterns. The fixed structs have a `static_assert`. The code was tested with small files made for the test, at both sizes. No real game file was loaded.
 
@@ -135,7 +139,8 @@ The linker finds only names. It does not find code that reads the Wii's hardware
 
 ## Not tried yet
 
-- Running any game code with real game data
+- Playing a sport
+- A Mii from a Wii. The database of the port has the byte order of the PC, so a `RFL_DB.dat` from a Wii cannot be read
 
 ## Threads and interrupts, 2026-12-25
 
@@ -204,3 +209,44 @@ The older tests for threads, platform parts, effects, materials and sound classe
 - No real model, texture or layout from the disc was drawn. The loaders do not swap the byte order yet.
 - `GXSetZTexture` does nothing in Aurora, so effects that write depth from a texture will be wrong.
 - Only one PC was tested. Nothing was compared with a picture from a Wii.
+
+## The game starts, 2026-12-25
+
+`wii-sports.exe` runs the original `main` with the owner's disc image. `link_check.py --aurora` finds no missing symbol. All runs were hidden (`--hidden`), because the screen of the PC was locked. The pictures were saved and looked at.
+
+| What | Result |
+| --- | --- |
+| Strap screen, title screen | Shown, with the moving background |
+| "Create a save file for Wii Sports?" | Yes creates `RPSports.dat` and `banner.bin`. The next start loads the file and does not ask again |
+| Main menu, number of players, choice of Mii, hand, safety notice | Shown, with text, pointer and buttons |
+| Faces of the Miis | **White.** Not looked into |
+| Bowling | **Crashes while it loads,** in `RPBowScene::OnLoadResource` |
+| The other sports, training, fitness | Not tried. For Boxing and Tennis only the number of players was opened |
+
+**New files in `src/port`:**
+
+| File | What it does |
+| --- | --- |
+| `PortNand.cpp` | Save data as files in the folder `save` next to the program, with the paths of the Wii |
+| `PortDevice.cpp` | Stand-ins for pairing, Mii data on the remote, the message board, ESP, VF and the voice codec of the speaker |
+| `PortDisc.cpp` | Opens the disc image, checks for `RSPE01` revision 1, reads the two data blocks from `main.dol` |
+| `PortEndian*.cpp` | Turns the numbers of the game files |
+| `PortCrash.cpp` | Prints the place and the stack of a crash |
+| `PortOptions.cpp` | The path of the disc image, and `--hidden`, `--pictures` and `--play` for tests |
+
+**Choices, which can be changed:**
+
+- Save data: there is always enough room. A "safe" write goes to a copy, which replaces the file when it is closed.
+- Pairing always finds nothing. The remotes come from Aurora: mouse, keyboard or gamepad.
+- The message board always answers with an error, so the game writes no messages.
+- `OSReport` prints to the error output. In the original it does nothing.
+- The game shows guest Miis only, because the Mii database starts empty.
+
+**Tests:** save data 156 checks at both sizes, 0 failed. The older tests for threads (5,691), platform parts (42,698), effects (100) and materials (6,178) pass at both sizes, those with Aurora (100,122) and drawing (53, hidden) as 64-bit.
+
+**Open:**
+
+- The log says once that the size of a picture that was read back does not fit (1,228,800 bytes, not 1,167,360). This comes from `--pictures`, when the game changes the size of the picture.
+- The log says "Sound Archive is already opened" when a scene starts. Not looked into.
+- The picture was not compared with a Wii. Only one PC was tested.
+- Nothing was tried in a window with a real mouse in this version.

@@ -4,6 +4,8 @@
 
 #include <nw4r/g3d.h>
 
+#include <port/PortEndian.h>
+
 RPGrpModelResManager* RPGrpModelResManager::spCurrent = NULL;
 
 RPGrpModelResManager::RPGrpModelResManager() {}
@@ -262,6 +264,7 @@ void RPGrpModelResManager::InternalCreateData(RPGrpHandle handle, Type type,
     case Type_ResFile: {
         // Connect the parts of the file with each other: materials and texture
         // patterns with their textures, light sets with their lights
+        PortEndianModels(data.pBinary);
         nw4r::g3d::ResFile* pResFile = new nw4r::g3d::ResFile(data.pBinary);
         pResFile->CheckRevision();
         pResFile->Init();
@@ -349,6 +352,7 @@ void RPGrpModelResManager::InternalCreateData(RPGrpHandle handle, Type type,
     case Type_Image: {
         ResType<Type_Image>::TRes* pObject = new ResType<Type_Image>::TRes;
         data.pRes = pObject;
+        PortEndianTextureImage(pBinary);
         *pObject = static_cast<EGG::ResTIMG*>(pBinary);
         break;
     }

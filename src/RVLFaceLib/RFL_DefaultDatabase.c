@@ -1,5 +1,9 @@
 #include <RVLFaceLib/RVLFaceLibInternal.h>
 
+#include <port/PortEndian.h>
+
+#include <string.h>
+
 static const u8 scDefaultData[][sizeof(RFLiCharData)] = {
 // "Guest A"
 #if defined(VERSION_RSPE01_00)
@@ -111,5 +115,9 @@ static const u8 scDefaultData[][sizeof(RFLiCharData)] = {
 #endif
 
 void RFLiGetDefaultData(RFLiCharInfo* info, u16 index) {
-    RFLiConvertRaw2Info((RFLiCharData*)&scDefaultData[index], info);
+    // The table is in the byte order of the Wii
+    RFLiCharData data;
+    memcpy(&data, scDefaultData[index], sizeof(RFLiCharData));
+    PortEndianFaceData(&data);
+    RFLiConvertRaw2Info(&data, info);
 }

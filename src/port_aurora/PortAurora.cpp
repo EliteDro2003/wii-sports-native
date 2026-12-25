@@ -2,12 +2,15 @@
 
 #include <aurora/aurora.h>
 #include <aurora/event.h>
+#include <aurora/wpad.hpp>
 #include <dolphin/gx.h>
 #include <dolphin/gx/GXAurora.h>
 
 #include "gx/fifo.hpp"
 
 #include <SDL3/SDL_timer.h>
+
+#include <mutex>
 
 /**
  * This file is part of aurora.dll, see tools/aurora_build.py. The game cannot
@@ -24,6 +27,33 @@ bool sStarted;
 bool sFrame;
 
 const char* const NAME = "Wii Sports Native";
+
+// The controller of a test. Aurora asks for it on a thread of its own
+class TestRemote final : public aurora::wpad::ChannelProvider {
+public:
+    aurora::wpad::ChannelSample sample(uint32_t, uint64_t) override {
+        const std::lock_guard lock(mMutex);
+        return mSample;
+    }
+
+    void Set(unsigned int buttons, float x, float y) {
+        const std::lock_guard lock(mMutex);
+        mSample.core.err = WPAD_ERR_NONE;
+        mSample.core.dev = WPAD_DEV_CORE;
+        mSample.core.button = static_cast<u16>(buttons);
+        mSample.core.accZ = 106; // Lies flat: 1 G
+        const bool valid = x >= -1.0f && x <= 1.0f && y >= -1.0f && y <= 1.0f;
+        mSample.pointer = {x, y, valid};
+        mSample.synthesizedPointer = true;
+        mSample.precisePointer = true;
+    }
+
+private:
+    std::mutex mMutex;
+    aurora::wpad::ChannelSample mSample;
+};
+
+std::shared_ptr<TestRemote> sRemote;
 
 PortAuroraResult HandleEvents() {
     PortAuroraResult result = PORT_AURORA_OK;
@@ -131,6 +161,17 @@ void PortAuroraWrite(const void* data, unsigned int size) {
 
 void PortAuroraPublish(void) {
     aurora::gx::fifo::publish();
+}
+
+void PortAuroraSetRemote(unsigned int buttons, float x, float y) {
+    const bool first = sRemote == nullptr;
+    if (first) {
+        sRemote = std::make_shared<TestRemote>();
+    }
+    sRemote->Set(buttons, x, y);
+    if (first) {
+        aurora::wpad::set_channel_provider(0, sRemote);
+    }
 }
 
 } // extern "C"

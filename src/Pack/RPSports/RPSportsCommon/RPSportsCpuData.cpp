@@ -6,6 +6,8 @@
 #include <RPSports/RPSportsCommon/RPSportsAppMiiManager.h>
 #include <RPSports/RPSportsCommon/RPSportsCpuData.h>
 
+#include <port/PortEndian.h>
+
 //! Message group with the names of the CPU players
 static const int MSG_CPU_NAME = 19000;
 
@@ -37,6 +39,7 @@ RPSportsCpuData::RPSportsCpuData() : mpParams(NULL) {
 void RPSportsCpuData::LoadResource(EGG::Archive* pArchive) {
     mpParams = static_cast<Param*>(
         RPSysResourceManager::GetFileFromArchive(pArchive, "cpuData.bin"));
+    PortEndianSmallWords(mpParams, CPU_NUM * sizeof(Param) / sizeof(u32));
 
     int i = CPU_NUM - 1;
 

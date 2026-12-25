@@ -1,6 +1,8 @@
 #include <revolution/ARC.h>
 #include <revolution/OS.h>
 
+#include <port/PortEndian.h>
+
 #include <ctype.h>
 
 #undef NULL
@@ -35,6 +37,8 @@ typedef struct FSTEntry {
 BOOL ARCInitHandle(void* arcStart, ARCHandle* handle) {
     FSTEntry* FSTEntries;
     ARCHeader* arcHeader = (ARCHeader*)arcStart;
+
+    PortEndianArchive(arcStart);
 
     if (arcHeader->magic != ARC_FILE_MAGIC) {
 #if defined(VERSION_RSPE01_00)
