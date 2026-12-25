@@ -24,32 +24,6 @@ static const int PIN_SETTLE_FRAMES = 20;
 // Radius of the head sphere while enlargeSteps counts down
 #define PIN_BIG_HEAD_RADIUS 2.0f
 
-// The sound object's virtual functions by slot. TRPSndObject puts
-// set3DPosition one slot too low, so the position call goes through this.
-struct RPBowSoundBase {
-    u8 _00[0x78];
-};
-
-struct RPBowSoundView : public RPBowSoundBase {
-    virtual void VF_0x08();
-    virtual void VF_0x0C();
-    virtual void VF_0x10();
-    virtual void VF_0x14();
-    virtual void VF_0x18();
-    virtual void VF_0x1C();
-    virtual void VF_0x20();
-    virtual void VF_0x24();
-    virtual void VF_0x28();
-    virtual void VF_0x2C();
-    virtual void VF_0x30();
-    virtual void VF_0x34();
-    virtual void VF_0x38();
-    virtual void VF_0x3C();
-    virtual void VF_0x40();
-    virtual void VF_0x44();
-    virtual void Set3DPosition(const nw4r::math::VEC3& rPos); // at 0x48
-};
-
 static inline void CopyVec(nw4r::math::VEC3& rOut,
                            const nw4r::math::VEC3& rIn) {
     rOut.x = rIn.x;
@@ -238,8 +212,8 @@ void RPBowPinStep(PinPhysicsBody* pBody, f32 radiusRate) {
  * @brief Moves the sound object to the pin
  */
 void RPBowPinMoveSound(PinPhysicsBody* pBody) {
-    static_cast<RPBowSoundView*>(pBody->pSound)
-        ->Set3DPosition(pBody->state.position);
+    static_cast<RPBowSoundObject*>(pBody->pSound)
+        ->set3DPosition(pBody->state.position);
 }
 
 /**
