@@ -7,8 +7,7 @@
 #include <Pack/RPSports/RPBowScene/RPBowPinModel.h>
 #include <Pack/RPSports/RPBowScene/RPBowPinStatus.h>
 
-//! X of the middle of each lane. The last entry is not used
-float gLaneXOffsets[8] = {
+f32 gLaneXOffsets[8] = {
     0,
     -16.1,
     17.6,

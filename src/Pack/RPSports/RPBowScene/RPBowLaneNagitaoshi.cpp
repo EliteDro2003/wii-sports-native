@@ -35,7 +35,6 @@ void RPUtlDrawBeginStrip(u32 color, int vertexNum, int zMode);
 
 void RPBowLaneCalcFrame(void* pLane, BowlingPhysicsData* pData);
 void fn_80329350(LaneBvhData* pBvh); // empty
-extern f32 gPinSplitMinSpeed;
 
 // RPBowPin.cpp: stands a pin up, draws its debug view, and sets it up
 void RPBowPinStandUp(PinPhysicsBody* pBody);

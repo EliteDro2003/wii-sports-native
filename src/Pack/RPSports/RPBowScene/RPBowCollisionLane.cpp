@@ -38,10 +38,6 @@ enum {
 extern RPBowWallTriangle gBackSlopes[4];
 
 extern "C" {
-// Lowest speed that counts when two pins share a push
-extern f32 gPinSplitMinSpeed;
-// How far a pin may be from its start position and still count as standing
-extern f32 gPinStandMoveLimit;
 void RPBowSoundStartBallPin(void* pSound, int isSideLane, f32 strength,
                             f32 pitch);
 void RPBowLaneStartImpact(RPBowLane* pLane);

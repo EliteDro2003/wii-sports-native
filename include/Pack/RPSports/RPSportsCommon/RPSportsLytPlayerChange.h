@@ -70,6 +70,10 @@ private:
     bool mIsSePlayed;                      // at 0x74
 };
 
+//! Sport that uses the layouts which Golf and Bowling share: 0 is Bowling, 1 is
+//! Golf. The layout manager of each sport sets it.
+extern s32 gLayoutSport;
+
 //! @}
 
 #endif

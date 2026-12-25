@@ -398,6 +398,11 @@ public:
     RPBowLane() : IRPSysHostIOSocket() {}
 };
 
+//! Lowest speed that counts when two pins share a push (RPBowLane.cpp)
+extern f32 gPinSplitMinSpeed;
+//! How far a pin may be from its start position and still count as standing
+extern f32 gPinStandMoveLimit;
+
 //! @}
 
 #endif

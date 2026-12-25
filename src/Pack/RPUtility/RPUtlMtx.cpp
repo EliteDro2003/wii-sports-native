@@ -1,4 +1,3 @@
-#define RP_UTILITY_VEC_NO_INLINE_DTOR
 #include <Pack/RPUtility.h>
 #include <Pack/RPUtility/RPUtlMath.h>
 #include <Pack/RPUtility/RPUtlVec.h>
@@ -27,5 +26,3 @@ bool RPUtlMath::Inverse(nw4r::math::MTX34* pOut,
                         const nw4r::math::MTX34& rMtx) {
     return PSMTXInverse(rMtx, *pOut);
 }
-
-RPUtlVec3::~RPUtlVec3() {}

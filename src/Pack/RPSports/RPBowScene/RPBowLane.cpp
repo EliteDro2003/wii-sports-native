@@ -76,13 +76,6 @@ extern "C" void RPBowPinSetup(PinPhysicsBody* pBody,
 extern "C" void RPBowLaneBuildBackSlope();
 extern "C" void RPBowPinCreate(PinPhysicsBody* pBody);
 
-// RPBowDebugRecord::addEvent. The call in ThrowBall passes a
-// temporary, so the last parameter has to be a reference there.
-extern "C" void
-addEvent__16RPBowDebugRecordFUcPQ34nw4r4math4VEC3PQ34nw4r4math4VEC3(
-    RPBowDebugRecord* pRecord, u8 flag, nw4r::math::VEC3* pPos,
-    const nw4r::math::VEC3& rVel);
-
 extern "C" bool RPBowLaneIsPathLeftOfPins(RPBowLane* pLane,
                                           const nw4r::math::VEC3* pStart,
                                           const nw4r::math::VEC3* pDir,
@@ -1225,8 +1218,8 @@ void RPBowLane::ThrowBall(nw4r::math::VEC3* pVel, u8 isDropped) {
     pBall->ApplyContact(EGG::Vector3f(point), EGG::Vector3f(*pVel * 0.25f),
                         1.0f, 0.0f, 0.0f);
 
-    addEvent__16RPBowDebugRecordFUcPQ34nw4r4math4VEC3PQ34nw4r4math4VEC3(
-        ballHistory, 0, &point, *pVel * 0.25f);
+    nw4r::math::VEC3 push = *pVel * 0.25f;
+    ballHistory->addEvent(0, &point, &push);
 
     throwContext.throwState = ThrowContext::EState_Rolling;
     throwContext.isDropped = isDropped;

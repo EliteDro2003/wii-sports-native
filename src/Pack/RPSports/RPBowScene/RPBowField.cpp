@@ -1,7 +1,5 @@
 #include <Pack/RPSports/RPBowScene/RPBowField.h>
-
-// X position of each lane slot (RPBowLaneManager.cpp)
-extern const f32 gLaneXOffsets[];
+#include <Pack/RPSports/RPBowScene/RPBowLaneManager.h>
 
 RPBowField::~RPBowField() {}
 
