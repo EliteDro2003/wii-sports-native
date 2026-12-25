@@ -12,6 +12,7 @@
 #include <Pack/RPSports/RPBowScene/RPBowPinModel.h>
 #include <Pack/RPSports/RPBowScene/RPBowScoreManager.h>
 #include <Pack/RPSports/RPBowScene/RPBowSequenceCommon.h>
+#include <Pack/RPSports/RPBowScene/RPBowSoundObject.h>
 #include <Pack/RPSports/RPBowScene/RPBowThrowLine.h>
 #include <Pack/RPSports/RPSportsCommon/RPSportsBaseScene.h>
 #include <Pack/RPSports/RPSportsCommon/RPSportsScore.h>
@@ -129,38 +130,6 @@ struct RPBowChallengeScoreView {
 // The obstacle manager with the flag that asks for a rebuild of the stage
 struct RPBowObstacleMgr : public RPBowChallengeDataManager {
     bool needsReset; // at 0x14, no code that sets it is known
-};
-
-// The sound object of the lane (an RPSndStopObject), as this unit uses it.
-// Only the last function is called here.
-struct RPBowLaneSoundBase {
-    u8 _00[0x78];
-};
-
-struct RPBowLaneSound : public RPBowLaneSoundBase {
-    virtual void VF_0x8();
-    virtual void VF_0xC();
-    virtual void VF_0x10();
-    virtual void VF_0x14();
-    virtual void VF_0x18();
-    virtual void VF_0x1C();
-    virtual void VF_0x20();
-    virtual void VF_0x24();
-    virtual void VF_0x28();
-    virtual void VF_0x2C();
-    virtual void VF_0x30();
-    virtual void VF_0x34();
-    virtual void VF_0x38();
-    virtual void VF_0x3C();
-    virtual void VF_0x40();
-    virtual void VF_0x44();
-    virtual void VF_0x48();
-    virtual void VF_0x4C();
-    virtual void VF_0x50();
-    virtual void VF_0x54();
-    virtual void VF_0x58();
-    virtual void VF_0x5C();
-    virtual void StartSound(int id, int actor); // at 0x60
 };
 
 // Builds a body's pose as a matrix
@@ -1396,8 +1365,10 @@ void RPBowSequenceChallengeUpdateResult(RPBowSequenceChallenge* pSeq) {
         }
 
         if (!pSeq->wasNearObstacle && isNearObstacle) {
-            static_cast<RPBowLaneSound*>(pSeq->pLane->pSoundObject)
-                ->StartSound(SE_TR_Training_Kabeyoke_Replay_WallEffect, 0);
+            static_cast<RPBowSoundObject*>(pSeq->pLane->pSoundObject)
+                ->startSound(
+                    static_cast<u32>(SE_TR_Training_Kabeyoke_Replay_WallEffect),
+                    0);
         }
         pSeq->wasNearObstacle = isNearObstacle;
     }

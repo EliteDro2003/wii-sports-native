@@ -30,32 +30,6 @@ nw4r::math::VEC3 CalculateNpcThrowVelocity(const RPBowNPC* pNpc,
                                            nw4r::math::VEC3& rBallPos,
                                            const PinStatus& rPinStatus);
 
-// The sound object's virtual functions by slot. TRPSndObject puts
-// set3DPosition one slot too low, so the position call goes through this.
-struct RPBowSoundBase {
-    u8 _00[0x78];
-};
-
-struct RPBowSoundView : public RPBowSoundBase {
-    virtual void VF_0x08();
-    virtual void VF_0x0C();
-    virtual void VF_0x10();
-    virtual void VF_0x14();
-    virtual void VF_0x18();
-    virtual void VF_0x1C();
-    virtual void VF_0x20();
-    virtual void VF_0x24();
-    virtual void VF_0x28();
-    virtual void VF_0x2C();
-    virtual void VF_0x30();
-    virtual void VF_0x34();
-    virtual void VF_0x38();
-    virtual void VF_0x3C();
-    virtual void VF_0x40();
-    virtual void VF_0x44();
-    virtual void Set3DPosition(const nw4r::math::VEC3& rPos); // at 0x48
-};
-
 #define PLAY_SOUND(id) mpSound->startSound((unsigned int)(id), 0)
 
 /**
@@ -450,8 +424,7 @@ void RPBowNPC::update() {
     mStateTimer++;
 
     // The sounds of the lane come from the seats
-    reinterpret_cast<RPBowSoundView*>(mpSound)->Set3DPosition(
-        GetNpcSeatCenter(mpCurrentNpc));
+    mpSound->set3DPosition(GetNpcSeatCenter(mpCurrentNpc));
 
     if (mpCurrentNpc->isHoldingBall != 0) {
         nw4r::math::MTX34 mtx;

@@ -65,32 +65,6 @@ struct RPBowGlobalFile {
          RPBowResourceManager::sInstance->pGlobalFile)                         \
          ->aimFrames)
 
-// The virtual functions of the sound object by slot. TRPSndObject has
-// set3DPosition one slot too low, so the call goes through this.
-struct RPBowSoundBase {
-    u8 _00[0x78];
-};
-
-struct RPBowSoundView : public RPBowSoundBase {
-    virtual void VF_0x08();
-    virtual void VF_0x0C();
-    virtual void VF_0x10();
-    virtual void VF_0x14();
-    virtual void VF_0x18();
-    virtual void VF_0x1C();
-    virtual void VF_0x20();
-    virtual void VF_0x24();
-    virtual void VF_0x28();
-    virtual void VF_0x2C();
-    virtual void VF_0x30();
-    virtual void VF_0x34();
-    virtual void VF_0x38();
-    virtual void VF_0x3C();
-    virtual void VF_0x40();
-    virtual void VF_0x44();
-    virtual void Set3DPosition(const nw4r::math::VEC3& rPos); // at 0x48
-};
-
 // RPBowSound.cpp: plays the sound of a footstep
 extern "C" void RPBowSoundStartStep(void* pSound, f32 strength);
 // RPUtlDraw.cpp: sets a color of a material
@@ -229,8 +203,7 @@ extern "C" void RPBowPlayerCalc(RPBowPlayer* pPlayer, f32 alpha,
         }
     }
 
-    reinterpret_cast<RPBowSoundView*>(pPlayer->mpSound)
-        ->Set3DPosition(pPlayer->mPos);
+    pPlayer->mpSound->set3DPosition(pPlayer->mPos);
 
     // Matrix of the body. The Mii walks as far as its animation moves it, and
     // the model faces +Z
