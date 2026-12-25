@@ -1,5 +1,6 @@
 #include <port/PortInterrupt.h>
 #include <port/PortPipe.h>
+#include <port/PortOptions.h>
 #include <port/PortVideo.h>
 
 #include <revolution/GX.h>
@@ -81,6 +82,7 @@ void GXCopyDisp(void* dest, GXBool clear) {
     if (PortVideoIsBlack()) {
         PortAuroraClearBlack();
     }
+    PortOptionsUpdate();
     AuroraGXCopyDisp(dest, clear);
     PortVideoPresent();
 }

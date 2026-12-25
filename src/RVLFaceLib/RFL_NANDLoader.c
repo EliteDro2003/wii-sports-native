@@ -1,4 +1,5 @@
 #include <RVLFaceLib/RVLFaceLibInternal.h>
+#include <port/PortEndian.h>
 #include <revolution/NAND.h>
 #include <string.h>
 
@@ -32,6 +33,7 @@ static void parseOnmemoryRes_(void) DECOMP_DONT_INLINE {
     int i;
 
     loader = RFLiGetLoader();
+    PortEndianFaceLibrary(loader->cache, loader->cacheSize);
     loader->version = *(u16*)((u8*)loader->cache + 2);
     for (i = 0; i < RFLiArcID_Max; i++) {
         // Pointer to section offset in header
@@ -369,7 +371,11 @@ RFLiTexture* RFLiLoadTexture(RFLiPartsTex part, u16 file, void* dst) {
     static const u32 scParts2Arc[] = {RFLiArcID_Eye, RFLiArcID_Eyebrow,
                                       RFLiArcID_Mouth, RFLiArcID_Mustache,
                                       RFLiArcID_Mole};
-    return (RFLiTexture*)getFile_(dst, scParts2Arc[part], file);
+    void* texture = getFile_(dst, scParts2Arc[part], file);
+    if (texture != NULL) {
+        PortEndianFaceTexture(texture, getLength_(scParts2Arc[part], file));
+    }
+    return (RFLiTexture*)texture;
 }
 
 u32 RFLiGetShpTexSize(RFLiPartsShpTex part, u16 file) {
@@ -381,7 +387,11 @@ u32 RFLiGetShpTexSize(RFLiPartsShpTex part, u16 file) {
 RFLiTexture* RFLiLoadShpTexture(RFLiPartsShpTex part, u16 file, void* dst) {
     static const u32 scParts2Arc[] = {RFLiArcID_FaceTex, RFLiArcID_CapTex,
                                       RFLiArcID_NlineTex, RFLiArcID_GlassTex};
-    return (RFLiTexture*)getFile_(dst, scParts2Arc[part], file);
+    void* texture = getFile_(dst, scParts2Arc[part], file);
+    if (texture != NULL) {
+        PortEndianFaceTexture(texture, getLength_(scParts2Arc[part], file));
+    }
+    return (RFLiTexture*)texture;
 }
 
 u32 RFLiGetShapeSize(RFLiPartsShp part, u16 file) {
@@ -397,7 +407,16 @@ void* RFLiLoadShape(RFLiPartsShp part, u16 file, void* dst) {
         RFLiArcID_Nose,  RFLiArcID_ForeHead, RFLiArcID_Faceline,
         RFLiArcID_Hair,  RFLiArcID_Cap,      RFLiArcID_Beard,
         RFLiArcID_Nline, RFLiArcID_Mask,     RFLiArcID_Glass};
-    return getFile_(dst, scParts2Arc[part], file);
+    void* shape = getFile_(dst, scParts2Arc[part], file);
+    if (shape != NULL) {
+        // Same rule as in RFLiInitShapeRes
+        const BOOL texCoords =
+            part != RFLiPartsShp_Forehead && part != RFLiPartsShp_Hair &&
+            part != RFLiPartsShp_Beard && part != RFLiPartsShp_Nose;
+        PortEndianFaceShape(shape, getLength_(scParts2Arc[part], file),
+                            part == RFLiPartsShp_Faceline, texCoords);
+    }
+    return shape;
 }
 
 BOOL RFLFreeCachedResource(void) {

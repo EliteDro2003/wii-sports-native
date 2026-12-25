@@ -1,6 +1,8 @@
 #include <nw4r/lyt.h>
 #include <nw4r/ut.h>
 
+#include <port/PortEndian.h>
+
 /******************************************************************************
  *
  * Utility functions
@@ -59,6 +61,8 @@ Layout::~Layout() {
 }
 
 bool Layout::Build(const void* pLytBinary, ResourceAccessor* pAccessor) {
+    PortEndianLayout(const_cast<void*>(pLytBinary));
+
     const res::BinaryFileHeader* const pHeader =
         static_cast<const res::BinaryFileHeader*>(pLytBinary);
 
@@ -189,6 +193,8 @@ bool Layout::Build(const void* pLytBinary, ResourceAccessor* pAccessor) {
 
 AnimTransform* Layout::CreateAnimTransform(const void* pAnmBinary,
                                            ResourceAccessor* pAccessor) {
+
+    PortEndianLayoutAnimation(const_cast<void*>(pAnmBinary));
 
     const res::BinaryFileHeader* const pHeader =
         static_cast<const res::BinaryFileHeader*>(pAnmBinary);

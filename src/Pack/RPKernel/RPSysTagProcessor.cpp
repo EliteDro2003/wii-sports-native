@@ -1,6 +1,8 @@
 #include <Pack/RPKernel/RPSysSystemWinMgr.h>
 #include <Pack/RPKernel/RPSysTagProcessor.h>
 
+#include <port/PortEndian.h>
+
 #include <egg/util.h>
 
 #include <nw4r/ut.h>
@@ -88,7 +90,7 @@ void RPSysTagProcessor::PreProcessEx(const wchar_t* pStr, wchar_t* pBuffer,
                 }
             } else if (tag == cTag_WindowDelay) {
                 RP_GET_INSTANCE(RPSysSystemWinMgr)
-                    ->setWaitFrame(*static_cast<u16*>(pParam));
+                    ->setWaitFrame(PortEndian::ReadHalf(pParam, 0));
             } else if (tag == cTag_WindowDefaultCursor) {
                 RP_GET_INSTANCE(RPSysSystemWinMgr)
                     ->setDefaultCursor(static_cast<RPSysSystemWinMgr::E_BUTTON>(
@@ -242,7 +244,7 @@ void RPSysTagProcessor::ProcessTagFontColor(nw4r::ut::Rect* /* pRect */,
 void RPSysTagProcessor::ProcessTagFontSize(nw4r::ut::Rect* /* pRect */,
                                            ContextType* pContext,
                                            u8 /* length */, void* pParam) {
-    u16 size = *static_cast<u16*>(pParam);
+    u16 size = PortEndian::ReadHalf(pParam, 0);
 
     if (size == 0) {
         size = 50;

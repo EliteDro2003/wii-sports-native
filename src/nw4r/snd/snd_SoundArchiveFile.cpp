@@ -1,6 +1,8 @@
 #include <nw4r/snd.h>
 #include <nw4r/ut.h>
 
+#include <port/PortEndian.h>
+
 #include <cstring>
 
 namespace nw4r {
@@ -17,6 +19,8 @@ SoundArchiveFileReader::SoundArchiveFileReader()
       mStringTreeBank(NULL) {}
 
 void SoundArchiveFileReader::Init(const void* pSoundArchiveBin) {
+    PortEndianSoundArchiveHeader(const_cast<void*>(pSoundArchiveBin));
+
     if (!IsValidFileHeader(pSoundArchiveBin)) {
         return;
     }
@@ -44,7 +48,7 @@ bool SoundArchiveFileReader::IsValidFileHeader(const void* pSoundArchiveBin) {
 }
 
 void SoundArchiveFileReader::SetStringChunk(const void* pChunk, u32 size) {
-#pragma unused(size)
+    PortEndianSoundArchiveNames(const_cast<void*>(pChunk), size);
 
     const SoundArchiveFile::SymbolBlock* pSymbolBlock =
         static_cast<const SoundArchiveFile::SymbolBlock*>(pChunk);
@@ -71,7 +75,7 @@ void SoundArchiveFileReader::SetStringChunk(const void* pChunk, u32 size) {
 }
 
 void SoundArchiveFileReader::SetInfoChunk(const void* pChunk, u32 size) {
-#pragma unused(size)
+    PortEndianSoundArchiveInfo(const_cast<void*>(pChunk), size);
 
     const SoundArchiveFile::InfoBlock* pInfoBlock =
         static_cast<const SoundArchiveFile::InfoBlock*>(pChunk);

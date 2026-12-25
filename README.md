@@ -3,7 +3,15 @@
 A planned native Windows version of **Wii Sports** (US Revision 1).
 It builds on the matching decompilation in [wii-sports-decompilation](https://github.com/EliteDro2003/wii-sports-decompilation), which started from [doldecomp/ogws](https://github.com/doldecomp/ogws).
 
-**Status: just started.** The source is copied from the decompilation. The code compiles with Visual Studio, except two files that need data from the disc. It does not link or run as a whole yet. A test program draws shapes and text with the game's own code.
+**Status: early.** The game starts from your disc image and shows the title and the menus. It creates its save file. There is no sound, and no sport can be played yet.
+
+To try it, you need Visual Studio with C++, Python and a disc image of revision 1 (`RSPE01`):
+
+1. `python tools/aurora_build.py` downloads and builds [Aurora](https://github.com/encounter/aurora), the graphics library. This is needed once.
+2. `python tools/link_check.py --aurora` builds `build/64-Release/wii-sports.exe`.
+3. `build/64-Release/wii-sports.exe <path of the disc image>`
+
+The mouse is the pointer. Its left button or Space is A, its right button is B. The keys 1 and 2, the arrows, Enter (plus), Tab (minus) and Backspace (Home) are the other buttons. The save data is in the folder `save` next to the program.
 
 - [Port notes](docs/port_notes.md): what was copied, what is left to do
 - [Map of the game code](docs/code_map.md): where things are

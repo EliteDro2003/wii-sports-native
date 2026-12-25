@@ -11,13 +11,15 @@ The list goes to build/<bits>-<config>/missing.txt. With --others, it goes to
 missing_all.txt and covers the whole source with src/main.cpp. Files that do
 not compile are left out: what they define is missing, and what they need is not
 in the list. They are named at the end of the list, and others.log has the
-errors. --aurora writes missing_aurora.txt. Run tools/aurora_build.py first.
+errors. --aurora writes missing_aurora.txt. If nothing is missing, it makes the
+program wii-sports.exe instead. Run tools/aurora_build.py first.
 """
 
 import argparse
 import collections
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -25,6 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VSWHERE = os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
                        r"Microsoft Visual Studio\Installer\vswhere.exe")
 TARGET = "bowling_link_check"
+PROGRAM = "wii-sports.exe"
 MISSING = re.compile(r"error LNK20(?:01|19): unresolved external symbol (.*?)(?: referenced in function .*)?$")
 DOUBLE = re.compile(r"(?:error LNK2005|warning LNK4006): (.*)$")
 OBJECT = re.compile(r"CMakeFiles[\\/][^\\/]+\.dir[\\/](src[\\/].*)\.obj")
@@ -104,6 +107,17 @@ def aurora_library():
     return os.path.relpath(path, ROOT)
 
 
+def copy_libraries(build):
+    """Puts the DLLs next to the program."""
+    paths = [os.path.join(AURORA_DLL, "aurora.dll")]
+    for folder, _, names in os.walk(os.path.join(AURORA, "_deps")):
+        paths += [os.path.join(folder, n) for n in names if n.endswith(".dll")]
+    for path in paths:
+        target = os.path.join(build, os.path.basename(path))
+        if not os.path.exists(target) or os.path.getmtime(target) != os.path.getmtime(path):
+            shutil.copy2(path, target)
+
+
 def sdk_names():
     """Name to library, for each function and variable in the SDK headers."""
     names = {}
@@ -178,8 +192,12 @@ def main():
         print(f"whole source: {len(objects)} files compile, {len(failed)} do not")
         with open(build + "/all.rsp", "w", encoding="utf-8") as f:
             f.write("\n".join(f'"{o}"' for o in objects + ([aurora_library()] if args.aurora else [])))
-        code, text = run(["link", "/nologo", "/dll", "/incremental:no", f"/out:{name}/all_link_check.dll",
-                          f"@{name}/all.rsp"], env, build + "/link.log")
+        output = (["/subsystem:console", "/opt:ref", "/map", f"/out:{name}/{PROGRAM}"] if args.aurora
+                  else ["/dll", f"/out:{name}/all_link_check.dll"])
+        code, text = run(["link", "/nologo", "/incremental:no", *output, f"@{name}/all.rsp", "user32.lib"], env, build + "/link.log")
+        if args.aurora and not code:
+            copy_libraries(build)
+            print(f"The program is {name}/{PROGRAM}")
     else:
         code, text = run(["cmake", "--build", name, "--target", TARGET], env, build + "/link.log")
     if not code:

@@ -2,22 +2,17 @@
 
 Written by `tools/sdk_list.py`. Do not edit it by hand.
 
-The linker asks for 255 functions and variables of the SDK when it links the whole source. The number behind a name says how many files use it. Names in bold are used by Bowling or `RPUtility` directly: 16 of them.
+The linker asks for 195 functions and variables of the SDK when it links the whole source. The number behind a name says how many files use it. Names in bold are used by Bowling or `RPUtility` directly: 16 of them.
 
 | Library | Names |
 | --- | --- |
 | GX | 131 |
-| WPAD | 28 |
-| NAND | 26 |
 | OS | 18 |
+| WPAD | 18 |
 | MTX | 13 |
-| NWC24 | 12 |
-| KPAD | 11 |
-| DVD | 10 |
-| ESP | 2 |
-| VF | 2 |
+| KPAD | 8 |
+| DVD | 6 |
 | VI | 1 |
-| WENC | 1 |
 
 ## GX
 
@@ -153,66 +148,6 @@ The linker asks for 255 functions and variables of the SDK when it links the who
 - `PortAuroraPublish` 2
 - **`PortAuroraWrite`** 29
 
-## WPAD
-
-- `WPADCanSendStreamData` 2
-- `WPADControlMotor` 4
-- `WPADControlSpeaker` 3
-- `WPADDisconnect` 1
-- `WPADEnableMotor` 1
-- `WPADGetAddress` 1
-- `WPADGetInfoAsync` 2
-- `WPADGetSensorBarPosition` 1
-- `WPADGetSpeakerVolume` 2
-- `WPADGetWorkMemorySize` 1
-- `WPADIsDpdEnabled` 1
-- `WPADIsMotorEnabled` 1
-- `WPADIsSpeakerEnabled` 3
-- `WPADProbe` 6
-- `WPADReadFaceData` 1
-- `WPADRegisterAllocator` 1
-- `WPADSaveConfig` 1
-- `WPADSendStreamData` 2
-- `WPADSetClearDeviceCallback` 1
-- `WPADSetConnectCallback` 2
-- `WPADSetExtensionCallback` 1
-- `WPADSetSensorBarPower` 1
-- `WPADSetSimpleSyncCallback` 2
-- `WPADSetSpeakerVolume` 1
-- `WPADStartClearDevice` 1
-- `WPADStartFastSimpleSync` 1
-- `WPADStartSimpleSync` 1
-- `WPADStopSimpleSync` 2
-
-## NAND
-
-- `NANDCheck` 1
-- `NANDClose` 4
-- `NANDCreate` 1
-- `NANDDelete` 1
-- `NANDGetCurrentDir` 1
-- `NANDGetHomeDir` 1
-- `NANDGetLength` 1
-- `NANDGetLengthAsync` 1
-- `NANDGetType` 1
-- `NANDGetUserData` 1
-- `NANDInitBanner` 1
-- `NANDMove` 1
-- `NANDOpen` 3
-- `NANDPrivateCreateAsync` 1
-- `NANDPrivateCreateDirAsync` 1
-- `NANDPrivateDeleteAsync` 1
-- `NANDPrivateOpen` 1
-- `NANDPrivateSafeOpenAsync` 1
-- `NANDRead` 4
-- `NANDReadAsync` 2
-- `NANDSafeCloseAsync` 1
-- `NANDSeek` 3
-- `NANDSeekAsync` 1
-- `NANDSetUserData` 1
-- `NANDWrite` 2
-- `NANDWriteAsync` 2
-
 ## OS
 
 - `DCFlushRange` 11
@@ -230,9 +165,30 @@ The linker asks for 255 functions and variables of the SDK when it links the who
 - `OSCalendarTimeToTicks` 1
 - `OSGetArenaHi` 1
 - **`OSGetTick`** 31
-- **`OSGetTime`** 11
+- **`OSGetTime`** 12
 - `OSInitAlloc` 2
 - **`OSTicksToCalendarTime`** 3
+
+## WPAD
+
+- `WPADCanSendStreamData` 2
+- `WPADControlMotor` 4
+- `WPADControlSpeaker` 3
+- `WPADDisconnect` 1
+- `WPADEnableMotor` 1
+- `WPADGetInfoAsync` 2
+- `WPADGetSensorBarPosition` 1
+- `WPADGetSpeakerVolume` 2
+- `WPADGetWorkMemorySize` 1
+- `WPADIsDpdEnabled` 1
+- `WPADIsMotorEnabled` 1
+- `WPADIsSpeakerEnabled` 3
+- `WPADProbe` 6
+- `WPADRegisterAllocator` 1
+- `WPADSendStreamData` 2
+- `WPADSetConnectCallback` 2
+- `WPADSetExtensionCallback` 1
+- `WPADSetSpeakerVolume` 1
 
 ## MTX
 
@@ -250,30 +206,12 @@ The linker asks for 255 functions and variables of the SDK when it links the who
 - **`PSVECNormalize`** 56
 - `PSVECSquareDistance` 12
 
-## NWC24
-
-- `NWC24CloseLib` 1
-- `NWC24CommitMsg` 2
-- `NWC24GetMyUserId` 1
-- `NWC24InitMsgObj` 1
-- `NWC24OpenLib` 1
-- `NWC24SetMsgAltName` 1
-- `NWC24SetMsgFaceData` 1
-- `NWC24SetMsgMBNoReply` 1
-- `NWC24SetMsgMBRegDate` 1
-- `NWC24SetMsgText` 1
-- `NWC24SetMsgToId` 1
-- `NWC24SuspendScheduler` 1
-
 ## KPAD
 
-- `KPADDisableDPD` 1
-- `KPADEnableDPD` 1
 - `KPADInit` 1
 - `KPADRead` 1
 - `KPADSetAccParam` 2
 - `KPADSetBtnRepeat` 1
-- `KPADSetControlDpdCallback` 1
 - `KPADSetDistParam` 2
 - `KPADSetHoriParam` 2
 - `KPADSetPosParam` 2
@@ -281,36 +219,18 @@ The linker asks for 255 functions and variables of the SDK when it links the who
 
 ## DVD
 
-- `DVDCancel` 1
-- `DVDCancelAsync` 1
-- `DVDClose` 4
 - `DVDConvertPathToEntrynum` 3
 - `DVDFastOpen` 4
 - `DVDGetCommandBlockStatus` 2
+- `DVDGetCurrentDiskID` 1
 - `DVDGetDriveStatus` 3
 - `DVDInit` 1
-- `DVDReadAsyncPrio` 3
-- `DVDReadPrio` 3
-
-## ESP
-
-- `ESP_ReadContentFile` 1
-- `ESP_SeekContentFile` 1
-
-## VF
-
-- `VFInitEx` 1
-- `VFIsAvailable` 1
 
 ## VI
 
 - `VIConfigure` 2
 
-## WENC
-
-- `WENCGetEncodeData` 2
-
 ## Only in files that do not compile
 
-2 files compile neither as 32-bit nor as 64-bit. Their text calls these 0 functions, which are not in the lists above. This is a text search, so check it again when the files compile.
+0 files compile neither as 32-bit nor as 64-bit. Their text calls these 0 functions, which are not in the lists above. This is a text search, so check it again when the files compile.
 

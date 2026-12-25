@@ -73,9 +73,10 @@ void RPSysBootScene::Configure() {
     mpAnmObj = NULL;
 
     // Decompress the archive
-    u32 size = EGG::Decomp::getExpandSize(gStrapArchive);
+    const u8* pStrapArchive = RPSportsGetStrapArchive();
+    u32 size = EGG::Decomp::getExpandSize(pStrapArchive);
     u8* pArcBin = new (32) u8[size];
-    EGG::Decomp::decode(gStrapArchive, pArcBin);
+    EGG::Decomp::decode(pStrapArchive, pArcBin);
     DCFlushRange(pArcBin, size);
 
     EGG::Archive* pArchive = EGG::Archive::mount(pArcBin, NULL, 4);

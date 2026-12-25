@@ -1,11 +1,15 @@
 #include <nw4r/snd.h>
 #include <nw4r/ut.h>
 
+#include <port/PortEndian.h>
+
 namespace nw4r {
 namespace snd {
 namespace detail {
 
 bool StrmFileReader::IsValidFileHeader(const void* pStrmBin) {
+    PortEndianStreamHeader(const_cast<void*>(pStrmBin));
+
     const ut::BinaryFileHeader* pFileHeader =
         static_cast<const ut::BinaryFileHeader*>(pStrmBin);
 
@@ -31,6 +35,7 @@ void StrmFileReader::Setup(const void* pStrmBin) {
         return;
     }
 
+    PortEndianStream(const_cast<void*>(pStrmBin));
     mHeader = static_cast<const StrmFile::Header*>(pStrmBin);
 
     mHeadBlock = static_cast<const StrmFile::HeadBlock*>(
@@ -142,8 +147,8 @@ bool StrmFileLoader::ReadAdpcBlockData(u16* pYN1, u16* pYN2, int block,
     mStream.Read(buffer, sizeof(buffer));
 
     for (int i = 0; i < channels; i++) {
-        pYN1[i] = buffer[i * 2];
-        pYN2[i] = buffer[i * 2 + 1];
+        pYN1[i] = PortEndian::ReadHalf(buffer, i * 4);
+        pYN2[i] = PortEndian::ReadHalf(buffer, i * 4 + 2);
     }
 
     return true;

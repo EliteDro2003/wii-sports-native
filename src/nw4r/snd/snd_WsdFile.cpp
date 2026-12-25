@@ -1,10 +1,14 @@
 #include <nw4r/snd.h>
 
+#include <port/PortEndian.h>
+
 namespace nw4r {
 namespace snd {
 namespace detail {
 
 bool WsdFileReader::IsValidFileHeader(const void* pWsdBin) {
+    PortEndianWaveSound(const_cast<void*>(pWsdBin));
+
     const ut::BinaryFileHeader* pFileHeader =
         static_cast<const ut::BinaryFileHeader*>(pWsdBin);
 

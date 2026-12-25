@@ -1,4 +1,6 @@
 #include <egg/gfx.h>
+
+#include <port/PortEndian.h>
 #include <egg/gfxe.h>
 #include <egg/prim.h>
 
@@ -35,6 +37,7 @@ DECOMP_FORCEACTIVE(eggGXUtility_cpp,
 void GXUtility::getTexObj(GXTexObj* pObj, const ResTIMG& rRes) {
 #line 70
     EGG_ASSERT(pObj);
+    PortEndianTextureImage(const_cast<ResTIMG*>(&rRes));
 
     s32 offset = rRes.imageOffset != 0 ? rRes.imageOffset : sizeof(ResTIMG);
     const u8* pImage = reinterpret_cast<const u8*>(&rRes) + offset;

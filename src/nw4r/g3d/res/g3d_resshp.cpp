@@ -262,19 +262,24 @@ u32 ReadBE32(const u8* pSrc) {
 /**
  * Sends a part of the pre-primitive list. The list has the address of each
  * vertex array as a number of 32 bits (see port/PortAddress.h). Aurora needs the
- * real address and the size, and that does not fit into the list.
+ * real address and the size, and that does not fit into the list. A list can end
+ * early, if the last arrays are not used.
  */
 void SendPrePrimDL(const ResShp& rShp, const u8* pDL, u32 start, u32 size) {
     const u32 arrayStart = offsetof(ResPrePrimDL, dl.array);
     const u32 arrayEnd = offsetof(ResPrePrimDL, dl.PADDING_0xC2);
-    if (size < arrayEnd) {
+    if (size < arrayStart) {
         OSPanic(__FILE__, __LINE__, "pre-primitive list has only %u bytes", size);
     }
 
     PortAuroraWrite(pDL + start, arrayStart - start);
 
     for (int i = 0; i < GX_POS_MTX_ARRAY - GX_VA_POS; i++) {
-        const u8* pCmd = pDL + arrayStart + i * (GX_CP_CMD_SZ * 2);
+        const u32 offset = arrayStart + i * (GX_CP_CMD_SZ * 2);
+        const u8* pCmd = pDL + offset;
+        if (offset + GX_CP_CMD_SZ * 2 > size) {
+            break;
+        }
         if (pCmd[0] != GX_FIFO_CMD_LOAD_CP_REG) {
             continue; // DisableSetArray
         }
@@ -297,7 +302,9 @@ void SendPrePrimDL(const ResShp& rShp, const u8* pDL, u32 start, u32 size) {
                      GX_ARRAY_LE);
     }
 
-    PortAuroraWrite(pDL + arrayEnd, size - arrayEnd);
+    if (size > arrayEnd) {
+        PortAuroraWrite(pDL + arrayEnd, size - arrayEnd);
+    }
     PortAuroraPublish();
 }
 

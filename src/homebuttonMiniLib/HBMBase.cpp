@@ -1,4 +1,6 @@
 #include <homebuttonMiniLib.h>
+
+#include <port/PortEndian.h>
 #include <homebuttonMiniLib/HBMRes.h>
 
 #include <nw4r/lyt.h>
@@ -515,6 +517,7 @@ void HomeButton::set_text() {
     int i = 0, j = 0, k = 0;
     bool flag = false; // more accurately insideStringFlag
     wchar_t* message = static_cast<wchar_t*>(mpHBInfo->msgBuf);
+    PortEndianText(message);
 
     for (; message[i] != '\0'; i++) {
         if (message[i] == L'\"') {

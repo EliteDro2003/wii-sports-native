@@ -17,7 +17,7 @@ Two files that the source includes hold game data, so they are not in the reposi
 ## Tasks
 
 - [ ] Compile the game code with Clang. Remove MWCC pragmas, inline asm and paired-single intrinsics.
-- [ ] Use [Aurora](https://github.com/encounter/aurora) for GX, disc access and saves
+- [x] Use [Aurora](https://github.com/encounter/aurora) for GX and disc access. The saves are our own files
 - [ ] Replace the RVL SDK functions that the game calls: OS, VI, AX audio, WPAD/KPAD
 - [ ] Endianness: byte-swap assets and files on load (big-endian to little-endian)
 - [ ] 64-bit: fix assumptions about 4-byte pointers in structs and file formats

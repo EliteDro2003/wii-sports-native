@@ -13,18 +13,18 @@ This is a source port, not a static recompilation.
 ## State
 
 - The source is imported from the decompilation at `4c655feb`. The shared headers are changed for the PC, see below.
-- CMake with MSVC compiles Bowling and `RPUtility`. The whole source compiles too, as 32-bit and 64-bit, except two files that need data from the disc. It does not link: with Aurora, 59 symbols are missing (270 without it). `src/port` has threads, memory, settings, math, a system font, sound without a mixer, the graphics pipe and screen timing. Missing are save data, the message board and pairing.
-- The first game code draws: a test program runs `RPSysSystem::initialize` and the frame loop of the game, and shows shapes and text in a window at 59.94 frames per second. No scene of the game has started yet.
-- `RPUtility` and Bowling: all 99 files pass the compile check as 32-bit and as 64-bit. Of the other folders, only a few files are checked.
+- The whole source compiles with CMake and MSVC, as 32-bit and 64-bit. As 64-bit with Aurora it links, and nothing is missing. `src/port` has the platform code: threads, memory, settings, math, a system font, sound without a mixer, the graphics pipe, screen timing, save data, the disc and stand-ins for pairing and the message board.
+- **The real game starts from the disc image.** It shows the strap screen, the title, the question about save data, the main menu and the selection of players, Mii and hand. It creates its save file and finds it again on the next start. There is no sound. The faces of the Miis are white. **Bowling crashes while it loads,** see below.
+- `RPUtility` and Bowling: all 99 files pass the compile check as 32-bit and as 64-bit. Of the other folders, without the other sports, all but two files pass (`eggShadowTexture.cpp`, `RPGrpModelAnmImplement.cpp`).
 - [docs/findings.md](docs/findings.md) lists what works and what does not, with the evidence. Keep it up to date.
 - [docs/port_notes.md](docs/port_notes.md) lists what was copied, what was left out and why, and the task list. [docs/code_map.md](docs/code_map.md) explains the game code.
 
 ## Start here
 
 1. Run `python tools/clang_check.py`. It should print the numbers in the next section. `--bits 32 -j 6` and `--bits 64 -j 6` can run at the same time.
-2. Replace the code in Bowling that depends on the Wii's object layout, see Traps. `RPBowCtrl.cpp`, the camera of the game flows, the sound object, the pin and the ball are done. Next: the other open items in `docs/findings.md`.
-3. Load the data of `RPSndStaticMgr.cpp` and `RPSportsStrapArchive.cpp` from the player's disc. They are the only files that do not compile.
-4. Make it link. `python tools/link_check.py --others` links the whole source and lists what is missing. `python tools/aurora_build.py` builds Aurora once, and then `python tools/link_check.py --aurora` links the source with it: 84 symbols are missing. Next: `WGPIPE`, the rest of GX and the screen timing (VI), see [docs/aurora.md](docs/aurora.md). The arenas and the data of the program are registered with `PortAddressRegister` when the game asks for its memory. Any other memory with models, textures, effects or sound has to be registered too. [docs/sdk_functions.md](docs/sdk_functions.md) lists the SDK functions it needs. `tools/sdk_list.py` writes that list.
+2. Start the game: `python tools/aurora_build.py` once, `python tools/link_check.py --aurora`, then `build/64-Release/wii-sports.exe <disc image>`. Without a path it takes `game.iso` next to the program. For tests without a window, add `--hidden --pictures 2 --play steps.txt`, see `include/port/PortOptions.h`. A crash prints the place and the stack.
+3. Make Bowling load. The crash is in `RPBowScene::OnLoadResource`: `RPBowLightMapView` reads a pointer at the fixed offset `0xC` of the Wii. Use the real class. After that, the other open items in `docs/findings.md`, and the files of Bowling that are still big-endian (`GateChallengeData.bin`, `TrialData.bin`, the tuning values, the collision).
+4. Find out why the faces of the Miis are white. The game draws them into the frame buffer and copies them, see the facts in `docs/port_notes.md`. The arenas and the data of the program are registered with `PortAddressRegister` when the game asks for its memory. Any other memory with models, textures, effects or sound has to be registered too. `tools/sdk_list.py` writes [docs/sdk_functions.md](docs/sdk_functions.md), the SDK functions that the source needs without Aurora.
 
 ## Compile check, 2026-12-24
 
@@ -56,14 +56,17 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **Write to the graphics pipe only through `port/PortPipe.h`** or the GX functions. Every `GXBegin` needs its `GXEnd`, or Aurora stops the program.
 - **The process ends with `TerminateProcess`,** after `PortVideoStop`. With `_Exit`, the shader compiler of Direct3D crashed.
 - **`windows.h` does not go together with the WPAD, KPAD and SC headers.** They define `INT32` in another way. Use one of them per file.
-- **All game data is big-endian.** NW4R, EGG and the game read it in place through structs. This will touch most loaders, and a compile check cannot find it.
+- **All game data is big-endian.** The loaders call a `PortEndian...` function (`port/PortEndian.h`), which turns the numbers in place, once. Done: ARC, TPL, BTI, fonts, messages, layouts, models with their animations, effects, sound archives, lights and the Mii files. Every other file still needs it. Look at the real struct: a 16-bit scale in the message files was turned with its neighbors at first, and all text was invisible.
+- **Bit fields of file data are declared in reverse order.** MSVC fills them from the lowest bit, the Wii from the highest.
+- **A cast from `void*` to a base class without virtual functions can be wrong.** MSVC puts the vtable pointer in front of it. Cast to the real class first, as in `ef_memorymanagertmp.h`.
+- **Some buffers of the original only fit 32-bit.** The Mii library had room for a struct with 4-byte pointers, and the heap for assert messages was too small.
 - **`clang-tidy --allow-no-checks` does nothing when no check is on, and still exits with 0.** The script tests itself with a deliberate error first. Keep that.
 
 ## Known hard parts
 
 - [Aurora](https://github.com/encounter/aurora) (MIT) covers 229 of the 422 SDK names: most of GX, DVD, the Wii Remote (without its speaker), math and the clock. It has no sound, no threads and no Wii save data. The threads are our own. Our GX and DVD headers match its types and parameters. Keep it so, because the linker does not notice a difference. Read [docs/aurora.md](docs/aurora.md) before you use it.
 - [SportsRecomp](https://github.com/Hottuck71/SportsRecomp) already runs the game as a static recompilation. Use it to compare behavior. It is GPL-3.0: take facts, not code, unless the owner chooses the GPL.
-- Two data files are missing on purpose (`rp_Static_sound.brsar.inc`, `strap.szs.inc`). They are game data. Load them from the player's disc.
+- Two data blocks of the program are not in the repository, because they are game data. The port reads them from `main.dol` on the player's disc (`src/port/PortDisc.cpp`).
 
 ## Machine
 
@@ -116,3 +119,4 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-25 (Aurora built):** `tools/aurora_build.py` builds Aurora as 64-bit, and `tools/link_check.py --aurora` links the source with it. 186 symbols are missing, sorted in `docs/aurora.md`. No window, no drawing yet.
 - **2026-12-25 (small platform parts):** wrote the 106 simple functions: math, settings, processor, the rest of OS, and sound without a mixer. Aurora is a DLL now, because it got its memory from the heaps of the game. 84 symbols are missing with Aurora, 290 without. Heaps, system font and voices of the game ran in a test.
 - **2026-12-25 (graphics pipe and screen):** connected the graphics pipe to Aurora, wrote the rest of GX and the screen timing (VI). 59 symbols are missing with Aurora, 270 without. The start of the game's system and its frame loop ran, hidden and in a window, and the colors were compared. Fixed colors in the wrong byte order and `TextWriterBase::Printf`. Details and choices are in `docs/findings.md`.
+- **2026-12-25 (the game starts):** added save data as files, stand-ins for pairing and the message board, the disc image, and the byte order of the common file formats. The program links with Aurora. The real start runs up to the menus, and the save file works. Bowling crashes while it loads. All runs were hidden, because the screen of the PC was locked.

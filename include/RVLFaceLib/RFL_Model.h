@@ -26,7 +26,8 @@ typedef enum {
 } RFLCoordinateType;
 
 typedef struct RFLCharModel {
-    u8 dummy[0x88];
+    // Room for RFLiCharModel, which has pointers
+    void* dummy[sizeof(void*) == 4 ? 0x88 / 4 : 0xA8 / 8];
 } RFLCharModel;
 
 typedef struct RFLDrawSetting {

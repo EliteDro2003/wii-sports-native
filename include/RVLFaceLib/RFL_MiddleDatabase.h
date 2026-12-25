@@ -17,7 +17,8 @@ typedef enum {
 } RFLMiddleDBType;
 
 typedef struct RFLMiddleDB {
-    u8 dummy[0x18];
+    // Room for RFLiMiddleDB, which has pointers
+    void* dummy[sizeof(void*) == 4 ? 0x18 / 4 : 0x28 / 8];
 } RFLMiddleDB;
 
 u32 RFLGetMiddleDBBufferSize(u16 size);

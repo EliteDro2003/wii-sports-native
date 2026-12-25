@@ -3,6 +3,8 @@
 
 #include <cstring>
 
+#include <port/PortEndian.h>
+
 /**
  * @brief Constructor
  *
@@ -44,5 +46,6 @@ void RPSportsAppMiiManager::LoadResource() {
 
         mppCharData[i] = static_cast<RFLCharData*>(
             RPSysResourceManager::GetFileFromArchive(pArchive, path));
+        PortEndianFaceData(mppCharData[i]);
     }
 }

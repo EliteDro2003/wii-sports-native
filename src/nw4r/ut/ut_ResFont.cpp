@@ -1,5 +1,7 @@
 #include <nw4r/ut.h>
 
+#include <port/PortEndian.h>
+
 namespace nw4r {
 namespace ut {
 ResFont::ResFont() {}
@@ -13,6 +15,8 @@ bool ResFont::SetResource(void* pBuffer) {
     if (!IsManaging(NULL)) {
         return false;
     }
+
+    PortEndianFont(pBuffer);
 
     if (pHeader->version == NW4R_FILE_VERSION(1, 4)) {
         if (!IsValidBinaryFile(pHeader, SIGNATURE, NW4R_FILE_VERSION(1, 4),
