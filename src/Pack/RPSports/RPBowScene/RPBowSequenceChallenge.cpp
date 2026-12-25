@@ -1181,10 +1181,10 @@ void RPBowSequenceChallengeUpdateThrow(RPBowSequenceChallenge* pSeq) {
     pSeq->aimPosition = pAim->work.position - pSeq->laneX;
     pSeq->aimRotation = pAim->work.rotation;
     pSeq->pPlayer->mThrow.mWalkAngle = pAim->work.rotation;
-    CamFields(pSeq->pCamera)->aimRotation = pSeq->pAim->work.rotation;
+    pSeq->pCamera->ctSub.aimRotation = pSeq->pAim->work.rotation;
     pSeq->pPlayer->mThrow.mStartX = pSeq->pAim->work.position;
-    CamFields(pSeq->pCamera)->aimPosition = pSeq->pAim->work.position - pSeq->laneX;
-    CamFields(pSeq->pCamera)->isZoomed = pSeq->pAim->work.isZoomed;
+    pSeq->pCamera->ctSub.aimPosition = pSeq->pAim->work.position - pSeq->laneX;
+    pSeq->pCamera->ctSub.isZoomed = pSeq->pAim->work.isZoomed;
     pSeq->pUi->isAimZoomed = pSeq->pAim->work.isZoomed;
 
     if (!pSeq->isWaitingStart) {
@@ -1214,14 +1214,14 @@ void RPBowSequenceChallengeUpdateThrow(RPBowSequenceChallenge* pSeq) {
         if (pSeq->pAim->work.isMisthrown) {
             RPBowCamera* pCam = pSeq->pCamera;
             SetCamState(pCam, BOWLING_CAMERA_STATE_FAILED_TO_BOWL_ERROR);
-            CamFields(pCam)->followBallBehind = 0;
+            pCam->followBallBehind = false;
             pSeq->mode = RPBowSequenceChallenge::EMode_FailedThrow;
             pSeq->timer = -1;
             pSeq->pScene->SetPauseEnable(TRUE);
         } else {
-            RPBowSequenceCamera* pCam = CamFields(pSeq->pCamera);
-            pCam->thrown = 1.0f;
-            pCam->followFovStage = -1;
+            RPBowCamera* pCam = pSeq->pCamera;
+            pCam->ctSub.thrown = 1.0f;
+            pCam->ctSub.followFovStage = -1;
         }
     }
 

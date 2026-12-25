@@ -843,7 +843,7 @@ inline void RPBowGameScore::RecordThrow(PinStatus result) {
  */
 static inline void SetCamFollow(RPBowCamera* pCam, bool follow) {
     SetCamState(pCam, BOWLING_CAMERA_STATE_FAILED_TO_BOWL_ERROR);
-    CamFields(pCam)->followBallBehind = follow;
+    pCam->followBallBehind = follow;
 }
 
 /**
@@ -934,10 +934,10 @@ void RPBowSequenceStandardUpdateThrow(RPBowSequenceStandard* pSeq) {
     pSeq->aimPosition = pAim->work.position;
     pSeq->aimRotation = pAim->work.rotation;
     pSeq->pPlayer->mThrow.mWalkAngle = pAim->work.rotation;
-    CamFields(pSeq->pCamera)->aimRotation = pSeq->pAim->work.rotation;
+    pSeq->pCamera->ctSub.aimRotation = pSeq->pAim->work.rotation;
     pSeq->pPlayer->mThrow.mStartX = pSeq->pAim->work.position;
-    CamFields(pSeq->pCamera)->aimPosition = pSeq->pAim->work.position;
-    CamFields(pSeq->pCamera)->isZoomed = pSeq->pAim->work.isZoomed;
+    pSeq->pCamera->ctSub.aimPosition = pSeq->pAim->work.position;
+    pSeq->pCamera->ctSub.isZoomed = pSeq->pAim->work.isZoomed;
     pSeq->pUi->SetShowShortScore(pSeq->pAim->work.isZoomed == 0);
     pSeq->pUi->SetShowPins(pSeq->pAim->work.isZoomed == 0);
     pSeq->pUi->isAimZoomed = pSeq->pAim->work.isZoomed;
@@ -966,9 +966,9 @@ void RPBowSequenceStandardUpdateThrow(RPBowSequenceStandard* pSeq) {
             pSeq->ChangeMode(RPBowSequenceStandard::EMode_FailedThrow);
             pSeq->pScene->SetPauseEnable(TRUE);
         } else {
-            RPBowSequenceCamera* pCam = CamFields(pSeq->pCamera);
-            pCam->thrown = 1.0f;
-            pCam->followFovStage = -1;
+            RPBowCamera* pCam = pSeq->pCamera;
+            pCam->ctSub.thrown = 1.0f;
+            pCam->ctSub.followFovStage = -1;
         }
     }
 

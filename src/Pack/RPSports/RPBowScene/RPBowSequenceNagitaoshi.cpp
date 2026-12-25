@@ -646,7 +646,7 @@ RPBowSequenceNagitaoshiUpdateThrow(RPBowSequenceNagitaoshi* pSeq) {
         }
 
         ClearThrow(pSeq->pLane);
-        CamFields(pSeq->pCamera)->shakeFrame = 0;
+        pSeq->pCamera->ctSub.shakeFrame = 0;
         pSeq->streamStopped = 0;
 
         PinStatus none;
@@ -676,10 +676,10 @@ RPBowSequenceNagitaoshiUpdateThrow(RPBowSequenceNagitaoshi* pSeq) {
     pSeq->aimPosition = pAim->work.position;
     pSeq->aimRotation = pAim->work.rotation;
     pSeq->pPlayer->mThrow.mWalkAngle = pAim->work.rotation;
-    CamFields(pSeq->pCamera)->aimRotation = pSeq->pAim->work.rotation;
+    pSeq->pCamera->ctSub.aimRotation = pSeq->pAim->work.rotation;
     pSeq->pPlayer->mThrow.mStartX = pSeq->pAim->work.position;
-    CamFields(pSeq->pCamera)->aimPosition = pSeq->pAim->work.position;
-    CamFields(pSeq->pCamera)->isZoomed = pSeq->pAim->work.isZoomed;
+    pSeq->pCamera->ctSub.aimPosition = pSeq->pAim->work.position;
+    pSeq->pCamera->ctSub.isZoomed = pSeq->pAim->work.isZoomed;
     pSeq->pUi->isAimZoomed = pSeq->pAim->work.isZoomed;
 
     if (!pSeq->isWaitingStart) {
@@ -708,14 +708,14 @@ RPBowSequenceNagitaoshiUpdateThrow(RPBowSequenceNagitaoshi* pSeq) {
         if (pSeq->pAim->work.isMisthrown) {
             RPBowCamera* pCam = pSeq->pCamera;
             SetCamState(pCam, BOWLING_CAMERA_STATE_FAILED_TO_BOWL_ERROR);
-            CamFields(pCam)->followBallBehind = 0;
+            pCam->followBallBehind = false;
             pSeq->ChangeMode(RPBowSequenceNagitaoshi::EMode_FailedThrow);
             pSeq->pScene->SetPauseEnable(TRUE);
         } else {
             int stage = pSeq->pScore->GetStage();
-            RPBowSequenceCamera* pCam = CamFields(pSeq->pCamera);
-            pCam->thrown = 1.0f;
-            pCam->followFovStage = stage;
+            RPBowCamera* pCam = pSeq->pCamera;
+            pCam->ctSub.thrown = 1.0f;
+            pCam->ctSub.followFovStage = stage;
         }
         pSeq->pUi->SetShowNagitaoshi(0);
     }
@@ -816,9 +816,9 @@ RPBowSequenceNagitaoshiUpdateThrow(RPBowSequenceNagitaoshi* pSeq) {
 
     // Start the camera shake, which has a delay, once the hidden switch is hit
     if (pSeq->pLane->throwContext.switchSteps) {
-        RPBowSequenceCamera* pCam = CamFields(pSeq->pCamera);
-        if (pCam->shakeFrame == 0) {
-            pCam->shakeFrame = 1;
+        RPBowCamera* pCam = pSeq->pCamera;
+        if (pCam->ctSub.shakeFrame == 0) {
+            pCam->ctSub.shakeFrame = 1;
         }
     }
 }
@@ -904,7 +904,7 @@ RPBowSequenceNagitaoshiUpdateResult(RPBowSequenceNagitaoshi* pSeq) {
             RPBowLaneNagitaoshi* pLane = pSeq->pLane;
             pLane->hasTouchedPit = 0;
             pLane->hasLeftLane = 0;
-            CamFields(pSeq->pCamera)->shakeFrame = 0;
+            pSeq->pCamera->ctSub.shakeFrame = 0;
         }
 
         if (pSeq->timer == REPLAY_MIN_FRAMES) {
@@ -914,7 +914,7 @@ RPBowSequenceNagitaoshiUpdateResult(RPBowSequenceNagitaoshi* pSeq) {
             pLane->hasLeftLane = 0;
             SetCamState(pSeq->pCamera,
                         BOWLING_CAMERA_STATE_POWER_THROWS_STRIKE_REPLAY_2);
-            CamFields(pSeq->pCamera)->shakeFrame = 0;
+            pSeq->pCamera->ctSub.shakeFrame = 0;
         }
 
         if (pSeq->timer == 2 * REPLAY_MIN_FRAMES) {
@@ -924,7 +924,7 @@ RPBowSequenceNagitaoshiUpdateResult(RPBowSequenceNagitaoshi* pSeq) {
             pLane->hasLeftLane = 0;
             SetCamState(pSeq->pCamera,
                         BOWLING_CAMERA_STATE_POWER_THROWS_REPLAY);
-            CamFields(pSeq->pCamera)->shakeFrame = 0;
+            pSeq->pCamera->ctSub.shakeFrame = 0;
         }
 
         if (pSeq->timer > 3 * REPLAY_MIN_FRAMES && pSeq->pLane->IsThrowOver() &&
@@ -1003,9 +1003,9 @@ RPBowSequenceNagitaoshiUpdateResult(RPBowSequenceNagitaoshi* pSeq) {
 
     // Start the camera shake once the replay hits the hidden switch
     if (pSeq->pLane->throwContext.switchSteps != 0) {
-        RPBowSequenceCamera* pCamera = CamFields(pSeq->pCamera);
-        if (pCamera->shakeFrame == 0) {
-            pCamera->shakeFrame = 1;
+        RPBowCamera* pCamera = pSeq->pCamera;
+        if (pCamera->ctSub.shakeFrame == 0) {
+            pCamera->ctSub.shakeFrame = 1;
         }
     }
 }

@@ -47,7 +47,7 @@ The compile check cannot find these. They come from code that assumes the object
 | `RPBowCtrlReset` | The game flows declared the last two arguments the other way round. This works on PowerPC, where floats and integers use separate registers, but not on the PC | Fixed, one prototype |
 | `RPBowLaneIsPathLeftOfPins` | Returns `bool`, but `RPBowCtrl.cpp` declared `int`. The upper bits are undefined on the PC | Fixed |
 | `extern "C"` functions in general | Each file declares them itself. The linker does not notice different arguments or return types | Open. Move the prototypes to shared headers |
-| `RPBowSequenceCommon.h`, `RPBowSequenceCamera` | The game flows write to the camera at fixed offsets. A pointer at `0x178` comes first, so they are wrong on 64-bit | Open |
+| `RPBowSequenceCommon.h`, `RPBowSequenceCamera` | The game flows wrote to the camera at fixed offsets. All seven were right as 32-bit and wrong as 64-bit (checked with `static_assert`) | Fixed. They use `RPBowCamera` and its `ctSub`. Not run yet |
 | `RPBowLane.cpp`, `RPBowSoundObject` | Has its own copies of this class and of `TRPSndStopObject`, without two virtual functions. Two different classes with one name | Open |
 | `RPUtlDohCollision.cpp`, `RPUtlKclOwner` | Expects a pointer at offset `0x44` of another object | Open |
 | `RPBowLaneCollision.h`, `RPBowPinHitState` and `RPBowBallView` | Describe the pin and the ball with fixed padding | Open |
