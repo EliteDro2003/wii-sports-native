@@ -17,15 +17,6 @@
 // function it uses is in the object, right after its first caller. The other
 // functions are in reverse address order.
 
-// PinStatus: one bit per pin that stands, 30 pins per word
-// MATCH: The constructor calls RPBowLaneSetAllPinBits.
-struct RPBowPinBits {
-    RPBowPinBits();
-
-    u32 words[4]; // at 0x0
-    int count;    // at 0x10
-};
-
 extern "C" void RPUtlDrawEndStrip();
 extern "C" void RPUtlDrawVertex3D(f32 x, f32 y, f32 z);
 
@@ -64,7 +55,7 @@ extern "C" RPBowMtxPtr RPBowLaneGetMtxPtr(RPBowMtxPtr p);
 extern "C" EGG::Vector3f RPUtlMathLibRotate(const nw4r::math::MTX34* pMtx,
                                             const nw4r::math::VEC3* pVec);
 
-extern "C" void RPBowLaneSetAllPinBits(RPBowPinBits* p, int count);
+extern "C" void RPBowLaneSetAllPinBits(PinStatus* p, int count);
 extern "C" bool RPBowLaneIsPinActive(PinPhysicsBody* pBody);
 extern "C" bool RPBowLaneIsPinFallen(PinPhysicsBody* pBody);
 extern "C" void fn_80329350(LaneBvhData* pBvh);
@@ -213,18 +204,17 @@ extern "C" inline void RPBowLaneSetMeshTuning(LaneBvhData* pBvh, f32 tuning10,
     pBvh->backWallMinHeight = backWallMinHeight;
 }
 
-extern "C" inline bool RPBowLaneIsPinBitSet(const RPBowPinBits* pBits,
-                                            int idx) {
-    return pBits->words[idx / 30] & (1 << (idx % 30));
+extern "C" inline bool RPBowLaneIsPinBitSet(const PinStatus* pBits, int idx) {
+    return pBits->pinBits[idx / 30] & (1 << (idx % 30));
 }
 
-extern "C" inline void RPBowLaneCopyPinBits(RPBowPinBits* pDst,
-                                            const RPBowPinBits* pSrc) {
-    pDst->words[0] = pSrc->words[0];
-    pDst->words[1] = pSrc->words[1];
-    pDst->words[2] = pSrc->words[2];
-    pDst->words[3] = pSrc->words[3];
-    pDst->count = pSrc->count;
+extern "C" inline void RPBowLaneCopyPinBits(PinStatus* pDst,
+                                            const PinStatus* pSrc) {
+    pDst->pinBits[0] = pSrc->pinBits[0];
+    pDst->pinBits[1] = pSrc->pinBits[1];
+    pDst->pinBits[2] = pSrc->pinBits[2];
+    pDst->pinBits[3] = pSrc->pinBits[3];
+    pDst->pinCount = pSrc->pinCount;
 }
 
 /**
@@ -321,39 +311,35 @@ extern "C" inline void* RPBowLaneGetPinEffect(PinPhysicsBody* pBody) {
     return pBody->pEffect;
 }
 
-extern "C" inline void RPBowLaneSetPinBit(RPBowPinBits* pBits, int idx) {
-    pBits->words[idx / 30] |= 1 << (idx % 30);
+extern "C" inline void RPBowLaneSetPinBit(PinStatus* pBits, int idx) {
+    pBits->pinBits[idx / 30] |= 1 << (idx % 30);
 }
 
-inline RPBowPinBits::RPBowPinBits() {
-    RPBowLaneSetAllPinBits(this, 10);
+extern "C" inline void RPBowLaneSetAllPinBits(PinStatus* p, int count) {
+    p->pinCount = count;
+    p->pinBits[3] = -1;
+    p->pinBits[2] = -1;
+    p->pinBits[1] = -1;
+    p->pinBits[0] = -1;
 }
 
-extern "C" inline void RPBowLaneSetAllPinBits(RPBowPinBits* p, int count) {
-    p->count = count;
-    p->words[3] = -1;
-    p->words[2] = -1;
-    p->words[1] = -1;
-    p->words[0] = -1;
+extern "C" inline void RPBowLaneClearPinBits(PinStatus* p) {
+    p->pinBits[3] = 0;
+    p->pinBits[2] = 0;
+    p->pinBits[1] = 0;
+    p->pinBits[0] = 0;
 }
 
-extern "C" inline void RPBowLaneClearPinBits(RPBowPinBits* p) {
-    p->words[3] = 0;
-    p->words[2] = 0;
-    p->words[1] = 0;
-    p->words[0] = 0;
-}
-
-extern "C" inline void RPBowLaneSetPinBitCount(RPBowPinBits* p, int count) {
-    p->count = count;
+extern "C" inline void RPBowLaneSetPinBitCount(PinStatus* p, int count) {
+    p->pinCount = count;
 }
 
 /**
  * @brief Resets the lane's pins to a full rack of ten
  */
 extern "C" inline void RPBowLaneSetFullRack(RPBowLane* pLane) {
-    RPBowPinBits status;
-    pLane->SetPins(reinterpret_cast<PinStatus*>(&status));
+    PinStatus status;
+    pLane->SetPins(&status);
 }
 
 extern "C" inline bool RPBowLaneIsPinFallen(PinPhysicsBody* pBody) {
@@ -616,8 +602,7 @@ void RPBowLane::SetPins(PinStatus* pStatus) {
     SetupPinRack();
 
     for (int i = 0; i < pinCount; i++) {
-        if (RPBowLaneIsPinBitSet(reinterpret_cast<RPBowPinBits*>(pStatus),
-                                 i)) {
+        if (RPBowLaneIsPinBitSet(pStatus, i)) {
             RPBowLaneSetPinActive(pPinManager->pPinBodies[i], true);
         } else {
             RPBowLaneSetPinActive(pPinManager->pPinBodies[i], false);
@@ -631,8 +616,7 @@ void RPBowLane::SetPins(PinStatus* pStatus) {
 
     std::memset(&throwContext, 0, sizeof(ThrowContext));
     RPBowLaneSetIdentity(throwContext.ballMtx.m);
-    RPBowLaneCopyPinBits(reinterpret_cast<RPBowPinBits*>(&pinStatus),
-                         reinterpret_cast<RPBowPinBits*>(pStatus));
+    RPBowLaneCopyPinBits(&pinStatus, pStatus);
 
     if (hasPinEffects) {
         for (int i = 0; i < pinCount; i++) {
@@ -1368,12 +1352,9 @@ int RPBowLane::IsThrowOver() {
  * @brief Gets a pin status with the pins that are still standing
  *
  * After the hidden switch of Power Throws was hit, no pin counts.
- *
- * MATCH: Callers declare it as returning a PinStatus. RPBowPinBits is this
- * unit's view of that struct.
  */
-RPBowPinBits RPBowLaneGetStandingPins(RPBowLane* pLane) {
-    RPBowPinBits status;
+PinStatus RPBowLaneGetStandingPins(RPBowLane* pLane) {
+    PinStatus status;
 
     RPBowLaneClearPinBits(&status);
     RPBowLaneSetPinBitCount(&status, pLane->pinCount);
