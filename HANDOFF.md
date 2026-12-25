@@ -13,7 +13,7 @@ This is a source port, not a static recompilation.
 ## State
 
 - The source is imported from the decompilation at `4c655feb`. The shared headers are changed for the PC, see below.
-- CMake with MSVC compiles Bowling and `RPUtility`. They do not link: 356 symbols are missing. There is no platform code and no `main` for the PC.
+- CMake with MSVC compiles Bowling and `RPUtility`. They do not link: 351 symbols are missing. There is no platform code and no `main` for the PC.
 - `RPUtility` and Bowling: all 99 files pass the compile check as 32-bit and as 64-bit. Of the other folders, only a few files are checked.
 - [docs/findings.md](docs/findings.md) lists what works and what does not, with the evidence. Keep it up to date.
 - [docs/port_notes.md](docs/port_notes.md) lists what was copied, what was left out and why, and the task list. [docs/code_map.md](docs/code_map.md) explains the game code.
@@ -23,7 +23,7 @@ This is a source port, not a static recompilation.
 1. Run `python tools/clang_check.py`. It should print the numbers in the next section. `--bits 32 -j 6` and `--bits 64 -j 6` can run at the same time.
 2. Replace the code in Bowling that depends on the Wii's object layout, see Traps. `RPBowCtrl.cpp`, the camera of the game flows, the sound object, the pin and the ball are done. Next: the other open items in `docs/findings.md`.
 3. Fix the other files that MSVC does not compile: 41 as 64-bit, 18 as 32-bit. `build/64-Release/others.log` has the errors.
-4. Make Bowling link. `python tools/link_check.py --others` builds everything and lists what is missing. Start with the six wrong declarations and the two double definitions in `docs/findings.md`, then add the other folders, then the platform code (Aurora).
+4. Make Bowling link. `python tools/link_check.py --others` builds everything and lists what is missing. Add the other folders to the link first, then write the platform code (Aurora).
 
 ## Compile check, 2026-12-24
 
@@ -97,3 +97,4 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-25 (`GXColor`):** all C++ files use `GXColor{...}`, which MSVC accepts. It compiles 24 of the 26 files that this touches, with the three Bowling game flows. `RPBoxGlove.cpp` and `HBMBase.cpp` had other errors, see the next entry.
 - **2026-12-25 (Home Menu, boxing glove):** `RPBoxGlove.cpp` and all six files of `homebuttonMiniLib` compile with Clang and MSVC, as 32-bit and 64-bit.
 - **2026-12-25 (build):** added `CMakeLists.txt` and `tools/link_check.py`. Bowling compiles with MSVC and misses 356 symbols when linking. The list is sorted in `docs/findings.md`. Nothing was run.
+- **2026-12-25 (declarations):** fixed the six wrong declarations and two double definitions that the first link found. 351 symbols are missing now, and all of them are in other folders or in the Wii SDK.

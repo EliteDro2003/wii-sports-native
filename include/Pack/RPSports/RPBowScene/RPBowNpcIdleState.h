@@ -45,6 +45,11 @@ struct NpcIdleState : public IRPSysHostIOSocket {
     NpcIdleStateSub sub;  // offset 0xC, size 0x3C
 };
 
+//! The action that every idle character reacts to. 1 is a jump with a spin
+extern int gRPBowIdleAnmAction;
+//! Goes up with each new action (RPBowIdleAnm.cpp)
+extern int gRPBowIdleAnmActionCount;
+
 //! @}
 
 #endif

@@ -46,8 +46,6 @@ struct NpcIdleParams {
 
 NpcIdleParams gRPBowIdleAnmParams;
 
-// The action that every character reacts to, and a counter that goes up with
-// each new action
 int gRPBowIdleAnmAction;
 int gRPBowIdleAnmActionCount;
 

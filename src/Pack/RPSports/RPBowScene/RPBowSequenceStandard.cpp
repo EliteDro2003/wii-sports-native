@@ -49,11 +49,6 @@ extern u8 gBowNpcBackReflection;
 extern u8 gBowNpcIdleVisible;
 extern u8 gBowAudienceAtResult;
 
-// RPBowIdleAnm.cpp: the action that every idle character reacts to. 1 is a jump
-// with a spin
-extern int gRPBowIdleAnmAction;
-extern int gRPBowIdleAnmActionCount;
-
 // One frame of a player's score card
 struct RPBowScoreFrame {
     PinStatus throws[3]; // at 0x0, standing pins after each throw

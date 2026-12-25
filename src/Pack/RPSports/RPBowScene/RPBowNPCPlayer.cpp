@@ -80,7 +80,6 @@ u8 gBowNpcBackReflection;
 // These are in RPBowIdleAnm
 void RPBowIdleAnmReset(NpcIdleState* pIdleState, int group, int index);
 NpcIdleStateSub* RPBowIdleAnmUpdate(NpcIdleState* pIdleState);
-extern s32 gRPBowIdleAnmActionCount;
 
 // These two are in RPUtlDraw, which declares them with other types.
 extern "C" {

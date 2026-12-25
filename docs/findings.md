@@ -66,26 +66,19 @@ To find candidates in Bowling and `RPUtility`: `git grep -nE "u8 _[0-9A-F]+\[0x"
 
 ## Linking Bowling, 2026-12-25
 
-`tools/link_check.py --others` links Bowling and `RPUtility` without a `main`. The linker misses 356 symbols, the same number as 32-bit, 64-bit and debug. This is only the first layer: the files that define them need more symbols. The full list is written to `build/64-Release/missing.txt`.
+`tools/link_check.py --others` links Bowling and `RPUtility` without a `main`. The linker misses 351 symbols, the same number as 32-bit and 64-bit, and finds nothing defined twice. This is only the first layer: the files that define them need more symbols. The full list is written to `build/64-Release/missing.txt`.
 
 | Count | What | Where it has to come from |
 | --- | --- | --- |
-| 312 | 225 of the game, 49 of EGG, 36 of NW4R, 2 others | Files in `src` that already compile as 64-bit |
+| 313 | 225 of the game, 49 of EGG, 36 of NW4R, 3 others | Files in `src` that already compile as 64-bit |
 | 10 | `nw4r::math` (6), `AxManager` (2), `RPSysStringUtility` (2) | Files in `src` that do not compile yet: `math_arithmetic.cpp`, `math_types.cpp`, `snd_AxManager.cpp`, `RPSysStringUtility.cpp` |
 | 28 | Wii SDK: 17 `PS`/`C_` math functions, 6 GX functions and `GXDrawCylinder`, 3 OS time functions and the GX pipe `WGPIPE` | Platform code, not written yet |
-| 6 | Wrong declarations in Bowling, see below | Fix the declarations |
 
-The wrong declarations:
+The first link also found six wrong declarations and two double definitions. They are fixed:
 
-| Symbol | Problem |
-| --- | --- |
-| `gPinSplitMinSpeed`, `gPinStandMoveLimit` | `RPBowCollisionLane.cpp` declares them as `extern "C"`, `RPBowLane.cpp` defines them as C++ |
-| `gLaneXOffsets` | `RPBowField.cpp` declares it as `const`, `RPBowLaneManager.cpp` defines it without |
-| `gRPBowIdleAnmActionCount` | `RPBowAudience.cpp` declares it as `u32`, `RPBowIdleAnm.cpp` defines it as `int` |
-| `gLayoutSport` | Three files declare it, none defines it |
-| `RPBowDebugRecord::addEvent` | `RPBowLane.cpp` calls it by the name that the Wii compiler gave it |
-
-Two functions are defined twice: the destructors of `RPUtlVec3` (`RPUtlMtx.cpp`, `RPUtlVec.cpp`) and `RPSportsUtlModel` (`RPUtlModelObjBase.cpp`, `RPUtlModelRigid.cpp`).
+- `gPinSplitMinSpeed`, `gPinStandMoveLimit`, `gLaneXOffsets`, `gRPBowIdleAnmActionCount` and `gLayoutSport` were declared with another type or linkage than their definition. Each has one declaration in a shared header now, so the compiler reports a mismatch.
+- `RPBowLane.cpp` called `RPBowDebugRecord::addEvent` by the name that the Wii compiler gave it. It is a normal call now.
+- The destructors of `RPUtlVec3` and `RPSportsUtlModel` are defined once.
 
 Of the 741 files in the other folders, MSVC compiles 723 as 32-bit and 700 as 64-bit. The main reasons for the rest are pointers stored in 32 bits (only as 64-bit), PowerPC assembly in `nw4r/g3d` and `nw4r/math`, and the two missing data files.
 

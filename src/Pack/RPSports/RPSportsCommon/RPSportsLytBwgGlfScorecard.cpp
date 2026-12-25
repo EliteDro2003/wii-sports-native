@@ -1,6 +1,7 @@
 #include <Pack/RPKernel.h>
 #include <Pack/RPGraphics.h>
 #include <Pack/RPSports/RPSportsCommon/RPSportsLytBwgGlfScorecard.h>
+#include <Pack/RPSports/RPSportsCommon/RPSportsLytPlayerChange.h>
 #include <Pack/RPSports/RPSportsCommon/RPSportsSkipAButton.h>
 #include <Pack/RPSports/RPSportsCommon/RPSportsStaticMem.h>
 #include <Pack/RPSports/RPSportsCommon/RPSportsBaseScene.h>
@@ -14,10 +15,6 @@
 
 // NOTE: Only the class name is official (from upstream's unit name). The
 // other names are guesses.
-
-//! Sport of the shared layouts: 0 for Bowling, 1 for Golf. The layout managers
-//! set it (RPSportsLytPlayerChange.cpp).
-extern "C" s32 gLayoutSport;
 
 extern "C" RPGrpScreen*
 RPSportsLytBwgGlfScorecardGetScreen() DECOMP_DONT_INLINE;

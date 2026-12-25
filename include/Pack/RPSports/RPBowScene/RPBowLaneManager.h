@@ -48,6 +48,9 @@ public:
     void updateBallsMdl(RPBowObjManager* pObjectManager);
 };
 
+//! X of the middle of each lane. The last entry is not used
+extern f32 gLaneXOffsets[8];
+
 //! @}
 
 #endif

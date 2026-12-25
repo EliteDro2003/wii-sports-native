@@ -5,10 +5,7 @@
 // their reflections are visible
 u8 gBowAudienceAtResult;
 
-// These three are in RPBowIdleAnm.
-// Goes up with each action that the idle behavior reacts to
-extern u32 gRPBowIdleAnmActionCount;
-
+// These two are in RPBowIdleAnm.
 // Resets an idle behavior
 void RPBowIdleAnmReset(NpcIdleState* pIdleState, int param_2, int param_3);
 // Advances an idle behavior by one frame

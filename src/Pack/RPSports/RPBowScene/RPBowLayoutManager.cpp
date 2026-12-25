@@ -37,9 +37,6 @@ void RPBowLayoutManager::DestroyInstance() {
 
 RPBowLayoutManager::~RPBowLayoutManager() {}
 
-// Sport of the layouts that Bowling and Golf share: 0 is Bowling, 1 is Golf
-extern "C" s32 gLayoutSport;
-
 extern "C" {
 
 /**

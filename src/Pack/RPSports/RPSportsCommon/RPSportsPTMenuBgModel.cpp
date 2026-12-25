@@ -26,9 +26,6 @@ static f32 sTvRateTurn = 0.3f;
 
 RPSportsPTMenuBgModel* RPSportsPTMenuBgModel::spInstance = NULL;
 
-// MATCH: The original inlines the base destructor here.
-inline RPSportsUtlModel::~RPSportsUtlModel() {}
-
 /**
  * @brief Creates the singleton instance
  *

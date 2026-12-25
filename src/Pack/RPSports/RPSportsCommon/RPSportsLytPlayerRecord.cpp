@@ -1,4 +1,5 @@
 #include <Pack/RPKernel.h>
+#include <Pack/RPSports/RPSportsCommon/RPSportsLytPlayerChange.h>
 #include <Pack/RPSports/RPSportsCommon/RPSportsLytPlayerRecord.h>
 #include <Pack/RPSports/RPSportsCommon/RPSportsStaticMem.h>
 
@@ -10,9 +11,6 @@
 
 // NOTE: Only the class name is official (from upstream's unit name). The
 // other names are guesses.
-
-//! Sport of the layouts that Golf and Bowling share: 0 is Bowling, 1 is Golf
-extern "C" s32 gLayoutSport;
 
 //! Message groups in sports_message.bmg
 static const int MSG_NAME = 23111;  //!< Name of the player

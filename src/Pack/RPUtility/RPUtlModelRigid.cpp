@@ -5,8 +5,6 @@
 
 // NOTE: No official symbols exist for this translation unit. Names are guesses.
 
-inline RPSportsUtlModel::~RPSportsUtlModel() {}
-
 inline RPSportsUtlModelRigidVecPair::RPSportsUtlModelRigidVecPair()
     : min(EGG::Vector3f::zero), max(EGG::Vector3f::zero) {}
 
