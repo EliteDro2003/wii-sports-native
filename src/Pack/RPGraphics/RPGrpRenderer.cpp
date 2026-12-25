@@ -136,7 +136,7 @@ inline RPGrpRenderer::RPGrpRenderer(EGG::Allocator* pAllocator, u16 id)
     : mID(id),
       mStateFlags(0),
       mFlags(EFlag_Calc),
-      mColor((GXColor){0, 0, 0, 128}),
+      mColor(GXColor{0, 0, 0, 128}),
       mpViewHead(NULL) {
     mpModelManager = new RPGrpModelManager(pAllocator, pAllocator);
 

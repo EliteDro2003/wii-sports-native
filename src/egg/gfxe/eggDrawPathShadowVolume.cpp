@@ -13,7 +13,7 @@ DrawPathShadowVolume::DrawPathShadowVolume()
       mClearAlpha(0),
       mpFull(NULL),
       mpDepth(NULL),
-      mColor((GXColor){0, 0, 0, 255}),
+      mColor(GXColor{0, 0, 0, 255}),
       mBlend(cBlend_Normal),
       mDrawFlag(0),
       mFogID(-1) {}

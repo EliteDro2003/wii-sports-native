@@ -66,7 +66,7 @@ static inline void SetNextPhase(int phase) {
 // MATCH: A literal returned by value gives every fade its own constant, placed
 // with the constants of the function that uses it.
 static inline GXColor GetWhite() {
-    return (GXColor){255, 255, 255, 255};
+    return GXColor{255, 255, 255, 255};
 }
 
 /**

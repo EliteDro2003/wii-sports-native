@@ -79,7 +79,7 @@ void DrawPathBloom::internalCalc() {
 
         mpBlur->setNumBlurData(1);
         mpBlur->getBlurData(0)->BYTE_0x0 = 8;
-        mpBlur->getBlurData(0)->mColor = (GXColor){color, color, color, color};
+        mpBlur->getBlurData(0)->mColor = GXColor{color, color, color, color};
         mpBlur->getBlurData(0)->mRadius = mData.blur.radius;
 
         mData.circle[1].intensity = 0.5f * mData.circle[0].intensity;
@@ -89,7 +89,7 @@ void DrawPathBloom::internalCalc() {
         for (int i = 0; i < mData.circleNum; i++) {
             u8 scale = 255.0f * mData.circle[i].intensity;
             mpBlurWide->getBlurData(i)->mColor =
-                (GXColor){scale, scale, scale, scale};
+                GXColor{scale, scale, scale, scale};
             // @bug Uses the radius of the first circle for all of them
             mpBlurWide->getBlurData(i)->mRadius = mData.circle[0].radius;
             mpBlurWide->getBlurData(i)->BYTE_0x0 = (i + 1) * 8;
@@ -256,7 +256,7 @@ void DrawPathBloom::internalDraw(u16 step) {
             mpBlurGather->draw(drawW, drawH);
 
             mpTexBuffer->enableAlphaUpdate();
-            mpTexBuffer->setClearColor((GXColor){0, 0, 0, 0});
+            mpTexBuffer->setClearColor(GXColor{0, 0, 0, 0});
             mpTexBuffer->capture(workX, workY);
 
             StateGX::setPixelFormatGX(StateGX::getDefaultPixelFormat(),

@@ -221,14 +221,14 @@ void DrawPathDOF::internalDrawStandard(u16 step) {
 
             GXSetFog(GX_FOG_PERSP_LIN, mFocusDist - mFocusRange / 2.0f,
                      mFocusDist + mFocusRange / 2.0f, rScreen.GetNearZ(),
-                     rScreen.GetFarZ(), (GXColor){0, 0, 63, 255});
+                     rScreen.GetFarZ(), GXColor{0, 0, 63, 255});
             GXSetFogRangeAdj(GX_FALSE, 0, NULL);
 
             DrawGX::SetMat_ColorChannel(DrawGX::COLORCHAN_COLOR);
             DrawGX::SetMat_TexGen(DrawGX::TEXGEN_ENABLE);
             DrawGX::SetMat_Ind();
 
-            GXSetTevColor(GX_TEVREG0, (GXColor){0, 0, 0, 0});
+            GXSetTevColor(GX_TEVREG0, GXColor{0, 0, 0, 0});
             GXSetTevSwapModeTable(GX_TEV_SWAP0, GX_CH_RED, GX_CH_GREEN,
                                   GX_CH_BLUE, GX_CH_ALPHA);
             GXSetNumTevStages(1);
@@ -255,7 +255,7 @@ void DrawPathDOF::internalDrawStandard(u16 step) {
             DrawGX::DrawScreenTexture(mtx, clear);
 
             GXSetFog(GX_FOG_NONE, 0.0f, 1.0f, 0.0f, 1.0f,
-                     (GXColor){0, 0, 0, 255});
+                     GXColor{0, 0, 0, 255});
 
             StateGX::setPixelFormatGX(StateGX::getDefaultPixelFormat(),
                                       StateGX::getDefaultZFmt16());

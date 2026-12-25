@@ -49,23 +49,23 @@ RPGolKColManager::RPGolKColManager() {
     sAttributeNames[EAttribute_Tee] = "ティー";
     sAttributeNames[EAttribute_SandOB] = "砂ＯＢ";
 
-    sAttributeColors[EAttribute_None] = (GXColor){0x00, 0x00, 0x00, 0xFF};
-    sAttributeColors[EAttribute_Fairway] = (GXColor){0x00, 0x40, 0x00, 0xFF};
-    sAttributeColors[EAttribute_Rough] = (GXColor){0x00, 0x20, 0x20, 0xFF};
-    sAttributeColors[EAttribute_Bunker] = (GXColor){0x20, 0x20, 0x00, 0xFF};
-    sAttributeColors[EAttribute_OB] = (GXColor){0x40, 0x00, 0x00, 0xFF};
-    sAttributeColors[EAttribute_OB2] = (GXColor){0x40, 0x00, 0x00, 0xFF};
-    sAttributeColors[EAttribute_Green] = (GXColor){0x00, 0x40, 0x00, 0xFF};
-    sAttributeColors[EAttribute_Water] = (GXColor){0x00, 0x00, 0x40, 0xFF};
-    sAttributeColors[EAttribute_Forest] = (GXColor){0x00, 0x20, 0x00, 0xFF};
-    sAttributeColors[EAttribute_GreenEdge] = (GXColor){0x00, 0x40, 0x00, 0xFF};
-    sAttributeColors[EAttribute_CupSide] = (GXColor){0x40, 0x40, 0x40, 0xFF};
-    sAttributeColors[EAttribute_Cup] = (GXColor){0x40, 0x40, 0x40, 0xFF};
-    sAttributeColors[EAttribute_Cliff] = (GXColor){0x00, 0x00, 0x00, 0xFF};
-    sAttributeColors[EAttribute_Valley] = (GXColor){0x00, 0x00, 0x00, 0xFF};
-    sAttributeColors[EAttribute_Target] = (GXColor){0x00, 0x00, 0x00, 0xFF};
-    sAttributeColors[EAttribute_Tee] = (GXColor){0x00, 0x00, 0x00, 0xFF};
-    sAttributeColors[EAttribute_SandOB] = (GXColor){0x20, 0x20, 0x00, 0xFF};
+    sAttributeColors[EAttribute_None] = GXColor{0x00, 0x00, 0x00, 0xFF};
+    sAttributeColors[EAttribute_Fairway] = GXColor{0x00, 0x40, 0x00, 0xFF};
+    sAttributeColors[EAttribute_Rough] = GXColor{0x00, 0x20, 0x20, 0xFF};
+    sAttributeColors[EAttribute_Bunker] = GXColor{0x20, 0x20, 0x00, 0xFF};
+    sAttributeColors[EAttribute_OB] = GXColor{0x40, 0x00, 0x00, 0xFF};
+    sAttributeColors[EAttribute_OB2] = GXColor{0x40, 0x00, 0x00, 0xFF};
+    sAttributeColors[EAttribute_Green] = GXColor{0x00, 0x40, 0x00, 0xFF};
+    sAttributeColors[EAttribute_Water] = GXColor{0x00, 0x00, 0x40, 0xFF};
+    sAttributeColors[EAttribute_Forest] = GXColor{0x00, 0x20, 0x00, 0xFF};
+    sAttributeColors[EAttribute_GreenEdge] = GXColor{0x00, 0x40, 0x00, 0xFF};
+    sAttributeColors[EAttribute_CupSide] = GXColor{0x40, 0x40, 0x40, 0xFF};
+    sAttributeColors[EAttribute_Cup] = GXColor{0x40, 0x40, 0x40, 0xFF};
+    sAttributeColors[EAttribute_Cliff] = GXColor{0x00, 0x00, 0x00, 0xFF};
+    sAttributeColors[EAttribute_Valley] = GXColor{0x00, 0x00, 0x00, 0xFF};
+    sAttributeColors[EAttribute_Target] = GXColor{0x00, 0x00, 0x00, 0xFF};
+    sAttributeColors[EAttribute_Tee] = GXColor{0x00, 0x00, 0x00, 0xFF};
+    sAttributeColors[EAttribute_SandOB] = GXColor{0x20, 0x20, 0x00, 0xFF};
 }
 
 RPGolKColManager::~RPGolKColManager() {}

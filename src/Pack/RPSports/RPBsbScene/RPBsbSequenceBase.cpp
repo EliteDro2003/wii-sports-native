@@ -269,7 +269,7 @@ void RPBsbSequenceBase::EnterIntro() {
 }
 
 static inline GXColor GetWhite() {
-    return (GXColor){255, 255, 255, 255};
+    return GXColor{255, 255, 255, 255};
 }
 
 static inline void OpenIntro() {

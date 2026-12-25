@@ -1136,7 +1136,7 @@ RPBoxSandbag::~RPBoxSandbag() {}
 // TODO: The original loads each part of the color right before its store. How
 // it does that is unknown.
 RPBoxSandbag::RPBoxSandbag()
-    : mShadowColor((GXColor){145, 125, 115, 255}) {
+    : mShadowColor(GXColor{145, 125, 115, 255}) {
     for (int i = 0; i < BAG_MAX; i++) {
         mpBags[i] = new RPBoxSandbagBag(this, i);
     }

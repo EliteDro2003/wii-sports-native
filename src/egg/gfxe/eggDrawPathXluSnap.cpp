@@ -132,7 +132,7 @@ void DrawPathXluSnap::internalDraw(u16 step) {
                     DrawGX::SetMat_TexGen(DrawGX::TEXGEN_ENABLE);
                     DrawGX::SetMat_Ind();
 
-                    GXSetTevKColor(GX_KCOLOR0, (GXColor){0, 0, 0, 0});
+                    GXSetTevKColor(GX_KCOLOR0, GXColor{0, 0, 0, 0});
                     GXSetTevSwapModeTable(GX_TEV_SWAP0, GX_CH_RED, GX_CH_GREEN,
                                           GX_CH_BLUE, GX_CH_ALPHA);
                     GXSetNumTevStages(2);

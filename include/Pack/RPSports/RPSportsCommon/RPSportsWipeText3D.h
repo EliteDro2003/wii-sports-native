@@ -650,7 +650,7 @@ public:
     // argument that comes from an inline function: two calls in one function
     // share a stack slot, but each has its own constant.
     static GXColor GetWhite() {
-        return (GXColor){255, 255, 255, 255};
+        return GXColor{255, 255, 255, 255};
     }
 
     void StartFade(u8 targetNo, int speed, const GXColor& rColor = GetWhite());
