@@ -1444,7 +1444,8 @@ static void MotorCallback(OSAlarm* pAlarm, OSContext* /* pContext */) {
 
 void HomeButton::setSpeakerAlarm(int chan, int msec) {
     OSSetAlarmUserData(&mSpeakerAlarm[chan],
-                       reinterpret_cast<void*>((chan << 16) | (chan + 2)));
+                       reinterpret_cast<void*>(static_cast<std::intptr_t>(
+                           (chan << 16) | (chan + 2))));
 
     OSCancelAlarm(&mSpeakerAlarm[chan]);
     OSSetAlarm(&mSpeakerAlarm[chan], OS_MSEC_TO_TICKS(msec), &SpeakerCallback);
@@ -1483,7 +1484,7 @@ static void SimpleSyncCallback(s32 result, s32 num) {
 
 void HomeButton::setSimpleSyncAlarm(int type) {
     OSCancelAlarm(&mSimpleSyncAlarm);
-    OSSetAlarmUserData(&mSimpleSyncAlarm, reinterpret_cast<void*>(type));
+    OSSetAlarmUserData(&mSimpleSyncAlarm, reinterpret_cast<void*>(static_cast<std::intptr_t>(type)));
     OSSetAlarm(&mSimpleSyncAlarm, OS_MSEC_TO_TICKS(100),
                &RetrySimpleSyncCallback);
 }

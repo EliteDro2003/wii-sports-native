@@ -22,9 +22,7 @@ GraphicsFifo* GraphicsFifo::create(u32 size, Heap* heap) {
         heap = Heap::getCurrentHeap();
     }
 
-#line 69
-    EGG_ASSERT(OSIsMEM1Region( heap ));
-
+    // The Wii tests here that the heap is in MEM1. The PC has one memory only
     sGraphicsFifo = new (heap) GraphicsFifo(size, heap);
     return sGraphicsFifo;
 }

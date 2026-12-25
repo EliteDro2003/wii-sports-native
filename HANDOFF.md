@@ -13,7 +13,7 @@ This is a source port, not a static recompilation.
 ## State
 
 - The source is imported from the decompilation at `4c655feb`. The shared headers are changed for the PC, see below.
-- CMake with MSVC compiles Bowling and `RPUtility`. They do not link: 351 symbols are missing. The whole source misses 486 symbols as 32-bit, and 406 of them are Wii SDK. There is no platform code.
+- CMake with MSVC compiles Bowling and `RPUtility`. The whole source compiles too, as 32-bit and 64-bit, except two files that need data from the disc. It does not link: 427 symbols are missing, and 422 of them are Wii SDK. There is no platform code.
 - `RPUtility` and Bowling: all 99 files pass the compile check as 32-bit and as 64-bit. Of the other folders, only a few files are checked.
 - [docs/findings.md](docs/findings.md) lists what works and what does not, with the evidence. Keep it up to date.
 - [docs/port_notes.md](docs/port_notes.md) lists what was copied, what was left out and why, and the task list. [docs/code_map.md](docs/code_map.md) explains the game code.
@@ -22,8 +22,8 @@ This is a source port, not a static recompilation.
 
 1. Run `python tools/clang_check.py`. It should print the numbers in the next section. `--bits 32 -j 6` and `--bits 64 -j 6` can run at the same time.
 2. Replace the code in Bowling that depends on the Wii's object layout, see Traps. `RPBowCtrl.cpp`, the camera of the game flows, the sound object, the pin and the ball are done. Next: the other open items in `docs/findings.md`.
-3. Fix the other files that MSVC does not compile: 37 as 64-bit, 15 as 32-bit. Two of them need data from the disc. `build/64-Release/others.log` has the errors.
-4. Make Bowling link. `python tools/link_check.py --others` links the whole source and lists what is missing. Next: write the platform code (Aurora). [docs/sdk_functions.md](docs/sdk_functions.md) lists the SDK functions it needs. `tools/sdk_list.py` writes that list.
+3. Load the data of `RPSndStaticMgr.cpp` and `RPSportsStrapArchive.cpp` from the player's disc. They are the only files that do not compile.
+4. Make it link. `python tools/link_check.py --others` links the whole source and lists what is missing. Next: write the platform code (Aurora). At the start it has to register all game memory with `PortAddressRegister`: the arenas, and static data that display lists or the sound DSP use. [docs/sdk_functions.md](docs/sdk_functions.md) lists the SDK functions it needs. `tools/sdk_list.py` writes that list.
 
 ## Compile check, 2026-12-24
 
@@ -36,7 +36,7 @@ What changed in the shared headers:
 - `u32` and `s32` are `unsigned int` and `int`. The `unsigned int` overloads next to `u32` ones became duplicates and are gone. Each had the same body, or only called the `u32` one.
 - `include/decomp/compat.h` is a real replacement and hides nothing. The check uses it, so the copy in `tools/clang_check/` is unused.
 - Hardware registers and the OS globals at fixed addresses (`OS_BOOT_INFO` and others) are only declared. The platform code must define the ones that the linker asks for.
-- `OSPhysicalToCached`, `OSPhysicalToUncached` and `OSCachedToPhysical` are gone, because the PC has no such addresses. `snd_AxVoice.cpp` and `g3d_resshp.cpp` still use them and will not compile.
+- `OSPhysicalToCached`, `OSPhysicalToUncached` and `OSCachedToPhysical` are gone, because the PC has no such addresses. Code that needs an address with 32 bits uses `port/PortAddress.h`.
 - The effect tracks (`ef_res_emitter.h`) keep offsets in the file data instead of pointers.
 
 The check finds compile errors only. It says nothing about linking or about correct behavior.
@@ -101,3 +101,4 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-25 (math and sound manager):** the four files that Bowling needs compile now: `math_types.cpp`, `math_arithmetic.cpp`, `snd_AxManager.cpp` and `RPSysStringUtility.cpp`. Of the 351 missing symbols, 323 are in files that compile, and 28 are Wii SDK functions.
 - **2026-12-25 (whole link):** the link covers the whole source now, except the files that do not compile (15 as 32-bit, 37 as 64-bit). The port needs 406 functions and variables of the Wii SDK. The link also found three wrong declarations and six functions that nothing defines.
 - **2026-12-25 (nine names):** those nine are fixed. Every symbol that is still missing is Wii SDK or belongs to a file that does not compile. The Home Menu has no code to delete itself, because the original has none. The port has to add it if it needs it.
+- **2026-12-25 (rest of the source):** 35 more files compile, so only the two that need disc data are left out. 427 symbols are missing at both sizes, and 422 are Wii SDK. Added `port/PortAddress.h`. Fonts, texture palettes and the Golf collision are no longer changed in memory. Tested the new code with synthetic data at both sizes. Nothing was run with real game data.

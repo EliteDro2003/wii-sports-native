@@ -3,6 +3,7 @@
 #include <revolution/ARC.h>
 
 #include <cstring>
+#include <string.h>
 
 /******************************************************************************
  *
@@ -28,7 +29,7 @@ s32 FindNameResource(ARCHandle* pHandle, const char* pName) {
                 break;
             }
         } else {
-            if (std::stricmp(pName, ent.name) == 0) {
+            if (_stricmp(pName, ent.name) == 0) {
                 entrynum = ent.entryNum;
                 break;
             }

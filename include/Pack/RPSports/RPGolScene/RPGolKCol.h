@@ -4,6 +4,7 @@
 
 #include <Pack/RPSports/RPGolScene/RPGolDebugObject.h>
 #include <Pack/RPSports/RPGolScene/RPGolTypes.h>
+#include <Pack/RPUtility/RPUtlKcl.h>
 
 //! @addtogroup rp_gol
 //! @{
@@ -29,8 +30,8 @@ struct RPGolKclPrism {
 
 /**
  * @brief Header of the course collision
- * @details In the file the first four members are offsets from the start of the
- * header. RPGolKCol::Init turns them into pointers.
+ * @details In the file (RPUtlKclFile) the first four members are offsets from the
+ * start of the header. Set makes the pointers, and does not change the file.
  *
  * The area is a grid of cube-shaped blocks, and each block is the root of an
  * octree. An entry of a node has 32 bits:
@@ -55,6 +56,11 @@ struct RPGolKclHeader {
     u32 yShift;             // at 0x30, place of the Y index in a block number
     u32 zShift;             // at 0x34, place of the Z index in a block number
     f32 sphereRadius;       // at 0x38, up to here one list is enough
+
+    /**
+     * @brief Takes over the header of a file, which must stay in memory
+     */
+    void Set(RPUtlKclFile* pFile);
 };
 
 /**
@@ -107,7 +113,7 @@ public:
 public:
     virtual ~RPGolKCol() {} // at 0x8
 
-    void Init(RPGolKclHeader* pFile);
+    void Init(RPUtlKclFile* pFile);
 
     u16 NextAttribute();
 

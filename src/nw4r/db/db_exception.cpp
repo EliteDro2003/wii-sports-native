@@ -5,6 +5,7 @@
 #include <revolution/OS.h>
 #include <revolution/VI.h>
 
+#include <cmath>
 #include <cstring>
 
 namespace nw4r {
@@ -23,7 +24,6 @@ static void* RunThread_(void* pArg);
 static void* DumpException_(const ExceptionCallbackParam* pParam);
 static void PrintContext_(u16 error, const OSContext* pContext, u32 dsisr,
                           u32 dar);
-static void ShowStackTrace_(u32 sp);
 static void ShowMainInfo_(u16 error, const OSContext* pContext, u32 dsisr,
                           u32 dar);
 static void ShowGPR_(const OSContext* pContext);
@@ -38,7 +38,6 @@ struct {
     OSThread thread;                     // at 0x0
     OSMessageQueue msgQueue;             // at 0x318
     void* pFrameMemory;                  // at 0x338
-    u32 stackAddr;                       // at 0x33C
     ConsoleHandle console;               // at 0x340
     const GXRenderModeObj* pRenderMode;  // at 0x344
     ExceptionUserCallback pUserCallback; // at 0x348
@@ -164,12 +163,6 @@ static void* RunThread_(void* /* pArg */) {
     u32 dsisr = pParam->dsisr;
     u32 dar = pParam->dar;
 
-    // Fake OS error values are used to signal a halt/panic.
-    // Panic is expected to set SP (outside of the panic function itself).
-    if (error < OS_ERROR_MAX) {
-        sException.stackAddr = pContext->gprs[1];
-    }
-
     if (sException.console != NULL) {
         sException.pFrameMemory =
             detail::DirectPrint_SetupFB(sException.pRenderMode);
@@ -269,33 +262,12 @@ static void PrintContext_(u16 error, const OSContext* pContext, u32 dsisr,
     }
 
     if (sException.displayInfo & EXCEPTION_DISPLAY_STACKTRACE) {
+        // The Wii walks the stack frames of the PowerPC here. The PC does not
+        // have them.
         Exception_Printf_("---EXCEPTION_INFO_TRACE---\n");
-        ShowStackTrace_(sException.stackAddr);
     }
 
     Exception_Printf_("--------------------------------\n");
-}
-
-static void ShowStackTrace_(u32 sp) {
-    Exception_Printf_("-------------------------------- TRACE\n");
-    Exception_Printf_("Address:   BackChain   LR save\n");
-
-    u32 i;
-    u32* it = reinterpret_cast<u32*>(sp);
-
-    for (i = 0; i < 16; i++) {
-        if (it == NULL || reinterpret_cast<u32>(it) == 0xFFFFFFFF) {
-            break;
-        }
-
-        Exception_Printf_("%08X:  %08X    %08X ", it, it[0], it[1]);
-
-        if (!ShowMapInfoSubroutine_(it[1], false)) {
-            Exception_Printf_("\n");
-        }
-
-        it = reinterpret_cast<u32*>(*it);
-    }
 }
 
 static void ShowMainInfo_(u16 error, const OSContext* pContext, u32 dsisr,
@@ -442,10 +414,11 @@ static void ShowSRR0Map_(const OSContext* pContext) {
 }
 
 static void ShowFloatSub_(s32 reg, f32 value) {
-    if (isnan(value)) {
+    if (std::isnan(value)) {
         Exception_Printf_("F%02d: Nan      ", reg);
-    } else if (isinfinite(value)) {
-        if (*reinterpret_cast<u8*>(&value) & 0x80) {
+    } else if (std::isinf(value)) {
+        // The original has the two names the wrong way round
+        if (std::signbit(value)) {
             Exception_Printf_("F%02d:+Inf      ", reg);
         } else {
             Exception_Printf_("F%02d:-Inf      ", reg);

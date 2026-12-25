@@ -1,6 +1,8 @@
 #include <nw4r/snd.h>
 #include <nw4r/ut.h>
 
+#include <port/PortAddress.h>
+
 #include <cstring>
 
 namespace nw4r {
@@ -163,9 +165,7 @@ void AxVoice::VoiceCallback(void* pArg) {
 }
 
 u32 AxVoice::GetDspAddressBySample(const void* pBase, u32 samples, Format fmt) {
-    if (pBase != NULL) {
-        pBase = OSCachedToPhysical(pBase);
-    }
+    const u32 base = PortAddressFromPointer(pBase);
 
     u32 addr = 0;
 
@@ -174,19 +174,19 @@ u32 AxVoice::GetDspAddressBySample(const void* pBase, u32 samples, Format fmt) {
         // clang-format off
         addr = (samples / AX_ADPCM_SAMPLES_PER_FRAME * AX_ADPCM_NIBBLES_PER_FRAME) +
                (samples % AX_ADPCM_SAMPLES_PER_FRAME) +
-               (reinterpret_cast<u32>(pBase) * sizeof(u16)) +
+               (base * sizeof(u16)) +
                sizeof(u16);
         // clang-format on
         break;
     }
 
     case FORMAT_PCM8: {
-        addr = reinterpret_cast<u32>(pBase) + samples;
+        addr = base + samples;
 
         break;
     }
     case FORMAT_PCM16: {
-        addr = reinterpret_cast<u32>(pBase) / sizeof(u16) + samples;
+        addr = base / sizeof(u16) + samples;
         break;
     }
     }
@@ -195,15 +195,13 @@ u32 AxVoice::GetDspAddressBySample(const void* pBase, u32 samples, Format fmt) {
 }
 
 u32 AxVoice::GetSampleByDspAddress(const void* pBase, u32 addr, Format fmt) {
-    if (pBase != NULL) {
-        pBase = OSCachedToPhysical(pBase);
-    }
+    const u32 base = PortAddressFromPointer(pBase);
 
     u32 samples = 0;
 
     switch (fmt) {
     case FORMAT_ADPCM: {
-        samples = addr - reinterpret_cast<u32>(pBase) * sizeof(u16);
+        samples = addr - base * sizeof(u16);
         // clang-format off
         samples = (samples % AX_ADPCM_NIBBLES_PER_FRAME) +
                   (samples / AX_ADPCM_NIBBLES_PER_FRAME * AX_ADPCM_SAMPLES_PER_FRAME) -
@@ -213,12 +211,12 @@ u32 AxVoice::GetSampleByDspAddress(const void* pBase, u32 addr, Format fmt) {
     }
 
     case FORMAT_PCM8: {
-        samples = addr - reinterpret_cast<u32>(pBase);
+        samples = addr - base;
         break;
     }
 
     case FORMAT_PCM16: {
-        samples = addr - reinterpret_cast<u32>(pBase) / sizeof(u16);
+        samples = addr - base / sizeof(u16);
         break;
     }
     }
@@ -780,12 +778,13 @@ void AxVoice::CalcOffsetAdpcmParam(u16* pPredScale, u16* pYN1, u16* pYN2,
     while (addr < end) {
         if (addr % AX_ADPCM_NIBBLES_PER_FRAME == 0) {
             adpcm.pred_scale =
-                *static_cast<u8*>(OSPhysicalToCached(addr / sizeof(u16)));
+                *static_cast<u8*>(PortPointerFromAddress(addr / sizeof(u16)));
 
             addr += sizeof(u16);
         }
 
-        u8 byte = *static_cast<u8*>(OSPhysicalToCached(addr / sizeof(u16)));
+        u8 byte =
+            *static_cast<u8*>(PortPointerFromAddress(addr / sizeof(u16)));
 
         u8 nibble;
         if (addr % sizeof(u16) != 0) {

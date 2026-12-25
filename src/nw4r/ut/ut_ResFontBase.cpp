@@ -30,19 +30,19 @@ int ResFontBase::GetDescent() const {
 }
 
 int ResFontBase::GetBaselinePos() const {
-    return mFontInfo->pGlyph->baselinePos;
+    return GetTextureGlyph()->baselinePos;
 }
 
 int ResFontBase::GetCellHeight() const {
-    return mFontInfo->pGlyph->cellHeight;
+    return GetTextureGlyph()->cellHeight;
 }
 
 int ResFontBase::GetCellWidth() const {
-    return mFontInfo->pGlyph->cellWidth;
+    return GetTextureGlyph()->cellWidth;
 }
 
 int ResFontBase::GetMaxCharWidth() const {
-    return mFontInfo->pGlyph->maxCharWidth;
+    return GetTextureGlyph()->maxCharWidth;
 }
 
 Font::Type ResFontBase::GetType() const {
@@ -50,7 +50,7 @@ Font::Type ResFontBase::GetType() const {
 }
 
 GXTexFmt ResFontBase::GetTextureFormat() const {
-    return static_cast<GXTexFmt>(mFontInfo->pGlyph->sheetFormat);
+    return static_cast<GXTexFmt>(GetTextureGlyph()->sheetFormat);
 }
 
 int ResFontBase::GetLineFeed() const {
@@ -102,8 +102,8 @@ u16 ResFontBase::GetGlyphIndex(u16 ch) const {
 }
 
 u16 ResFontBase::FindGlyphIndex(u16 ch) const {
-    for (const FontCodeMap* pIt = mFontInfo->pMap; pIt != NULL;
-         pIt = pIt->pNext) {
+    for (const FontCodeMap* pIt = Resolve<FontCodeMap>(mFontInfo->map); pIt != NULL;
+         pIt = Resolve<FontCodeMap>(pIt->next)) {
 
         if (pIt->ccodeBegin <= ch && ch <= pIt->ccodeEnd) {
             return FindGlyphIndex(pIt, ch);
@@ -163,8 +163,8 @@ u16 ResFontBase::FindGlyphIndex(const FontCodeMap* pMap, u16 ch) const {
 }
 
 const CharWidths& ResFontBase::GetCharWidthsFromIndex(u16 index) const {
-    for (const FontWidth* pIt = mFontInfo->pWidth; pIt != NULL;
-         pIt = pIt->pNext) {
+    for (const FontWidth* pIt = Resolve<FontWidth>(mFontInfo->widths); pIt != NULL;
+         pIt = Resolve<FontWidth>(pIt->next)) {
 
         if (pIt->indexBegin <= index && index <= pIt->indexEnd) {
             return GetCharWidthsFromIndex(pIt, index);
@@ -180,7 +180,7 @@ const CharWidths& ResFontBase::GetCharWidthsFromIndex(const FontWidth* pWidth,
 }
 
 void ResFontBase::GetGlyphFromIndex(Glyph* pGlyph, u16 index) const {
-    const FontTextureGlyph* pTexGlyph = mFontInfo->pGlyph;
+    const FontTextureGlyph* pTexGlyph = GetTextureGlyph();
 
     u32 cellsInASheet = pTexGlyph->sheetRow * pTexGlyph->sheetLine;
 
@@ -194,7 +194,7 @@ void ResFontBase::GetGlyphFromIndex(Glyph* pGlyph, u16 index) const {
     u32 pixelY = unitY * (pTexGlyph->cellHeight + 1);
 
     pGlyph->pTexture =
-        pTexGlyph->sheetImage + (glyphSheet * pTexGlyph->sheetSize);
+        Resolve<u8>(pTexGlyph->sheetImage) + (glyphSheet * pTexGlyph->sheetSize);
 
     pGlyph->widths = GetCharWidthsFromIndex(index);
     pGlyph->height = pTexGlyph->cellHeight;

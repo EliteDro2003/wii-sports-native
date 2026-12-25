@@ -79,7 +79,8 @@ static inline f32 GetFixedScale() { return 64.0f; }
  * @param mtx Rotation and position, or NULL for none
  * @param data Any other value to keep
  */
-void RPUtlMotionRecorder::AddKey(u16 id, const Mtx mtx, u32 data) {
+void RPUtlMotionRecorder::AddKey(u16 id, const Mtx mtx,
+                                 std::uintptr_t data) {
     if (mState == STATE_RECORD && mAddNum < mKeyNum) {
         RPUtlMotionKey* pKey = &mpCurrent[mAddNum];
         mAddNum++;
@@ -346,7 +347,7 @@ void RPUtlMotionKeyFrames::Clear(RPUtlMotionKey** ppKeys) {
  * @brief Does nothing by default, gets a pose of the frame that plays
  */
 void RPUtlMotionRecorder::ApplyKey(u16 /* id */, Mtx /* mtx */,
-                                   u32 /* data */) {}
+                                   std::uintptr_t /* data */) {}
 
 static inline f32 FromFixed(int v) { return v / 64.0f; }
 

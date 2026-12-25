@@ -30,11 +30,10 @@ void TexMap::Get(GXTlutObj* pTlutObj) const {
 }
 
 void TexMap::Set(TPLPalette* pPalette, u32 id) {
-    if (reinterpret_cast<u32>(pPalette->descriptorArray) < 0x80000000) {
-        TPLBind(pPalette);
-    }
+    TPLBind(pPalette);
 
-    Set(TPLGet(pPalette, id));
+    const TPLDescriptor desc = TPLGet(pPalette, id);
+    Set(&desc);
 }
 
 void TexMap::Set(const TPLDescriptor* pDesc) {
@@ -55,7 +54,7 @@ void TexMap::SetNoWrap(const TexMap& rOther) {
 void TexMap::SetNoWrap(const TPLDescriptor* pDesc) {
     const TPLHeader& rTexHeader = *pDesc->textureHeader;
 
-    SetImage(rTexHeader.data);
+    SetImage(pDesc->textureData);
     SetSize(rTexHeader.width, rTexHeader.height);
     SetTexelFormat(static_cast<GXTexFmt>(rTexHeader.format));
 
@@ -71,7 +70,7 @@ void TexMap::SetNoWrap(const TPLDescriptor* pDesc) {
     const TPLClutHeader* const pClutHeader = pDesc->CLUTHeader;
 
     if (pClutHeader != NULL) {
-        SetPalette(pClutHeader->data);
+        SetPalette(pDesc->CLUTData);
         SetPaletteFormat(pClutHeader->format);
         SetPaletteEntryNum(pClutHeader->numEntries);
     } else {

@@ -174,7 +174,7 @@ void RPTnsNet::CollideBall(RPTnsBall* pBall, int isReal) {
             mtx._23 = -1.0f;
         }
         RPTnsMain::GetInstance()->GetReplay()->AddKey(
-            RPTnsReplay::EKey_Net, mtx, reinterpret_cast<u32>(this));
+            RPTnsReplay::EKey_Net, mtx, reinterpret_cast<std::uintptr_t>(this));
     }
 }
 

@@ -134,6 +134,8 @@ typedef enum {
 
 typedef void (*RFLiCallback)(void);
 typedef void (*RFLiExCallback)(u32 arg);
+// The argument is a pointer to the database
+typedef void (*RFLiHiddenCallback)(uintptr_t arg);
 
 /**
  * Common structs

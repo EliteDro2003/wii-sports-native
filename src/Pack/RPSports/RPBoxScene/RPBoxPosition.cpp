@@ -327,12 +327,12 @@ RPBoxPosition::RPBoxPosition() {
     mDistRatioStep = 0.01f;
 
     State fight = {
-        (nw4r::math::_VEC3){0.0f, 0.0f, 0.0f}, 10.0f, 0.0f, {1.0f, 0.0f}};
+        nw4r::math::VEC3(0.0f, 0.0f, 0.0f), 10.0f, 0.0f, {1.0f, 0.0f}};
     mFightState = fight;
     State intro = {
-        (nw4r::math::_VEC3){0.0f, 0.0f, 0.0f}, 32.0f, -0.25f, {1.0f, 0.0f}};
+        nw4r::math::VEC3(0.0f, 0.0f, 0.0f), 32.0f, -0.25f, {1.0f, 0.0f}};
     mIntroState = intro;
-    State end = {(nw4r::math::_VEC3){0.0f, 0.0f, -6.0f},
+    State end = {nw4r::math::VEC3(0.0f, 0.0f, -6.0f),
                  10.0f,
                  -0.5f,
                  {0.6f, 0.4f}};

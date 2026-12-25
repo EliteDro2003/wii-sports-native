@@ -25,7 +25,8 @@ struct RPUtlMotionKey {
     u16 tx;   // at 0x6, holds an s16, as do the next two
     u16 ty;   // at 0x8
     u16 tz;   // at 0xA
-    u32 data; // at 0xC, meaning depends on the id
+    //! Meaning depends on the id. It can be a pointer
+    std::uintptr_t data; // at 0xC
 
     RPUtlMotionKey();
     void GetMtx(Mtx mtx) const;
@@ -95,15 +96,15 @@ public:
     enum EState { STATE_RECORD, STATE_PLAY, STATE_STOP };
 
     RPUtlMotionRecorder(u16 frameNum, int keyNum);
-    virtual void ApplyKey(u16 id, Mtx mtx, u32 data); // at 0x8
+    virtual void ApplyKey(u16 id, Mtx mtx, std::uintptr_t data); // at 0x8
 
     void Reset();
     void Update();
-    void AddKey(u16 id, const Mtx mtx, u32 data);
+    void AddKey(u16 id, const Mtx mtx, std::uintptr_t data);
     /**
      * @brief Adds a pose without a rotation, that of the key is undefined
      */
-    void AddKey(u16 id, const nw4r::math::VEC3& rPos, u32 data) {
+    void AddKey(u16 id, const nw4r::math::VEC3& rPos, std::uintptr_t data) {
         Mtx mtx;
         mtx[0][3] = rPos.x;
         mtx[1][3] = rPos.y;

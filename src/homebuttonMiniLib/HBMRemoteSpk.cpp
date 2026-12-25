@@ -185,7 +185,8 @@ void RemoteSpk::SpeakerOnCallback(s32 chan, s32 result) {
 
     case WPAD_ERR_COMMUNICATION_ERROR: {
         OSSetAlarmUserData(&pRmtSpk->info[chan].alarm,
-                           reinterpret_cast<void*>(chan));
+                           reinterpret_cast<void*>(
+                               static_cast<std::intptr_t>(chan)));
 
         OSCancelAlarm(&pRmtSpk->info[chan].alarm);
         OSSetAlarm(&pRmtSpk->info[chan].alarm, OS_MSEC_TO_TICKS(50),
@@ -222,7 +223,8 @@ void RemoteSpk::SpeakerPlayCallback(s32 chan, s32 result) {
 
     case WPAD_ERR_COMMUNICATION_ERROR: {
         OSSetAlarmUserData(&pRmtSpk->info[chan].alarm,
-                           reinterpret_cast<void*>(chan));
+                           reinterpret_cast<void*>(
+                               static_cast<std::intptr_t>(chan)));
 
         OSCancelAlarm(&pRmtSpk->info[chan].alarm);
         OSSetAlarm(&pRmtSpk->info[chan].alarm, OS_MSEC_TO_TICKS(50),

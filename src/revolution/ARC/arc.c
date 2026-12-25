@@ -10,7 +10,7 @@
 #define FALSE 0
 
 #undef ADD_PTR
-#define ADD_PTR(ptr, offset) ((void*)((u32)ptr + offset))
+#define ADD_PTR(ptr, offset) ((void*)((char*)(ptr) + (offset)))
 
 #undef IS_DIR
 #define IS_DIR(fst, entrynum)                                                  \

@@ -80,7 +80,7 @@ void RPSportsPackTitleScene::LoadResource() {
         RPSysResourceManager::GetMessageResource("common_message.bmg");
     mpCommonMessage = new RPSysMessage(pCommonBmg);
     // "Wii Sports", for the window that asks to create the save data
-    mGameName = reinterpret_cast<u32>(mpCommonMessage->GetMsg(20, 0));
+    mpGameName = mpCommonMessage->GetMsg(20, 0);
 
     RPUtlGameResourceMgr::instance()->Load(NULL);
 

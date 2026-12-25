@@ -67,11 +67,8 @@ void RPBsbMain::OnReset() {
     mStep = EStep_Insert;
 
     const RPUtlObjectConfig& rConfig = GetConfig();
-    mpCameraData[0]->SetView(
-        reinterpret_cast<RPGrpCamera*>(rConfig.mainCamera.value),
-        reinterpret_cast<RPGrpScreen*>(rConfig.mainScreen));
-    mpCameraData[1]->SetView(reinterpret_cast<RPGrpCamera*>(rConfig.subCamera),
-                             reinterpret_cast<RPGrpScreen*>(rConfig.subScreen));
+    mpCameraData[0]->SetView(rConfig.mainCamera, rConfig.mainScreen);
+    mpCameraData[1]->SetView(rConfig.subCamera, rConfig.subScreen);
 
     if (mpSequenceManager != NULL) {
         mpSequenceManager->OnReset();

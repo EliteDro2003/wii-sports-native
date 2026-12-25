@@ -7,9 +7,10 @@
     python tools/link_check.py --others         # link the other folders too
 
 The list goes to build/<bits>-<config>/missing.txt. With --others, it goes to
-missing_all.txt and covers the whole source with src/main.cpp. Files that do not compile yet are left out:
-what they define is missing, and what they need is not in the list. They are
-named at the end of the list, and others.log has the errors.
+missing_all.txt and covers the whole source with src/main.cpp. Files that do
+not compile are left out: what they define is missing, and what they need is not
+in the list. They are named at the end of the list, and others.log has the
+errors.
 """
 
 import argparse

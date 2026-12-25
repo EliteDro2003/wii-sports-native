@@ -240,14 +240,14 @@ void ProcessMeter::measureEndRender() {
 
 void ProcessMeter::callbackDrawSync(u16 token) {
     if (mHeadDrawSync->token == token) {
-        sendMessage(reinterpret_cast<OSMessage>(OSGetTick()));
+        sendMessage(reinterpret_cast<OSMessage>(static_cast<std::intptr_t>(OSGetTick())));
     }
 }
 
 void* ProcessMeter::run() {
     while (true) {
         OSMessage msg = waitMessageBlock();
-        u32 tick = reinterpret_cast<u32>(msg);
+        u32 tick = static_cast<u32>(reinterpret_cast<std::uintptr_t>(msg));
 
         BOOL enabled = OSDisableInterrupts();
 

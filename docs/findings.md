@@ -20,6 +20,9 @@ What works and what does not in the native version, with the evidence. Update it
 | Pin and ball: saving and restoring the ball for the replay, copying a pin with its pointers, the debug recorder | Test with the real files, MSVC, 32-bit and 64-bit. The lane's frame function and the collisions were not run |
 | Building Bowling and `RPUtility` with CMake and MSVC | `tools/link_check.py`: 99 files compile as 32-bit and 64-bit, optimized, and as 64-bit debug, 2026-12-25 |
 | `nw4r/math` without assembly: `math_types.cpp` and `math_arithmetic.cpp` | Test with the real files, MSVC, 32-bit and 64-bit, 200,000 random matrices. The inverse, scale and translation match a step-by-step copy of the original assembly. The last bits can differ, because the Wii rounds once where the PC rounds twice |
+| The billboard, skinning and vertex blending code of `nw4r/g3d` without assembly | Test with the real files, MSVC, 32-bit and 64-bit. 191,700 random matrices against a step-by-step copy of the original assembly: the largest relative difference is 0.000008 |
+| Fonts, texture palettes (TPL) and the header of the Golf collision: the file stays as it is | Same test, with small synthetic files, each loaded twice. The search for Golf collisions was not run |
+| `port/PortAddress.h`: addresses with 32 bits for game memory | Same test, with two blocks, and with the sample positions of `snd_AxVoice.cpp` |
 
 These tests use synthetic data in the byte order of the PC. No real game file has been loaded yet. The test programs are not in the repository.
 
@@ -29,7 +32,7 @@ These tests use synthetic data in the byte order of the PC. No real game file ha
 | --- | --- | --- |
 | A cast to silence "pointer stored in 32 bits" | The pointer does not fit in the 4-byte field of the file | Keep the offset in the file. Put pointers in a separate struct |
 | The original `include/decomp/compat.h` with Clang | It turned intrinsics into `0` and removed assembly, so broken code compiled | Replaced |
-| The Wii's physical address helpers (`OSPhysicalToCached` and others) | The PC has no such addresses | Removed. `snd_AxVoice.cpp` and `g3d_resshp.cpp` still need a replacement |
+| The Wii's physical address helpers (`OSPhysicalToCached` and others) | The PC has no such addresses | Removed. Formats that only have room for 32 bits use `port/PortAddress.h`, a table of memory blocks. The platform code has to register the blocks at the start. The table stops the program with a message if a block is missing |
 | `s32` next to `int` as different overloads | They are the same type now | Keep one of them |
 | MSVC without `/Zc:__cplusplus` | `lang.h` takes it for C++98 and redefines `noexcept` | Add the option |
 | MSVC with `ALIGN` and `DECL_WEAK` | They used `__attribute__` | `ALIGN` is `__declspec(align)` for MSVC, and stands in front of each declaration now. `DECL_WEAK` is empty for MSVC |
@@ -38,7 +41,10 @@ These tests use synthetic data in the byte order of the PC. No real game file ha
 | `RPBoxGlove.cpp`, `CalcMotion` | A `case` jumped over variables that get a start value | Fixed. That `case` has its own braces |
 | `homebuttonMiniLib`, `HBMApi.h` and `HBMTypes.h` | They included other headers inside `extern "C"`. This stopped all six files of the library | Fixed. The includes are outside |
 | `homebuttonMiniLib`, alarm callbacks | They cast the user data of the alarm from a pointer straight to a 32-bit number | Fixed. They go through `uintptr_t`. The data is a small number, not an address |
-| `RPGolKCol.cpp` as 64-bit | Golf has its own copy of the collision loader, with pointers in 32 bits | Open. Do it like `RPUtlKclHeader::Set` |
+| `RPGolKCol.cpp` as 64-bit | Golf has its own copy of the collision loader, with pointers in 32 bits | Fixed. It works like `RPUtlKclHeader::Set` |
+| Only `/we4302` and `/we4311` in MSVC | They find a pointer that becomes a 32-bit number, but not the way back. `snd_Util.cpp` and `db_mapFile.cpp` made pointers from 32-bit numbers without any message | `CMakeLists.txt` also has `/we4312` now. Small numbers in a `void*` go through `std::intptr_t` |
+| MSVC without `/Zc:preprocessor` | `LINE()` in `assertion.h` does not expand correctly | `CMakeLists.txt` sets the option |
+| The stack traces of `nw4r/db` | They read the stack and the registers of the PowerPC | Removed. The crash screen prints only the heading |
 
 ## Compiles, but would crash or misbehave
 
@@ -81,25 +87,30 @@ The first link also found six wrong declarations and two double definitions. The
 - `RPBowLane.cpp` called `RPBowDebugRecord::addEvent` by the name that the Wii compiler gave it. It is a normal call now.
 - The destructors of `RPUtlVec3` and `RPSportsUtlModel` are defined once.
 
-Of the 736 other files in the build (with `src/main.cpp`), MSVC compiles 721 as 32-bit and 699 as 64-bit. The main reasons for the rest are pointers stored in 32 bits (only as 64-bit), PowerPC assembly in `nw4r/g3d`, and the two missing data files.
+MSVC compiles 735 of the 737 other files in the build (with `src/main.cpp`), as 32-bit and as 64-bit. The other two need data from the disc: `RPSndStaticMgr.cpp` and `RPSportsStrapArchive.cpp`.
 
 ## Linking the whole source, 2026-12-25
 
 `tools/link_check.py --others` links every file that compiles, with `src/main.cpp`. Nothing is defined twice. The full list is in `build/<bits>-Release/missing_all.txt`.
 
-| Missing | 32-bit | 64-bit |
-| --- | --- | --- |
-| All symbols | 486 | 590 |
-| Files left out, because they do not compile | 15 | 37 |
-
-The 32-bit list says more, because more files are in it:
+As 32-bit and as 64-bit, 834 of 836 files compile, and the linker misses the same 427 symbols:
 
 | Count | What | What to do |
 | --- | --- | --- |
-| 406 | Wii SDK, see [sdk_functions.md](sdk_functions.md) | Platform code |
-| 80 | Defined in the files that do not compile | Fix those files. `gStrapArchive` also needs data from the disc |
+| 422 | Wii SDK, see [sdk_functions.md](sdk_functions.md) | Platform code |
+| 5 | Four functions of `RPSndStaticMgr`, and `gStrapArchive` | Load the two files from the player's disc |
 
-The SDK list also has 15 functions that only files call that do not compile. They come from a text search. Most are for the crash screen in `nw4r/db`.
+Before, 15 files did not compile as 32-bit and 37 as 64-bit. The other 35 are fixed:
+
+| What | Fix |
+| --- | --- |
+| PowerPC assembly in `nw4r/g3d` and `nw4r/db` | Plain C++, or removed (stack traces) |
+| Pointers in 32-bit fields of game memory: sound callbacks, replay keys, the cameras in the object settings, the Mii database | The fields are real pointers or `uintptr_t` |
+| Pointers written into file data: fonts, texture palettes, the Golf collision | The file keeps its offsets. The code makes the pointer when it reads |
+| Pointers in formats that only have 32 bits: display lists, the sound DSP, the name tables of effects | `port/PortAddress.h` |
+| Small numbers sent as a pointer | They go through `intptr_t` or `uintptr_t` |
+
+Two bugs of the original are kept, each with a comment. `g3d_calcview.cpp` uses the wrong value for the Z of one billboard axis. `db_exception.cpp` prints `+Inf` and `-Inf` the wrong way round.
 
 The first link of the whole source also found nine defects. They are fixed:
 

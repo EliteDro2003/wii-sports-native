@@ -36,7 +36,7 @@ public:
 public:
     RPTnsReplay();
 
-    virtual void ApplyKey(u16 id, Mtx mtx, u32 data); // at 0x8
+    virtual void ApplyKey(u16 id, Mtx mtx, std::uintptr_t data); // at 0x8
 
     void Calc();
     void Start(int hitNum);

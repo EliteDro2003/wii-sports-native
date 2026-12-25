@@ -245,7 +245,9 @@ void Controller::soundOff(int msec) {
 
     WPADControlSpeaker(chan, WPAD_SPEAKER_MUTE, NULL);
 
-    OSSetAlarmUserData(&sAlarmSoundOff[chan], reinterpret_cast<void*>(chan));
+    OSSetAlarmUserData(
+        &sAlarmSoundOff[chan],
+        reinterpret_cast<void*>(static_cast<std::intptr_t>(chan)));
     OSCancelAlarm(&sAlarmSoundOff[chan]);
     OSSetAlarm(&sAlarmSoundOff[chan], OS_MSEC_TO_TICKS(msec), &soundOnCallback);
 

@@ -7,41 +7,36 @@
 
 // NOTE: No official symbols exist for this file. Names are guesses.
 
-/**
- * @brief Pointer of the main camera, stored as a number
- */
-// MATCH: A struct of its own, which RPUtlObjectConfig needs to copy right.
-struct RPUtlObjectConfigInner {
-    u32 value; // at 0x0
-};
+// Forward declarations
+class RPGrpCamera;
+class RPGrpScreen;
 
 /**
  * @brief Cameras, screens and views that every RPUtlObject can look up
- * @details The views are numbers of the renderer. The pointers are stored as
- * numbers.
+ * @details The views are numbers of the renderer.
  */
 struct RPUtlObjectConfig {
     RPUtlObjectConfig() {
         layoutView = 0;
-        mainCamera.value = 0;
-        mainScreen = 0;
+        mainCamera = NULL;
+        mainScreen = NULL;
         mainView = 0;
         mainLayoutView = 0;
-        subCamera = 0;
-        subScreen = 0;
+        subCamera = NULL;
+        subScreen = NULL;
         subView = 0;
         subLayoutView = 0;
     }
 
-    RPUtlObjectConfigInner mainCamera; // at 0x0, RPGrpCamera
-    u32 subCamera;                     // at 0x4, RPGrpCamera
-    u32 mainScreen;                    // at 0x8, RPGrpScreen
-    u32 subScreen;                     // at 0xC, RPGrpScreen
-    u8 mainView;                       // at 0x10
-    u8 subView;                        // at 0x11
-    u8 mainLayoutView;                 // at 0x12, 2D view on the main view
-    u8 subLayoutView;                  // at 0x13, 2D view on the sub view
-    u8 layoutView;                     // at 0x14, 2D view on the whole screen
+    RPGrpCamera* mainCamera; // at 0x0
+    RPGrpCamera* subCamera;  // at 0x4
+    RPGrpScreen* mainScreen; // at 0x8
+    RPGrpScreen* subScreen;  // at 0xC
+    u8 mainView;             // at 0x10
+    u8 subView;              // at 0x11
+    u8 mainLayoutView;       // at 0x12, 2D view on the main view
+    u8 subLayoutView;        // at 0x13, 2D view on the sub view
+    u8 layoutView;           // at 0x14, 2D view on the whole screen
 };
 
 /**

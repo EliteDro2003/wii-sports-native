@@ -132,14 +132,15 @@ s32 DvdFile::sync() {
     mSyncThread = NULL;
     OSUnlockMutex(&mSyncMutex);
 
-    return reinterpret_cast<s32>(buffer[0]);
+    return static_cast<s32>(reinterpret_cast<std::intptr_t>(buffer[0]));
 }
 
 void DvdFile::doneProcess(s32 result, DVDFileInfo* pFileInfo) {
     AsyncContext* pContext = reinterpret_cast<AsyncContext*>(pFileInfo);
 
     OSSendMessage(&pContext->pFile->mSyncQueue,
-                  reinterpret_cast<OSMessage>(result), 0);
+                  reinterpret_cast<OSMessage>(static_cast<std::intptr_t>(result)),
+                  0);
 }
 
 } // namespace EGG
