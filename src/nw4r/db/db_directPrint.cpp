@@ -482,12 +482,13 @@ static void WaitVIRetrace_() {
 }
 
 static void* CreateFB_(const GXRenderModeObj* pRenderMode) {
-    u32 arenaHi = reinterpret_cast<u32>(OSGetArenaHi());
+    std::uintptr_t arenaHi = reinterpret_cast<std::uintptr_t>(OSGetArenaHi());
 
     u32 size = static_cast<u16>(ROUND_UP(pRenderMode->fbWidth & 0xFFFF, 16)) *
                pRenderMode->xfbHeight * sizeof(u16);
 
-    u32 frameBuf = ROUND_DOWN(arenaHi - size, 32);
+    std::uintptr_t frameBuf =
+        (arenaHi - size) / 32 * 32;
 
     VIConfigure(pRenderMode);
     VISetNextFrameBuffer(reinterpret_cast<void*>(frameBuf));

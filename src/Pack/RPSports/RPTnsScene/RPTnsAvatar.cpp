@@ -407,11 +407,11 @@ void RPTnsAvatar::Calc() {
                 pReplay->AddKey(RPTnsReplay::EKey_EffectStart,
                                 *mpHead->GetModel()->GetScnObj()->GetMtxPtr(
                                     nw4r::g3d::ScnObj::MTX_LOCAL),
-                                reinterpret_cast<u32>(pEffect));
+                                reinterpret_cast<std::uintptr_t>(pEffect));
             } else {
                 pEffect->fade();
                 pReplay->AddKey(RPTnsReplay::EKey_EffectFade, NULL,
-                                reinterpret_cast<u32>(pEffect));
+                                reinterpret_cast<std::uintptr_t>(pEffect));
             }
         } while (--i >= 0);
 

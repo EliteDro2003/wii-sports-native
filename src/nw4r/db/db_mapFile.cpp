@@ -1,5 +1,7 @@
 #include <nw4r/db.h>
 
+#include <port/PortAddress.h>
+
 #include <revolution/DVD.h>
 #include <revolution/OS.h>
 
@@ -105,7 +107,9 @@ static u8 GetCharOnMem_(const u8* pBuffer) {
 }
 
 static u8 GetCharOnDvd_(const u8* pBuffer) {
-    s32 address = reinterpret_cast<s32>(pBuffer) & ~0x80000000;
+    // Not a real pointer: the place in the file, with the top bit set
+    s32 address = static_cast<s32>(reinterpret_cast<std::uintptr_t>(pBuffer) &
+                                   0x7FFFFFFF);
     s32 offset = address - sMapBufOffset;
     s32 len, size;
 
@@ -273,7 +277,8 @@ static bool QuerySymbolToMapFile_(u8* pBuffer, const OSModuleInfo* pModuleInfo,
     NW4R_ASSERT(LINE(605), strBufSize > 0);
 
     if (pModuleInfo != NULL) {
-        pSectionInfo = (OSSectionInfo*)pModuleInfo->sectionInfoOffset;
+        pSectionInfo = static_cast<OSSectionInfo*>(
+            PortPointerFromAddress(pModuleInfo->sectionInfoOffset));
         sectionNum = pModuleInfo->numSections;
     }
 
@@ -367,7 +372,7 @@ static bool QuerySymbolToSingleMapFile_(MapFile* pMapFile, u32 address,
     }
 
     if (pMapFile->fileEntry >= 0) {
-        u8* pBuffer = reinterpret_cast<u8*>(0x00000000 | 0x80000000);
+        u8* pBuffer = reinterpret_cast<u8*>(static_cast<std::uintptr_t>(0x80000000));
 
         if (DVDFastOpen(pMapFile->fileEntry, &sFileInfo)) {
             sFileLength = sFileInfo.size;

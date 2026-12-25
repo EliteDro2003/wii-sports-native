@@ -10,7 +10,7 @@
 void RPUtlLoadSaveDataScene::InitLoadSaveData() {
     mpSaveDataMgr = RP_GET_INSTANCE(RPSysSaveDataMgr);
     mpSystemWinMgr = RP_GET_INSTANCE(RPSysSystemWinMgr);
-    mGameName = 0;
+    mpGameName = NULL;
     mpSaveDataMgr->setSaveDisable(false);
 }
 
@@ -169,7 +169,7 @@ void RPUtlLoadSaveDataScene::EnterCheckMemory() {
 void RPUtlLoadSaveDataScene::EnterAskCreate() {
     mState = ELoadState_AskCreate;
     mpSystemWinMgr->setSystemWindow(RPSysSystemWinMgr::E_WINDOW_TYPE_TEXT, 0x69,
-                                    NULL, 1, mGameName);
+                                    NULL, 1, mpGameName);
 }
 
 /**

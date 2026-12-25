@@ -328,7 +328,8 @@ template <typename TCollider, typename TOwner>
 void RPUtlRigidCollider::CreateColliders(TOwner* pOwner) {
     for (int i = 0; i < mSphereNum; i++) {
         mpSpheres[i].pCollider = new TCollider(this, pOwner, i);
-        mpSpheres[i].pCollider->mpUserData = reinterpret_cast<void*>(i);
+        mpSpheres[i].pCollider->mpUserData =
+            reinterpret_cast<void*>(static_cast<std::intptr_t>(i));
         mpSpheres[i].pCollider->CreateUserData();
         SetSphere(static_cast<u8>(i), nw4r::math::VEC3(0.0f, 0.0f, 0.0f),
                   0.0f);

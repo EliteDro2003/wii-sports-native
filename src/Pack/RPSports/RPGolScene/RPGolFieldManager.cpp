@@ -184,7 +184,7 @@ void RPGolFieldManager::LoadResource() {
     void* pCollision = RPGolResourceManager::hasFile(
         GetCollisionFile(), RPGolResourceManager::EArchive_GameStage);
     RPGolKColManager::GetInstance()->Init(
-        static_cast<RPGolKclHeader*>(pCollision));
+        static_cast<RPUtlKclFile*>(pCollision));
 
     LoadModels();
     CreateShadowTextures();

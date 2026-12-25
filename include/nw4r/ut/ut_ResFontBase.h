@@ -13,6 +13,10 @@ enum FontMapMethod {
     FONT_MAPMETHOD_SCAN
 };
 
+// Structures of the font file. Offsets start at the header of the file. The Wii
+// replaced them with pointers when it loaded the font, but pointers with 64 bits
+// do not fit. ResFontBase::Resolve makes a pointer from an offset.
+
 struct FontTextureGlyph {
     u8 cellWidth;    // at 0x0
     u8 cellHeight;   // at 0x1
@@ -25,24 +29,27 @@ struct FontTextureGlyph {
     u16 sheetLine;   // at 0xE
     u16 sheetWidth;  // at 0x10
     u16 sheetHeight; // at 0x12
-    u8* sheetImage;  // at 0x14
+    u32 sheetImage;  // at 0x14, offset to u8[]
 };
+static_assert(sizeof(FontTextureGlyph) == 0x18, "The file has this layout");
 
 struct FontWidth {
     u16 indexBegin;          // at 0x0
     u16 indexEnd;            // at 0x2
-    FontWidth* pNext;        // at 0x4
+    u32 next;                // at 0x4, offset to FontWidth, or 0
     CharWidths widthTable[]; // at 0x8
 };
+static_assert(sizeof(FontWidth) == 0x8, "The file has this layout");
 
 struct FontCodeMap {
     u16 ccodeBegin;     // at 0x0
     u16 ccodeEnd;       // at 0x2
     u16 mappingMethod;  // at 0x4
     u16 reserved;       // at 0x6
-    FontCodeMap* pNext; // at 0x8
+    u32 next;           // at 0x8, offset to FontCodeMap, or 0
     u16 mapInfo[];      // at 0xC
 };
+static_assert(sizeof(FontCodeMap) == 0xC, "The file has this layout");
 
 struct FontInformation {
     u8 fontType;              // at 0x0
@@ -50,13 +57,14 @@ struct FontInformation {
     u16 alterCharIndex;       // at 0x2
     CharWidths defaultWidth;  // at 0x4
     u8 encoding;              // at 0x7
-    FontTextureGlyph* pGlyph; // at 0x8
-    FontWidth* pWidth;        // at 0xC
-    FontCodeMap* pMap;        // at 0x10
+    u32 glyph;                // at 0x8, offset to FontTextureGlyph
+    u32 widths;               // at 0xC, offset to FontWidth, or 0
+    u32 map;                  // at 0x10, offset to FontCodeMap, or 0
     u8 height;                // at 0x14
     u8 width;                 // at 0x15
     u8 ascent;                // at 0x16
 };
+static_assert(sizeof(FontInformation) == 0x18, "The file has this layout");
 
 namespace detail {
 
@@ -107,6 +115,21 @@ protected:
     void SetResourceBuffer(void* pBuffer, FontInformation* pInfo);
 
 private:
+    /**
+     * @brief Gets the pointer for an offset in the font file, or NULL for 0
+     */
+    template <typename T> T* Resolve(u32 offset) const {
+        if (offset == 0) {
+            return NULL;
+        }
+
+        return reinterpret_cast<T*>(static_cast<u8*>(mResource) + offset);
+    }
+
+    const FontTextureGlyph* GetTextureGlyph() const {
+        return Resolve<FontTextureGlyph>(mFontInfo->glyph);
+    }
+
     u16 GetGlyphIndex(u16 ch) const;
 
     u16 FindGlyphIndex(u16 ch) const;

@@ -24,68 +24,8 @@ static void Assertion_Printf_(const char* pFmt, ...) {
     va_end(argv);
 }
 
-#if defined(NW4R_FEATURE_MAPFILE)
-static bool ShowMapInfoSubroutine_(u32 address, bool preNewline) {
-    if (address < 0x80000000 || address > 0x82FFFFFF) {
-        return false;
-    }
-
-    // TODO(kiwi) Where does this number come from?
-    u8 buffer[256 + 4];
-    bool success = MapFile_QuerySymbol(address, buffer, sizeof(buffer));
-
-    if (success) {
-        if (preNewline) {
-            Assertion_Printf_("\n");
-        }
-
-        Assertion_Printf_("%s\n", reinterpret_cast<char*>(buffer));
-        return true;
-    }
-
-    return false;
-    return false;
-}
-#else
-static bool ShowMapInfoSubroutine_(u32 /* address */, bool /* preNewline */) {
-    return false;
-}
-#endif
-
-static void ShowStack_(u32 sp) {
-    Assertion_Printf_("-------------------------------- TRACE\n");
-    Assertion_Printf_("Address:   BackChain   LR save\n");
-
-    u32* it = reinterpret_cast<u32*>(sp);
-    u32 i;
-
-    for (i = 0; i < 16; i++) {
-        if (it == NULL || reinterpret_cast<u32>(it) == 0xFFFFFFFF) {
-            break;
-        }
-
-        if (!(reinterpret_cast<u32>(it) & 0x80000000)) {
-            break;
-        }
-
-        Assertion_Printf_("%08X:  %08X    %08X ", it, it[0], it[1]);
-
-        if (!ShowMapInfoSubroutine_(it[1], false)) {
-            Assertion_Printf_("\n");
-        }
-
-        it = reinterpret_cast<u32*>(*it);
-    }
-}
-
 DECL_WEAK void VPanic(const char* pFile, int line, const char* pFmt,
                       std::va_list argv, bool halt) {
-    register u32 sp_;
-    ASM (
-        mr sp_, r1
-        lwz sp_, 0(sp_) // skip VPanic frame
-    )
-
     OSDisableInterrupts();
     OSDisableScheduler();
 
@@ -96,7 +36,8 @@ DECL_WEAK void VPanic(const char* pFile, int line, const char* pFmt,
         detail::DirectPrint_SetupFB(NULL);
     }
 
-    ShowStack_(sp_);
+    // The Wii prints a stack trace here. It walks the stack frames of the
+    // PowerPC, which the PC does not have.
 
     if (sAssertionConsole != NULL) {
         Console_Printf(sAssertionConsole, "%s:%d Panic:", pFile, line);

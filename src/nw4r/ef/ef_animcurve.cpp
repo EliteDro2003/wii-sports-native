@@ -1,4 +1,6 @@
 #include <nw4r/ef.h>
+
+#include <port/PortAddress.h>
 #include <nw4r/math.h>
 
 #include <cmath>
@@ -1452,7 +1454,8 @@ void AnimCurveExecuteTexture(u8* pCmdList, Particle* pParticle, u32 tick,
         }
     }
 
-    *ppTexture = reinterpret_cast<TextureData*>(pNameTable->datas[name].work);
+    *ppTexture = static_cast<TextureData*>(
+        PortPointerFromAddress(pNameTable->datas[name].work));
 
     pParticle->mParameter.mTextureWrap =
         static_cast<u16>(pParticle->mParameter.mTextureWrap &
@@ -1501,8 +1504,8 @@ void createChild(u8* pKeyData, u16 seed, AnimCurveHeader* pHeader,
         }
     }
 
-    EmitterResource* pResource = reinterpret_cast<EmitterResource*>(
-        pNameTable->datas[pValue->name].work);
+    EmitterResource* pResource = static_cast<EmitterResource*>(
+        PortPointerFromAddress(pNameTable->datas[pValue->name].work));
 
     if (pResource == NULL) {
         return;

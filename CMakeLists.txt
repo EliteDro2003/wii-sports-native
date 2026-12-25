@@ -32,8 +32,13 @@ add_compile_options(
     # The source is UTF-8. Without this, MSVC reads it in the code page of Windows
     # and breaks the Japanese and full-width text
     /utf-8
-    # A pointer stored in 32 bits is an error, as in tools/clang_check.py
-    /we4302 /we4311
+    # LINE() in include/decomp/assertion.h needs a preprocessor that follows the
+    # standard
+    /Zc:preprocessor
+    # A pointer stored in 32 bits is an error, as in tools/clang_check.py, and so
+    # is a 32-bit number that becomes a pointer (4312). Small numbers in a void*
+    # go through std::intptr_t
+    /we4302 /we4311 /we4312
     $<$<COMPILE_LANGUAGE:CXX>:/permissive>
     # Without this, lang.h takes the compiler for C++98
     $<$<COMPILE_LANGUAGE:CXX>:/Zc:__cplusplus>)
@@ -95,6 +100,7 @@ set(other_folders
     egg
     homebuttonMiniLib
     nw4r
+    port
     revolution)
 add_library(program OBJECT EXCLUDE_FROM_ALL src/main.cpp)
 add_custom_target(other_source)

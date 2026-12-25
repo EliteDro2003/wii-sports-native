@@ -2,33 +2,33 @@
 
 Written by `tools/sdk_list.py`. Do not edit it by hand.
 
-The linker asks for 406 functions and variables of the SDK when it links the whole source. The number behind a name says how many files use it. Names in bold are used by Bowling or `RPUtility` directly: 28 of them.
+The linker asks for 422 functions and variables of the SDK when it links the whole source. The number behind a name says how many files use it. Names in bold are used by Bowling or `RPUtility` directly: 28 of them.
 
 | Library | Names |
 | --- | --- |
-| GX | 146 |
-| OS | 67 |
-| MTX | 31 |
+| GX | 147 |
+| OS | 74 |
+| MTX | 32 |
 | WPAD | 28 |
+| AX | 27 |
 | NAND | 26 |
-| AX | 24 |
 | AXFX | 22 |
-| VI | 14 |
+| VI | 15 |
 | NWC24 | 12 |
 | KPAD | 11 |
 | DVD | 10 |
 | SC | 7 |
+| BASE | 4 |
 | AI | 2 |
 | ESP | 2 |
 | VF | 2 |
-| BASE | 1 |
 | WENC | 1 |
 
 ## GX
 
 - **`GXBegin`** 24
 - `GXBeginDisplayList` 3
-- `GXCallDisplayList` 6
+- `GXCallDisplayList` 7
 - `GXClearVtxDesc` 20
 - `GXCopyDisp` 1
 - `GXCopyTex` 3
@@ -66,6 +66,7 @@ The linker asks for 406 functions and variables of the SDK when it links the who
 - `GXGetVtxDesc` 1
 - `GXGetYScaleFactor` 1
 - `GXInit` 1
+- `GXInitFogAdjTable` 1
 - `GXInitLightAttn` 2
 - `GXInitLightAttnA` 2
 - `GXInitLightAttnK` 2
@@ -123,8 +124,8 @@ The linker asks for 406 functions and variables of the SDK when it links the who
 - `GXSetDrawSync` 1
 - `GXSetDrawSyncCallback` 1
 - `GXSetDstAlpha` 5
-- `GXSetFog` 9
-- `GXSetFogRangeAdj` 3
+- `GXSetFog` 10
+- `GXSetFogRangeAdj` 4
 - `GXSetIndTexCoordScale` 7
 - `GXSetIndTexMtx` 5
 - `GXSetIndTexOrder` 6
@@ -170,31 +171,34 @@ The linker asks for 406 functions and variables of the SDK when it links the who
 - `GXSetZMode` 20
 - `GXSetZScaleOffset` 1
 - `GXSetZTexture` 6
-- **`WGPIPE`** 27
+- **`WGPIPE`** 28
 - `__GXSetIndirectMask` 1
 
 ## OS
 
 - `DCFlushRange` 11
-- `DCFlushRangeNoSync` 1
-- `DCInvalidateRange` 9
-- `DCStoreRange` 9
-- `DCStoreRangeNoSync` 4
+- `DCFlushRangeNoSync` 2
+- `DCInvalidateRange` 10
+- `DCStoreRange` 11
+- `DCStoreRangeNoSync` 5
 - `LCDisable` 1
 - `LCEnable` 1
 - `LCLoadBlocks` 1
-- `LCQueueLength` 1
-- `LCQueueWait` 2
+- `LCQueueLength` 2
+- `LCQueueWait` 3
 - `LCStoreBlocks` 1
 - `LCStoreData` 1
 - `OSCalendarTimeToTicks` 1
-- `OSCancelAlarm` 7
+- `OSCancelAlarm` 8
 - `OSCancelThread` 1
-- `OSCreateAlarm` 6
-- `OSCreateThread` 3
+- `OSCreateAlarm` 7
+- `OSCreateThread` 4
 - `OSDetachThread` 1
-- `OSDisableInterrupts` 19
+- `OSDisableInterrupts` 22
+- `OSDisableScheduler` 2
 - `OSEnableInterrupts` 2
+- `OSEnableScheduler` 1
+- `OSFillFPUContext` 1
 - `OSGetAlarmUserData` 5
 - `OSGetArenaHi` 1
 - `OSGetCurrentThread` 3
@@ -206,25 +210,27 @@ The linker asks for 406 functions and variables of the SDK when it links the who
 - `OSGetMEM2ArenaHi` 2
 - `OSGetMEM2ArenaLo` 2
 - **`OSGetTick`** 31
-- **`OSGetTime`** 7
+- **`OSGetTime`** 8
 - `OSInitAlloc` 2
 - `OSInitFont` 1
-- `OSInitMessageQueue` 7
-- `OSInitMutex` 15
+- `OSInitMessageQueue` 8
+- `OSInitMutex` 16
 - `OSInitThreadQueue` 3
 - `OSIsThreadTerminated` 1
 - `OSJamMessage` 1
 - `OSJoinThread` 2
-- `OSLockMutex` 26
-- `OSPanic` 3
-- `OSReceiveMessage` 8
+- `OSLockMutex` 27
+- `OSPanic` 4
+- `OSProtectRange` 1
+- `OSReceiveMessage` 9
 - `OSRegisterVersion` 6
-- `OSRestoreInterrupts` 21
-- `OSResumeThread` 4
+- `OSRestoreInterrupts` 22
+- `OSResumeThread` 5
 - `OSReturnToMenu` 1
-- `OSSendMessage` 8
-- `OSSetAlarm` 6
+- `OSSendMessage` 9
+- `OSSetAlarm` 7
 - `OSSetAlarmUserData` 6
+- `OSSetErrorHandler` 1
 - `OSSetMEM1ArenaHi` 2
 - `OSSetMEM1ArenaLo` 2
 - `OSSetMEM2ArenaHi` 2
@@ -237,11 +243,13 @@ The linker asks for 406 functions and variables of the SDK when it links the who
 - `OSShutdownSystem` 1
 - `OSSleepThread` 2
 - **`OSTicksToCalendarTime`** 3
-- `OSUnlockMutex` 26
+- `OSUnlockMutex` 27
+- `OSVReport` 2
 - `OSWakeupThread` 2
-- `OSYieldThread` 1
+- `OSYieldThread` 3
 - `OS_BOOT_INFO` 2
-- `OS_BUS_CLOCK_SPEED` 14
+- `OS_BUS_CLOCK_SPEED` 15
+- `__OSFpscrEnableBits` 1
 
 ## MTX
 
@@ -255,25 +263,26 @@ The linker asks for 406 functions and variables of the SDK when it links the who
 - **`C_QUATMtx`** 15
 - **`C_QUATSlerp`** 12
 - `C_VECHalfAngle` 2
-- **`PSMTXConcat`** 55
-- **`PSMTXCopy`** 41
-- **`PSMTXIdentity`** 70
-- `PSMTXInvXpose` 1
-- **`PSMTXInverse`** 26
-- **`PSMTXMultVec`** 51
+- **`PSMTXConcat`** 58
+- `PSMTXConcatArray` 1
+- **`PSMTXCopy`** 43
+- **`PSMTXIdentity`** 72
+- `PSMTXInvXpose` 2
+- **`PSMTXInverse`** 27
+- **`PSMTXMultVec`** 52
 - **`PSMTXQuat`** 15
 - `PSMTXRotAxisRad` 5
-- `PSMTXRotRad` 15
+- `PSMTXRotRad` 16
 - `PSMTXScale` 17
 - **`PSMTXScaleApply`** 5
-- **`PSMTXTrans`** 9
+- **`PSMTXTrans`** 10
 - **`PSMTXTransApply`** 20
 - **`PSMTXTranspose`** 1
 - **`PSQUATMultiply`** 1
 - **`PSQUATNormalize`** 2
-- **`PSVECCrossProduct`** 50
-- **`PSVECMag`** 68
-- **`PSVECNormalize`** 55
+- **`PSVECCrossProduct`** 51
+- **`PSVECMag`** 69
+- **`PSVECNormalize`** 56
 - `PSVECScale` 1
 - `PSVECSquareDistance` 12
 
@@ -308,6 +317,36 @@ The linker asks for 406 functions and variables of the SDK when it links the who
 - `WPADStartSimpleSync` 1
 - `WPADStopSimpleSync` 2
 
+## AX
+
+- `AXAcquireVoice` 1
+- `AXFreeVoice` 1
+- `AXGetAuxACallback` 2
+- `AXGetAuxAReturnVolume` 1
+- `AXGetAuxBCallback` 1
+- `AXGetAuxBReturnVolume` 1
+- `AXGetAuxCCallback` 1
+- `AXGetAuxCReturnVolume` 1
+- `AXGetLpfCoefs` 1
+- `AXGetMaxVoices` 3
+- `AXInit` 1
+- `AXRegisterAuxACallback` 2
+- `AXRegisterAuxBCallback` 1
+- `AXRegisterAuxCCallback` 1
+- `AXRegisterCallback` 1
+- `AXRmtAdvancePtr` 1
+- `AXRmtGetSamples` 1
+- `AXRmtGetSamplesLeft` 1
+- `AXSetAuxAReturnVolume` 2
+- `AXSetAuxBReturnVolume` 2
+- `AXSetAuxCReturnVolume` 2
+- `AXSetMasterVolume` 1
+- `AXSetMaxDspCycles` 1
+- `AXSetMode` 1
+- `AXSetVoiceAddr` 1
+- `AXSetVoicePriority` 1
+- `AXSetVoiceState` 2
+
 ## NAND
 
 - `NANDCheck` 1
@@ -336,33 +375,6 @@ The linker asks for 406 functions and variables of the SDK when it links the who
 - `NANDSetUserData` 1
 - `NANDWrite` 2
 - `NANDWriteAsync` 2
-
-## AX
-
-- `AXAcquireVoice` 1
-- `AXFreeVoice` 1
-- `AXGetAuxACallback` 2
-- `AXGetAuxAReturnVolume` 1
-- `AXGetAuxBCallback` 1
-- `AXGetAuxBReturnVolume` 1
-- `AXGetAuxCCallback` 1
-- `AXGetAuxCReturnVolume` 1
-- `AXGetMaxVoices` 3
-- `AXInit` 1
-- `AXRegisterAuxACallback` 2
-- `AXRegisterAuxBCallback` 1
-- `AXRegisterAuxCCallback` 1
-- `AXRegisterCallback` 1
-- `AXRmtAdvancePtr` 1
-- `AXRmtGetSamples` 1
-- `AXRmtGetSamplesLeft` 1
-- `AXSetAuxAReturnVolume` 2
-- `AXSetAuxBReturnVolume` 2
-- `AXSetAuxCReturnVolume` 2
-- `AXSetMasterVolume` 1
-- `AXSetMaxDspCycles` 1
-- `AXSetMode` 1
-- `AXSetVoiceState` 2
 
 ## AXFX
 
@@ -393,16 +405,17 @@ The linker asks for 406 functions and variables of the SDK when it links the who
 
 - `VIConfigure` 2
 - `VIEnableDimming` 1
-- `VIFlush` 5
-- `VIGetCurrentFrameBuffer` 2
+- `VIFlush` 6
+- `VIGetCurrentFrameBuffer` 3
 - `VIGetDTVStatus` 2
 - `VIGetRetraceCount` 2
 - `VIGetScanMode` 1
 - `VIGetTvFormat` 4
 - `VIInit` 2
-- `VISetBlack` 9
+- `VISetBlack` 10
 - `VISetNextFrameBuffer` 2
-- `VISetPostRetraceCallback` 1
+- `VISetPostRetraceCallback` 3
+- `VISetPreRetraceCallback` 2
 - `VISetTrapFilter` 1
 - `VIWaitForRetrace` 5
 
@@ -458,6 +471,13 @@ The linker asks for 406 functions and variables of the SDK when it links the who
 - `SCGetSoundMode` 2
 - `SCInit` 1
 
+## BASE
+
+- `PPCHalt` 1
+- `PPCMfmsr` 1
+- `PPCMtmsr` 1
+- `PPCSync` 3
+
 ## AI
 
 - `AIInit` 1
@@ -473,30 +493,11 @@ The linker asks for 406 functions and variables of the SDK when it links the who
 - `VFInitEx` 1
 - `VFIsAvailable` 1
 
-## BASE
-
-- `PPCSync` 3
-
 ## WENC
 
 - `WENCGetEncodeData` 2
 
 ## Only in files that do not compile
 
-15 files compile neither as 32-bit nor as 64-bit. Their text calls these 15 functions, which are not in the lists above. This is a text search, so check it again when the files compile.
+2 files compile neither as 32-bit nor as 64-bit. Their text calls these 0 functions, which are not in the lists above. This is a text search, so check it again when the files compile.
 
-- `AXGetLpfCoefs` (AX): `src/nw4r/snd/snd_AxVoice.cpp`
-- `GXFastCallDisplayList` (GX): `src/nw4r/g3d/res/g3d_resshp.cpp`
-- `GXGetVtxAttrFmtv` (GX): `src/nw4r/g3d/res/g3d_resshp.cpp`
-- `GXGetVtxDescv` (GX): `src/nw4r/g3d/res/g3d_resshp.cpp`
-- `GXInitFogAdjTable` (GX): `src/nw4r/g3d/g3d_fog.cpp`
-- `OSDisableScheduler` (OS): `src/nw4r/db/db_assert.cpp`, `src/nw4r/db/db_exception.cpp`
-- `OSEnableScheduler` (OS): `src/nw4r/db/db_exception.cpp`
-- `OSFillFPUContext` (OS): `src/nw4r/db/db_exception.cpp`
-- `OSProtectRange` (OS): `src/nw4r/db/db_exception.cpp`
-- `OSSetErrorHandler` (OS): `src/nw4r/db/db_exception.cpp`
-- `OSVReport` (OS): `src/nw4r/db/db_assert.cpp`, `src/nw4r/db/db_exception.cpp`
-- `PPCHalt` (BASE): `src/nw4r/db/db_assert.cpp`
-- `PPCMfmsr` (BASE): `src/nw4r/db/db_exception.cpp`
-- `PPCMtmsr` (BASE): `src/nw4r/db/db_exception.cpp`
-- `VISetPreRetraceCallback` (VI): `src/nw4r/db/db_assert.cpp`, `src/nw4r/db/db_exception.cpp`

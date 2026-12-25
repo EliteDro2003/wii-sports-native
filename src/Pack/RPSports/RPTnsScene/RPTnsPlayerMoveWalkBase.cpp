@@ -470,13 +470,17 @@ void RPTnsPlayerMoveWalkBase::CalcCollision(int isReal) {
     pos.y += 5.75f;
     mpPlayer->Mirror(&pos, &pos);
     pObjManager->CollidePlayer(this, &pos, EPart_WalkPos,
-                               reinterpret_cast<void*>(isReal), 5.75f);
+                               reinterpret_cast<void*>(
+                                   static_cast<std::intptr_t>(isReal)),
+                               5.75f);
 
     pos = mPos;
     pos.y += 5.75f;
     mpPlayer->Mirror(&pos, &pos);
     pObjManager->CollidePlayer(this, &pos, EPart_Body,
-                               reinterpret_cast<void*>(isReal), 5.75f);
+                               reinterpret_cast<void*>(
+                                   static_cast<std::intptr_t>(isReal)),
+                               5.75f);
 
     pos = mPos;
     pos.x += 11.5f * mDir.y.x;
@@ -484,7 +488,9 @@ void RPTnsPlayerMoveWalkBase::CalcCollision(int isReal) {
     pos.z += 11.5f * mDir.y.z;
     mpPlayer->Mirror(&pos, &pos);
     pObjManager->CollidePlayer(this, &pos, EPart_Body,
-                               reinterpret_cast<void*>(isReal), 4.0f);
+                               reinterpret_cast<void*>(
+                                   static_cast<std::intptr_t>(isReal)),
+                               4.0f);
 
     // Collide filled the ranges. Apply them in the player's own half
     nw4r::math::VEC3 add;

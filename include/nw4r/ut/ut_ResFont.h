@@ -18,11 +18,10 @@ public:
     bool SetResource(void* pBuffer);
 
 private:
-    static FontInformation* Rebuild(BinaryFileHeader* pHeader);
+    static FontInformation* FindInformation(BinaryFileHeader* pHeader);
 
 private:
     static const u32 SIGNATURE = FOURCC('R', 'F', 'N', 'T');
-    static const u32 SIGNATURE_UNPACKED = FOURCC('R', 'F', 'N', 'U');
 
     static const u32 SIGNATURE_FONTINFO = FOURCC('F', 'I', 'N', 'F');
     static const u32 SIGNATURE_TEXGLYPH = FOURCC('T', 'G', 'L', 'P');

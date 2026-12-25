@@ -2,6 +2,8 @@
 
 #include <revolution/GX.h>
 
+#include <cstring>
+
 namespace nw4r {
 namespace g3d {
 
@@ -32,31 +34,9 @@ void Fog::Init() {
     }
 }
 
-Fog Fog::CopyTo(register void* pDst) const {
+Fog Fog::CopyTo(void* pDst) const {
     if (pDst != NULL && IsValid()) {
-        register const FogData* pSrc = ptr();
-        register f64 work0, work1, work2, work3, work4, work5;
-
-        ASM (
-            lfd  work0, 0(pSrc)
-            stfd work0, 0(pDst)
-
-            lfd  work1, 8(pSrc)
-            stfd work1, 8(pDst)
-
-            lfd  work2, 16(pSrc)
-            stfd work2, 16(pDst)
-
-            lfd  work3, 24(pSrc)
-            stfd work3, 24(pDst)
-
-            lfd  work4, 32(pSrc)
-            stfd work4, 32(pDst)
-
-            lfd  work5, 40(pSrc)
-            stfd work5, 40(pDst)
-        )
-
+        std::memcpy(pDst, ptr(), sizeof(FogData));
         return Fog(static_cast<FogData*>(pDst));
     }
 

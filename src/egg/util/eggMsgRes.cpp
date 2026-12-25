@@ -44,7 +44,7 @@ MsgRes::MsgRes(const void* data) {
 
     for (int i = 0; i < numBlocks; i++) {
 #line 77
-        EGG_ASSERT(( u32 )data + mMsgHeader->mDataSize > ( u32 )current);
+        EGG_ASSERT(static_cast<const u8*>(data) + mMsgHeader->mDataSize > current);
 
         EDataBlkKind kind = analyzeDataBlkKind(getDataBlkKind(current));
         const DataBlock* pDataBlk = NULL;

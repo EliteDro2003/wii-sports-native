@@ -91,9 +91,8 @@ public:
     void StartState();
 
 protected:
-    u32 mState;    // at 0x44, ELoadState or a state of the derived class
-    u32 mGameName; // at 0x48, pointer to the wide string in the question of
-                   // EnterAskCreate
+    u32 mState; // at 0x44, ELoadState or a state of the derived class
+    const wchar_t* mpGameName; // at 0x48, for the question of EnterAskCreate
     RPSysSaveDataMgr* mpSaveDataMgr;   // at 0x4C
     RPSysSystemWinMgr* mpSystemWinMgr; // at 0x50
 };

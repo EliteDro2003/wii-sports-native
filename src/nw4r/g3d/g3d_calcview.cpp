@@ -7,211 +7,126 @@ namespace g3d {
 
 /******************************************************************************
  *
- * Paired-single math implementation
+ * Matrix functions
+ *
+ * Plain versions of the paired-single assembly of the Wii
  *
  ******************************************************************************/
 namespace {
 
-// Allows struct offsets inside assembly
-using nw4r::math::MTX34;
-using nw4r::math::VEC3;
+/**
+ * @brief Values that both functions below take from the matrix of the parent
+ */
+struct ParentAxis {
+    f32 c10, c11, c12; // cofactors of the second row, divided by det
+    f32 odd;           // see GetModelLocalAxisY3
+};
 
-asm void GetModelLocalAxisY2(register math::VEC3* pVec,
-                             register const math::MTX34* pModelMtx,
-                             register const math::MTX34* pParentModelMtx) {
-    // clang-format off
-    nofralloc
+/**
+ * @return Whether the matrix has an inverse
+ */
+inline bool GetParentAxis(ParentAxis* pAxis, const math::MTX34& rParent) {
+    f32 a = rParent._00, b = rParent._01, c = rParent._02;
+    f32 d = rParent._10, e = rParent._11, f = rParent._12;
+    f32 g = rParent._20, h = rParent._21, i = rParent._22;
 
-    psq_l      f2, MTX34._10(pParentModelMtx), 1, 0
-    psq_l      f3, MTX34._11(pParentModelMtx), 0, 0
-    psq_l      f0, MTX34._00(pParentModelMtx), 1, 0
-    psq_l      f1, MTX34._01(pParentModelMtx), 0, 0
-    ps_merge10 f7, f3, f2
-    psq_l      f5, MTX34._21(pParentModelMtx), 0, 0
-    psq_l      f4, MTX34._20(pParentModelMtx), 1, 0
-    ps_merge10 f6,  f1, f0
-    ps_mul     f12, f5, f7
-    ps_merge10 f8,  f5, f4
-    ps_mul     f10, f3, f6
-    ps_mul     f9,  f0, f5
-    ps_mul     f11, f1, f8
-    ps_msub    f12, f3, f8, f12
-    ps_msub    f10, f1, f7, f10
-    ps_msub    f11, f5, f6, f11
-    ps_mul     f7,  f0, f12
-    ps_sub     f6,  f6, f6
-    ps_msub    f9,  f1, f4,  f9
-    ps_madd    f7,  f2, f11, f7
-    stfs       f6,  VEC3.z(pVec)
-    ps_madd    f7,  f4, f10, f7
-    ps_cmpo0   cr0, f7, f6
-    bne        _lbl_80068168
-    psq_st     f6,  VEC3.x(pVec), 0, 0
+    f32 c00 = e * i - h * f;
+    f32 c10 = h * c - b * i;
+    f32 c20 = b * f - e * c;
 
-    blr
+    f32 det = a * c00 + d * c10 + g * c20;
+    if (det == 0.0f) {
+        return false;
+    }
 
-_lbl_80068168:
-    fres       f0,  f7
-    psq_l      f1,  MTX34._10(pModelMtx), 0, 0
-    psq_l      f2,  MTX34._02(pModelMtx), 1, 0
-    psq_l      f3,  MTX34._12(pModelMtx), 1, 0
-    ps_add     f6,  f0,  f0
-    ps_mul     f5,  f0,  f0
-    ps_nmsub   f0,  f7,  f5, f6
-    ps_merge00 f6,  f2,  f3
-    ps_muls0   f11, f11, f0
-    ps_muls0   f9,  f9,  f0
-    psq_l f0,  MTX34._00(pModelMtx), 0, 0
-    ps_merge00 f4, f0, f1
-    ps_merge11 f5, f0, f1
-    ps_muls0   f0, f4, f11
-    ps_madds1  f0, f5, f11, f0
-    ps_madds0  f0, f6, f9,  f0
-    psq_st     f0, VEC3.x(pVec), 0, 0
-
-    blr
-    // clang-format on
+    f32 inv = math::FInv(det);
+    pAxis->c10 = c10 * inv;
+    pAxis->c11 = (i * a - c * g) * inv;
+    pAxis->c12 = (b * g - a * h) * inv;
+    pAxis->odd = (c - i) * inv;
+    return true;
 }
 
-asm void GetModelLocalAxisY3(register math::VEC3* pVec,
-                             register const math::MTX34* pModelMtx,
-                             register const math::MTX34* pParentModelMtx) {
-    // clang-format off
-    nofralloc
+/**
+ * @brief Gets the Y axis of a model relative to its parent, without Z
+ */
+void GetModelLocalAxisY2(math::VEC3* pVec, const math::MTX34* pModelMtx,
+                         const math::MTX34* pParentModelMtx) {
+    ParentAxis axis;
+    pVec->z = 0.0f;
 
-    psq_l      f2, MTX34._10(pParentModelMtx), 1, 0
-    psq_l      f3, MTX34._11(pParentModelMtx), 0, 0
-    psq_l      f0, MTX34._00(pParentModelMtx), 1, 0
-    psq_l      f1, MTX34._01(pParentModelMtx), 0, 0
-    ps_merge10 f7, f3, f2
-    psq_l      f5, MTX34._21(pParentModelMtx), 0, 0
-    psq_l      f4, MTX34._20(pParentModelMtx), 1, 0
-    ps_merge10 f6,  f1, f0
-    ps_mul     f12, f5, f7
-    ps_merge10 f8,  f5, f4
-    ps_mul     f10, f3, f6
-    ps_mul     f9,  f0, f5
-    ps_mul     f11, f1, f8
-    ps_msub    f12, f3, f8, f12
-    ps_msub    f10, f1, f7, f10
-    ps_msub    f11, f5, f6, f11
-    ps_mul     f7,  f0, f12
-    ps_sub     f6,  f6, f6
-    ps_msub    f9,  f1, f4, f9
-    ps_madd    f7,  f2, f11, f7
-    ps_madd    f7,  f4, f10, f7
-    ps_cmpo0   cr0, f7, f6
-    bne        _lbl_80068218
-    psq_st     f6, VEC3.x(pVec), 0, 0
-    stfs       f6, VEC3.z(pVec)
+    if (!GetParentAxis(&axis, *pParentModelMtx)) {
+        pVec->x = pVec->y = 0.0f;
+        return;
+    }
 
-    blr
-
-_lbl_80068218:
-    fres       f0, f7
-    psq_l      f1, MTX34._10(pModelMtx), 0, 0
-    psq_l      f2, MTX34._02(pModelMtx), 1, 0
-    psq_l      f3, MTX34._12(pModelMtx), 1, 0
-    ps_add     f6, f0, f0
-    ps_mul     f5, f0, f0
-    ps_nmsub   f0, f7, f5, f6
-    ps_merge00 f6, f2, f3
-    psq_l      f2, MTX34._22(pModelMtx), 1, 0
-    ps_muls0   f11, f11, f0
-    ps_muls0   f9,  f9,  f0
-    psq_l      f0, MTX34._00(pModelMtx), 0, 0
-    ps_merge00 f4, f0, f1
-    ps_merge11 f5, f0, f1
-    psq_l      f1, MTX34._20(pModelMtx), 0, 0
-    ps_muls0   f0, f4, f11
-    ps_mul     f1, f1, f9
-    ps_madds1  f0, f5, f11, f0
-    ps_sum0    f1, f1, f1,  f1
-    ps_madds0  f0, f6, f9,  f0
-    fmadds     f1, f2, f9,  f1
-    psq_st     f0, VEC3.x(pVec), 0, 0
-    psq_st     f1, VEC3.z(pVec), 1, 0
-
-    blr
-    // clang-format on
+    const math::MTX34& rM = *pModelMtx;
+    pVec->x = rM._00 * axis.c10 + rM._01 * axis.c11 + rM._02 * axis.c12;
+    pVec->y = rM._10 * axis.c10 + rM._11 * axis.c11 + rM._12 * axis.c12;
 }
 
-inline void SetMdlViewMtxSR(register math::MTX34* pViewPos,
-                            register const math::VEC3& rRY, register f32 s) {
-    register f32 work0, work1;
-    register f32 c_zero = 0.0f;
+/**
+ * @brief Gets the Y axis of a model relative to its parent
+ */
+void GetModelLocalAxisY3(math::VEC3* pVec, const math::MTX34* pModelMtx,
+                         const math::MTX34* pParentModelMtx) {
+    ParentAxis axis;
 
-    ASM (
-        psq_l      work0,  VEC3.x(rRY), 0, 0
-        ps_muls0   work0,  work0, s
-        ps_merge10 work1,  work0, work0
-        psq_st     work1,  MTX34._00(pViewPos), 0, 0
-        ps_neg     work1,  work0
-        ps_merge01 work1,  work1, work0
-        psq_st     work1,  MTX34._10(pViewPos), 0, 0
-        stfs       c_zero, MTX34._02(pViewPos)
-        stfs       c_zero, MTX34._12(pViewPos)
-        psq_st     c_zero, MTX34._20(pViewPos), 0, 0
-        stfs       s,      MTX34._22(pViewPos)
-    )
+    if (!GetParentAxis(&axis, *pParentModelMtx)) {
+        pVec->x = pVec->y = pVec->z = 0.0f;
+        return;
+    }
+
+    const math::MTX34& rM = *pModelMtx;
+    pVec->x = rM._00 * axis.c10 + rM._01 * axis.c11 + rM._02 * axis.c12;
+    pVec->y = rM._10 * axis.c10 + rM._11 * axis.c11 + rM._12 * axis.c12;
+
+    //! @bug Z should use c10 and c11 like the other two. The original uses the
+    //! wrong register for them (f9 in place of f11). Kept, so that billboards
+    //! look the same.
+    pVec->z = rM._20 * axis.c12 + rM._21 * axis.odd + rM._22 * axis.c12;
 }
 
-inline void SetMdlViewMtxSR(register math::MTX34* pViewPos,
-                            register const math::VEC3& rRY, register f32 sx,
-                            register f32 sy, register f32 sz) {
+/**
+ * @brief Sets the 3x3 part of a matrix from three axes and their scales
+ */
+inline void SetMdlViewMtxSR(math::MTX34* pViewPos, const math::VEC3& rRX,
+                            const math::VEC3& rRY, const math::VEC3& rRZ,
+                            f32 sx, f32 sy, f32 sz) {
+    pViewPos->_00 = rRX.x * sx;
+    pViewPos->_01 = rRY.x * sy;
+    pViewPos->_02 = rRZ.x * sz;
 
-    register f32 work0, work1, work2, work3;
-    register f32 c_zero = 0.0f;
+    pViewPos->_10 = rRX.y * sx;
+    pViewPos->_11 = rRY.y * sy;
+    pViewPos->_12 = rRZ.y * sz;
 
-    ASM (
-        ps_merge00 work0,  sx, sy
-        psq_l      work1,  VEC3.x(rRY), 0, 0
-        ps_merge10 work3,  work1, work1
-        ps_mul     work3,  work3, work0
-        psq_st     work3,  MTX34._00(pViewPos), 0, 0
-        ps_neg     work2,  work1
-        ps_merge01 work3,  work2, work1
-        ps_mul     work3,  work3, work0
-        psq_st     work3,  MTX34._10(pViewPos), 0, 0
-        stfs       c_zero, MTX34._02(pViewPos)
-        stfs       c_zero, MTX34._12(pViewPos)
-        psq_st     c_zero, MTX34._20(pViewPos), 0, 0
-        stfs       sz,     MTX34._22(pViewPos)
-    )
+    pViewPos->_20 = rRX.z * sx;
+    pViewPos->_21 = rRY.z * sy;
+    pViewPos->_22 = rRZ.z * sz;
 }
 
-inline void SetMdlViewMtxSR(register math::MTX34* pViewPos,
-                            register const math::VEC3& rRX,
-                            register const math::VEC3& rRY,
-                            register const math::VEC3& rRZ, register f32 sx,
-                            register f32 sy, register f32 sz) {
+/**
+ * @brief The same for a rotation around Z, from the X and Y of its Y axis
+ */
+inline void SetMdlViewMtxSR(math::MTX34* pViewPos, const math::VEC3& rRY,
+                            f32 sx, f32 sy, f32 sz) {
+    pViewPos->_00 = rRY.y * sx;
+    pViewPos->_01 = rRY.x * sy;
+    pViewPos->_02 = 0.0f;
 
-    register f32 work0, work1, work2, work3;
+    pViewPos->_10 = -rRY.x * sx;
+    pViewPos->_11 = rRY.y * sy;
+    pViewPos->_12 = 0.0f;
 
-    ASM (
-        psq_l      work0, VEC3.x(rRX), 0, 0
-        psq_l      work1, VEC3.x(rRY), 0, 0
-        ps_muls0   work0, work0, sx
-        ps_muls0   work1, work1, sy
-        ps_merge00 work2, work0, work1
-        ps_merge11 work3, work0, work1
-        psq_st     work2, MTX34._00(pViewPos), 0, 0
-        psq_st     work3, MTX34._10(pViewPos), 0, 0
-        psq_l      work0, VEC3.x(rRZ),         0, 0
-        ps_muls0   work0, work0, sz
-        stfs       work0, MTX34._02(pViewPos)
-        ps_merge11 work0, work0, work0
-        stfs       work0, MTX34._12(pViewPos)
-        lfs        work0, VEC3.z(rRX)
-        fmuls      work0, work0, sx
-        stfs       work0, MTX34._20(pViewPos)
-        lfs        work0, VEC3.z(rRY)
-        fmuls      work0, work0, sy
-        stfs       work0, MTX34._21(pViewPos)
-        lfs        work0, VEC3.z(rRZ)
-        fmuls      work0, work0, sz
-        stfs       work0, MTX34._22(pViewPos)
-    )
+    pViewPos->_20 = 0.0f;
+    pViewPos->_21 = 0.0f;
+    pViewPos->_22 = sz;
+}
+
+inline void SetMdlViewMtxSR(math::MTX34* pViewPos, const math::VEC3& rRY,
+                            f32 s) {
+    SetMdlViewMtxSR(pViewPos, rRY, s, s, s);
 }
 
 } // namespace

@@ -806,7 +806,7 @@ void CreateColliders(RPUtlRigidCollider* pRigid, RPBoxLeg* pLeg) {
             new RPBoxLeg::Collider(pRigid, pLeg, i);
         // CreateUserData replaces the user data
         pRigid->mpSpheres[i].pCollider->mpUserData =
-            reinterpret_cast<void*>(i);
+            reinterpret_cast<void*>(static_cast<std::intptr_t>(i));
         pRigid->mpSpheres[i].pCollider->CreateUserData();
         pRigid->SetSphere(static_cast<u8>(i),
                           nw4r::math::VEC3(0.0f, 0.0f, 0.0f), 0.0f);

@@ -1,5 +1,7 @@
 #include <nw4r/g3d.h>
 
+#include <cstring>
+
 namespace nw4r {
 namespace g3d {
 
@@ -166,9 +168,6 @@ void CalcWorld(math::MTX34* pModelMtxArray, u32* pModelMtxAttribArray,
 void CalcSkinning(math::MTX34* pModelMtxArray, u32* pModelMtxAttribArray,
                   const ResMdl mdl, const u8* pByteCode) {
 
-    // Allows struct offsets inside assembly
-    using nw4r::math::MTX34;
-
 #define pWeightCmd                                                             \
     reinterpret_cast<const ResByteCodeData::WeightParams*>(pByteCode)
 #define pWeightEntry                                                           \
@@ -198,20 +197,8 @@ void CalcSkinning(math::MTX34* pModelMtxArray, u32* pModelMtxAttribArray,
 
             pByteCode += sizeof(ResByteCodeData::WeightParams);
 
-            register f32 M00, M02;
-            register f32 M10, M12;
-            register f32 M20, M22;
-
-            M00 = 0.0f;
-
-            ASM (
-                ps_merge00 M00, M00, M00
-                ps_merge00 M02, M00, M00
-                ps_merge00 M10, M00, M00
-                ps_merge00 M12, M00, M00
-                ps_merge00 M20, M00, M00
-                ps_merge00 M22, M00, M00
-            )
+            math::MTX34 blend;
+            math::MTX34Zero(&blend);
 
             for (u32 i = 0; i < numBlendMtx; i++) {
                 u32 mtxID =
@@ -222,29 +209,15 @@ void CalcSkinning(math::MTX34* pModelMtxArray, u32* pModelMtxAttribArray,
                              pWeightEntry->fWeight2 << 8 |
                              pWeightEntry->fWeight3;
 
-                register f32 R = *reinterpret_cast<f32*>(&iraito);
+                f32 weight;
+                std::memcpy(&weight, &iraito, sizeof(weight));
 
-                register f32 T00, T02;
-                register f32 T10, T12;
-                register f32 T20, T22;
-
-                register math::MTX34* pT = &pSkinMtxArray[mtxID];
-
-                ASM (
-                    psq_l T00, MTX34._00(pT), 0, 0
-                    psq_l T02, MTX34._02(pT), 0, 0
-                    psq_l T10, MTX34._10(pT), 0, 0
-                    psq_l T12, MTX34._12(pT), 0, 0
-                    psq_l T20, MTX34._20(pT), 0, 0
-                    psq_l T22, MTX34._22(pT), 0, 0
-
-                    ps_madds0 M00, T00, R, M00
-                    ps_madds0 M02, T02, R, M02
-                    ps_madds0 M10, T10, R, M10
-                    ps_madds0 M12, T12, R, M12
-                    ps_madds0 M20, T20, R, M20
-                    ps_madds0 M22, T22, R, M22
-                )
+                const math::MTX34& rSkinMtx = pSkinMtxArray[mtxID];
+                for (int row = 0; row < 3; row++) {
+                    for (int col = 0; col < 4; col++) {
+                        blend.m[row][col] += rSkinMtx.m[row][col] * weight;
+                    }
+                }
 
                 pModelMtxAttribArray[targetMtxID] &=
                     pModelMtxAttribArray[mtxID];
@@ -252,16 +225,7 @@ void CalcSkinning(math::MTX34* pModelMtxArray, u32* pModelMtxAttribArray,
                 pByteCode += sizeof(ResByteCodeData::WeightEntry);
             }
 
-            register math::MTX34* pTargetMtx = &pModelMtxArray[targetMtxID];
-
-            ASM (
-                psq_st M00, MTX34._00(pTargetMtx), 0, 0
-                psq_st M02, MTX34._02(pTargetMtx), 0, 0
-                psq_st M10, MTX34._10(pTargetMtx), 0, 0
-                psq_st M12, MTX34._12(pTargetMtx), 0, 0
-                psq_st M20, MTX34._20(pTargetMtx), 0, 0
-                psq_st M22, MTX34._22(pTargetMtx), 0, 0
-            )
+            pModelMtxArray[targetMtxID] = blend;
 
         } else /* Assume EVPMTX */ {
             u32 mtxID = (pEvpMtxCmd->mtxIdHi << 8) + pEvpMtxCmd->mtxIdLo;

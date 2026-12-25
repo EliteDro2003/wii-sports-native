@@ -607,21 +607,19 @@ void RPSysSaveDataMgr::initBanner() {
     TPLPalette* pPalette = static_cast<TPLPalette*>(pTplFile);
     TPLBind(pPalette);
 
-    TPLDescriptor* pBannerTexture = TPLGet(pPalette, ETplIndex_BannerTexture);
+    TPLDescriptor bannerTexture = TPLGet(pPalette, ETplIndex_BannerTexture);
 
-    memcpy(mpBannerFile->bannerTexture, pBannerTexture->textureHeader->data,
+    memcpy(mpBannerFile->bannerTexture, bannerTexture.textureData,
            sizeof(mpBannerFile->bannerTexture));
 
     for (int i = 0; i < BANNER_ICON_FRAME_NUM; i++) {
-        TPLDescriptor* pIconTexture =
+        TPLDescriptor iconTexture =
             TPLGet(pPalette, ETplIndex_IconTexture + i);
 
-        if (pIconTexture != NULL) {
-            memcpy(mpBannerFile->iconTexture[i],
-                   pIconTexture->textureHeader->data, NAND_BANNER_ICON_SIZE);
+        memcpy(mpBannerFile->iconTexture[i], iconTexture.textureData,
+               NAND_BANNER_ICON_SIZE);
 
-            SetIconSpeed(mpBannerFile, i, 2);
-        }
+        SetIconSpeed(mpBannerFile, i, 2);
     }
 
     // Frame with a speed of zero marks the end of the animation. The macro does

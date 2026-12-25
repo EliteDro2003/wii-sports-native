@@ -23,22 +23,31 @@ static const int SLOPE_STEP_MAX = 64;
 //! Color of the prisms in a debug display (guess), nothing uses it
 static EGG::Color sPrismColor(0xFF, 0xFF, 0xFF, 0xEE);
 
+void RPGolKclHeader::Set(RPUtlKclFile* pFile) {
+    u8* pBase = reinterpret_cast<u8*>(pFile);
+
+    pPositions = reinterpret_cast<RPGolVec3*>(pBase + pFile->positionsOffset);
+    pNormals = reinterpret_cast<RPGolVec3*>(pBase + pFile->normalsOffset);
+    pPrisms = reinterpret_cast<RPGolKclPrism*>(pBase + pFile->prismsOffset);
+    pBlocks = pBase + pFile->blocksOffset;
+    thickness = pFile->thickness;
+    areaMin = RPGolVec3(pFile->areaMin);
+    maskX = pFile->maskX;
+    maskY = pFile->maskY;
+    maskZ = pFile->maskZ;
+    blockShift = pFile->blockShift;
+    yShift = pFile->yShift;
+    zShift = pFile->zShift;
+    sphereRadius = pFile->sphereRadius;
+}
+
 /**
  * @brief Uses a new collision file, and makes the outlines of its prisms
  *
  * @param pFile File in memory. The prisms stay there, only the header is copied
  */
-void RPGolKCol::Init(RPGolKclHeader* pFile) {
-    mKcl = *pFile;
-
-    mKcl.pPositions = reinterpret_cast<RPGolVec3*>(
-        reinterpret_cast<u32>(pFile) + reinterpret_cast<u32>(mKcl.pPositions));
-    mKcl.pNormals = reinterpret_cast<RPGolVec3*>(
-        reinterpret_cast<u32>(pFile) + reinterpret_cast<u32>(mKcl.pNormals));
-    mKcl.pPrisms = reinterpret_cast<RPGolKclPrism*>(
-        reinterpret_cast<u32>(pFile) + reinterpret_cast<u32>(mKcl.pPrisms));
-    mKcl.pBlocks = reinterpret_cast<u8*>(
-        reinterpret_cast<u32>(pFile) + reinterpret_cast<u32>(mKcl.pBlocks));
+void RPGolKCol::Init(RPUtlKclFile* pFile) {
+    mKcl.Set(pFile);
 
     mPos.Set(0.0f, 0.0f, 0.0f);
     mRadius = 0.0f;
@@ -46,8 +55,7 @@ void RPGolKCol::Init(RPGolKclHeader* pFile) {
     mpBufferList = mBuffer - 1;
 
     // The blocks come right after the prisms, which gives the number of prisms
-    mPrismNum = (reinterpret_cast<u32>(mKcl.pBlocks) -
-                 reinterpret_cast<u32>(mKcl.pPrisms)) /
+    mPrismNum = (pFile->blocksOffset - pFile->prismsOffset) /
                     sizeof(RPGolKclPrism) -
                 1;
     mpOutlines = new RPGolKclOutline[mPrismNum + 1];
@@ -1096,8 +1104,7 @@ void RPGolKCol::VisitColumn(u8* pBlock, u32 offset, u32 shift, u32 x, u32 z) {
     // `next`. Otherwise the saved registers change in one of the inlined copies
     // of this function.
     u32 childShift = shift;
-    u32 next =
-        *reinterpret_cast<s32*>(reinterpret_cast<u32>(pBlock) + offset);
+    u32 next = *reinterpret_cast<s32*>(pBlock + offset);
     if (next & 0x80000000) {
         CollectColumnList(
             reinterpret_cast<u16*>(pBlock + (next & 0x7FFFFFFF)));

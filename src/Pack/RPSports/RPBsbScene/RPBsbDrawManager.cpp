@@ -268,11 +268,10 @@ void RPBsbDrawManager::SetupSubView() {
 RPUtlObjectConfig RPBsbDrawManager::GetObjectConfig() {
     RPUtlObjectConfig config;
 
-    // The config keeps the pointers as numbers
-    config.mainCamera.value = reinterpret_cast<u32>(mpCameras[0]);
-    config.mainScreen = reinterpret_cast<u32>(mpScreens[0]);
-    config.subCamera = reinterpret_cast<u32>(mpCameras[1]);
-    config.subScreen = reinterpret_cast<u32>(mpScreens[1]);
+    config.mainCamera = mpCameras[0];
+    config.mainScreen = mpScreens[0];
+    config.subCamera = mpCameras[1];
+    config.subScreen = mpScreens[1];
     config.mainView = EView_Main;
     config.mainLayoutView = EView_Layout0;
     config.subView = EView_Sub;

@@ -39,7 +39,7 @@ void RPTnsReplay::Calc() {
  * @param mtx Position and direction, for the keys that have them
  * @param data Data of the key, see EKey
  */
-void RPTnsReplay::ApplyKey(u16 id, Mtx mtx, u32 data) {
+void RPTnsReplay::ApplyKey(u16 id, Mtx mtx, std::uintptr_t data) {
     switch (id) {
     case EKey_EffectStart: {
         RPSysEffect* pEffect = reinterpret_cast<RPSysEffect*>(data);

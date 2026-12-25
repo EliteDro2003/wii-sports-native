@@ -137,7 +137,7 @@ struct AnimCurveRandomTable {
 
 struct AnimCurveNameTable {
     struct Name {
-        u32 work; // at 0x0
+        u32 work; // at 0x0, see port/PortAddress.h
     };
 
     u16 count;       // at 0x0
