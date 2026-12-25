@@ -139,7 +139,8 @@ public:
 
     /**
      * @brief Computes the velocity changes from a contact
-     * @details The outputs stay unset when rVel is about zero.
+     * @details The outputs are zero when rVel is about zero. The original does
+     * not set them then.
      *
      * @param[out] pLinVel Linear velocity change
      * @param[out] pAngVel Angular velocity change

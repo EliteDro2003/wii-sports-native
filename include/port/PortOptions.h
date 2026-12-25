@@ -12,6 +12,12 @@
  *                     the position of the pointer from -1 to 1. "35.5 AB 0 0.2"
  *                     holds A and B. The letters are AB12PMHUDLR (P, M, H: plus,
  *                     minus, home), and a dot means no button.
+ *                     Three more numbers move the remote. They are what its
+ *                     sensor feels, in G: X to the left and right, Y up and
+ *                     down, Z toward the end with the plug (-) or the tip (+).
+ *                     Without them the remote lies flat, "0 -1 0". The values
+ *                     change evenly from one line to the next.
+ *                     tools/bowling_steps.py writes such a file with a swing.
  *
  * @return Path of the disc image, or NULL if there is none
  */

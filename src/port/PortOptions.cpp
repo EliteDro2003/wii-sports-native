@@ -78,9 +78,10 @@ struct Step {
     u32 buttons;
     f32 x;
     f32 y;
+    f32 acc[3]; // What the sensor feels, in G
 };
 
-const int STEP_MAX = 256;
+const int STEP_MAX = 1024;
 Step sSteps[STEP_MAX];
 int sStepNum;
 int sStepNext;
@@ -108,12 +109,26 @@ void ReadSteps(const char* pPath) {
         std::fprintf(stderr, "Cannot read %s\n", pPath);
         return;
     }
-    double time;
-    char letters[16];
-    Step step;
-    while (sStepNum < STEP_MAX &&
-           std::fscanf(pFile, "%lf %15s %f %f", &time, letters, &step.x,
-                       &step.y) == 4) {
+    char line[128];
+    while (std::fgets(line, sizeof(line), pFile) != NULL) {
+        double time;
+        char letters[16];
+        Step step;
+        const int num = std::sscanf(line, "%lf %15s %f %f %f %f %f", &time,
+                                    letters, &step.x, &step.y, &step.acc[0],
+                                    &step.acc[1], &step.acc[2]);
+        if (num <= 0) {
+            continue; // Empty
+        }
+        if ((num != 4 && num != 7) || sStepNum == STEP_MAX) {
+            std::fprintf(stderr, "Cannot use the steps from here: %s\n", line);
+            break;
+        }
+        if (num == 4) {
+            step.acc[0] = 0.0f;
+            step.acc[1] = -1.0f; // Lies flat
+            step.acc[2] = 0.0f;
+        }
         step.time = static_cast<OSTime>(time * OS_TIME_SPEED);
         step.buttons = GetButtons(letters);
         sSteps[sStepNum++] = step;
@@ -128,12 +143,22 @@ void Play() {
     const OSTime now = OSGetTime();
     if (sStart == 0) {
         sStart = now;
-        PortAuroraSetRemote(0, 0.0f, 0.0f);
     }
     while (sStepNext < sStepNum && now - sStart >= sSteps[sStepNext].time) {
-        const Step& rStep = sSteps[sStepNext++];
-        PortAuroraSetRemote(rStep.buttons, rStep.x, rStep.y);
+        sStepNext++;
     }
+    static const Step FIRST = {0, 0, 0.0f, 0.0f, {0.0f, -1.0f, 0.0f}};
+    const Step& rStep = sStepNext == 0 ? FIRST : sSteps[sStepNext - 1];
+    f32 acc[3] = {rStep.acc[0], rStep.acc[1], rStep.acc[2]};
+    if (sStepNext < sStepNum) {
+        const Step& rNext = sSteps[sStepNext];
+        const f32 part = static_cast<f32>(now - sStart - rStep.time) /
+                         static_cast<f32>(rNext.time - rStep.time);
+        for (int i = 0; i < 3; i++) {
+            acc[i] += (rNext.acc[i] - acc[i]) * part;
+        }
+    }
+    PortAuroraSetRemote(rStep.buttons, rStep.x, rStep.y, acc);
 }
 
 } // namespace

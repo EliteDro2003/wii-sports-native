@@ -69,7 +69,8 @@ void PortAuroraPublish(void);
  * @param x Pointer, from -1 (left) to 1. Anything else is outside of the screen
  * @param y Pointer, from -1 (top) to 1
  */
-void PortAuroraSetRemote(unsigned int buttons, float x, float y);
+void PortAuroraSetRemote(unsigned int buttons, float x, float y,
+                         const float acc[3]);
 
 #ifdef __cplusplus
 }
