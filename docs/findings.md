@@ -81,7 +81,7 @@ The first link also found six wrong declarations and two double definitions. The
 - `RPBowLane.cpp` called `RPBowDebugRecord::addEvent` by the name that the Wii compiler gave it. It is a normal call now.
 - The destructors of `RPUtlVec3` and `RPSportsUtlModel` are defined once.
 
-Of the 739 files in the other folders (with `src/main.cpp`), MSVC compiles 724 as 32-bit and 702 as 64-bit. The main reasons for the rest are pointers stored in 32 bits (only as 64-bit), PowerPC assembly in `nw4r/g3d`, and the two missing data files.
+Of the 736 other files in the build (with `src/main.cpp`), MSVC compiles 721 as 32-bit and 699 as 64-bit. The main reasons for the rest are pointers stored in 32 bits (only as 64-bit), PowerPC assembly in `nw4r/g3d`, and the two missing data files.
 
 ## Linking the whole source, 2026-12-25
 
