@@ -1,0 +1,24 @@
+#ifndef PORT_INTERRUPT_H
+#define PORT_INTERRUPT_H
+#include <types.h>
+
+/**
+ * @brief Work that arrives from outside of the game, like an interrupt
+ * @details Only one thread of the game runs at a time, see
+ * src/port/PortThread.cpp. Threads of other libraries must not call functions
+ * of the game or of the OS. They hand the work over here, for example when the
+ * disc or the screen is done.
+ */
+
+typedef void (*PortInterruptFunc)(void* pArg);
+
+/**
+ * @brief Runs a function between two OS calls of the game
+ * @details The function runs with interrupts disabled and cannot wait. It can
+ * wake threads and send messages. Calls run in the order in which they arrive.
+ *
+ * Can be called from any thread.
+ */
+void PortInterruptPost(PortInterruptFunc pFunc, void* pArg);
+
+#endif

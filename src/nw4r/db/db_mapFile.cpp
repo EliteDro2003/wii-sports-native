@@ -133,7 +133,8 @@ static u8 GetCharOnDvd_(const u8* pBuffer) {
                                DVD_PRIO_MEDIUM);
 
         while (DVDGetCommandBlockStatus(&sFileInfo.block) != DVD_STATE_IDLE) {
-            ;
+            // Interrupts only run inside of OS functions on the PC
+            OSYieldThread();
         }
 
         OSRestoreInterrupts(enabled);

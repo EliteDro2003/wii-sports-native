@@ -59,7 +59,8 @@ void SoundSystem::InitSoundSystem(const SoundSystemParam& rParam, void* pWork,
 
     SCInit();
     while (SCCheckStatus() == SC_STATUS_BUSY) {
-        ;
+        // Interrupts only run inside of OS functions on the PC
+        OSYieldThread();
     }
 
     switch (SCGetSoundMode()) {
@@ -151,6 +152,9 @@ void SoundSystem::WaitForResetReady() {
         if (OS_TICKS_TO_SEC(OSGetTick() - start) > 0) {
             break;
         }
+
+        // Interrupts only run inside of OS functions on the PC
+        OSYieldThread();
     }
 }
 

@@ -83,13 +83,13 @@ What follows from this:
 ## Good news
 
 - KPAD and WPAD exist, although the README of Aurora does not say so. `KPADStatus` and `WPADInfo` have the same layout as ours. Pointer, acceleration and buttons come from the mouse, the keyboard or a gamepad, and the port can set pointer and acceleration itself (`aurora/wpad.h`). The speaker of the remote does not work.
-- The 10 DVD functions are there, and Aurora reads disc images. The callbacks run on another thread, so they need the same locks that `OSDisableInterrupts` gave on the Wii.
+- The 10 DVD functions are there, and Aurora reads disc images. The callbacks run on another thread, so they have to go through `PortInterruptPost` (`port/PortInterrupt.h`).
 - 657 of 661 shared constants have the same value. Of the four others, the source uses only `OS_ERROR_MAX`.
 - 180 of the 209 functions with the same name have the same parameters. The other 29 mostly differ in names of types.
 
 ## Recommendation
 
-Use Aurora for GX, DVD, KPAD, WPAD, the matrix functions and the clock. Write threads and mutexes first, because almost everything needs them. Start sound with silent functions.
+Use Aurora for GX, DVD, KPAD, WPAD, the matrix functions and the clock. Threads and mutexes are done (`src/port/PortThread.cpp`). Start sound with silent functions.
 
 ## All names
 

@@ -39,7 +39,7 @@ typedef struct OSThread {
     s32 suspend;                 // at 0x2CC
     s32 priority;                // at 0x2D0
     s32 base;                    // at 0x2D4
-    u32 val;                     // at 0x2D8
+    void* val;                   // at 0x2D8
     OSThreadQueue* queue;        // at 0x2DC
     struct OSThread* next;       // at 0x2E0
     struct OSThread* prev;       // at 0x2E4

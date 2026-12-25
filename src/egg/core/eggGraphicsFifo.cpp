@@ -29,7 +29,8 @@ GraphicsFifo* GraphicsFifo::create(u32 size, Heap* heap) {
 
 GraphicsFifo::~GraphicsFifo() {
     while (isGPActive()) {
-        ;
+        // Interrupts only run inside of OS functions on the PC
+        OSYieldThread();
     }
 
     Heap::free(mBufBase, NULL);
