@@ -31,7 +31,7 @@ These tests use synthetic data in the byte order of the PC. No real game file ha
 | `s32` next to `int` as different overloads | They are the same type now | Keep one of them |
 | MSVC without `/Zc:__cplusplus` | `lang.h` takes it for C++98 and redefines `noexcept` | Add the option |
 | MSVC with `ALIGN` and `DECL_WEAK` | They use `__attribute__` | Not solved. Clang accepts them |
-| MSVC with `(GXColor){...}` | This is C, not C++ | Write `GXColor{...}`. Done in `g3d_rescommon.h` and `eggPostEffectBlur.h`. Still in 20 C++ files |
+| MSVC with `(GXColor){...}` | This is C, not C++ | Write `GXColor{...}`. Done in `g3d_rescommon.h` and `eggPostEffectBlur.h`. Still in `RPSportsWipeText3D.h` (`GetWhite`), which stops the three Bowling game flows with error C4576, and in 20 C++ files |
 | `RPGolKCol.cpp` as 64-bit | Golf has its own copy of the collision loader, with pointers in 32 bits | Open. Do it like `RPUtlKclHeader::Set` |
 
 ## Compiles, but would crash or misbehave
@@ -53,7 +53,6 @@ The compile check cannot find these. They come from code that assumes the object
 | `RPBowNPC.cpp`, `RPBowPin.cpp`, `RPBowPlayer.cpp` (`RPBowSoundView`) and `RPBowSequenceChallenge.cpp` (`RPBowLaneSound`) | Called the sound object through numbered vtable slots, behind `0x78` bytes of padding | Fixed. They call `set3DPosition` (slot `0x48`) and `startSound` (slot `0x60`). The slots were compared with the original vtable. Not run yet |
 | `RPBowLane.cpp`, pin and ball | Read and wrote both at fixed offsets. The replay copied the pins through a struct with 4-byte pointers. The debug recorder read the ball the same way | Fixed. They use `PinPhysicsBody` and public functions of `RPSportsUtlModelRigid` |
 | `RPBowLaneGetStandingPins` | Returned `RPBowPinBits`, but the callers declare `PinStatus`. MSVC puts the return type into the symbol name | Fixed. It returns `PinStatus`, and `RPBowPinBits` is gone. The MSVC symbols of the function and its four callers match |
-| `RPSportsWipeText3D.h`, `GetWhite` | `(GXColor){...}` is not standard C++. MSVC stops with error C4576 | Open. `GXColor{...}` compiles |
 | `RPUtlDohCollision.cpp`, `RPUtlKclOwner` | Expects a pointer at offset `0x44` of another object | Open |
 | `RPBowLaneCollision.h`, `RPBowPinHitState` and `RPBowBallView` | Described the pin and the ball with fixed padding | Fixed. Both are gone |
 | `ef_res_emitter.h`, `EmitterResource` | File struct with a `char*`, so its size changes on 64-bit | Open |
