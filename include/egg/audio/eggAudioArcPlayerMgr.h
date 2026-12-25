@@ -63,9 +63,6 @@ public:
     virtual bool startSound(nw4r::snd::SoundHandle* pHandle, u32 id) {
         return mPlayer->StartSound(pHandle, id);
     } // at 0x38
-    virtual bool startSound(nw4r::snd::SoundHandle* pHandle, unsigned int id) {
-        return mPlayer->StartSound(pHandle, id);
-    } // at 0x3C
     virtual bool startSound(nw4r::snd::SoundHandle* pHandle,
                             const char* pName) {
 
@@ -81,10 +78,6 @@ public:
         return mPlayer->PrepareSound(pHandle, id);
     } // at 0x44
     virtual bool prepareSound(nw4r::snd::SoundHandle* pHandle,
-                              unsigned int id) {
-        return mPlayer->PrepareSound(pHandle, id);
-    } // at 0x48
-    virtual bool prepareSound(nw4r::snd::SoundHandle* pHandle,
                               const char* pName) {
         u32 id = nw4r::snd::SoundArchive::INVALID_ID;
         if (mArchive != NULL) {
@@ -97,9 +90,6 @@ public:
     virtual bool holdSound(nw4r::snd::SoundHandle* pHandle, u32 id) {
         return mPlayer->HoldSound(pHandle, id);
     } // at 0x50
-    virtual bool holdSound(nw4r::snd::SoundHandle* pHandle, unsigned int id) {
-        return mPlayer->HoldSound(pHandle, id);
-    } // at 0x54
     virtual bool holdSound(nw4r::snd::SoundHandle* pHandle, const char* pName) {
         u32 id = nw4r::snd::SoundArchive::INVALID_ID;
         if (mArchive != NULL) {

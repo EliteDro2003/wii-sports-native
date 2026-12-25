@@ -8,7 +8,8 @@
 
 struct RPBowChallengeScoreView;
 struct RPBowObstacleMgr;
-struct RPBowSequenceAim;
+class RPBowAccAnalyzer;
+class RPBowAim;
 class RPBowSequenceActor;
 struct RPBowSequenceControllers;
 struct RPBowSequenceUi;
@@ -78,9 +79,9 @@ public:
     RPBowPlayer* pPlayer;                   // at 0xC
     RPBowCamera* pCamera;                   // at 0x10
     RPBowChallengeScoreView* pScore;        // at 0x14
-    RPBowSequenceAim* pAim;                 // at 0x18
+    RPBowAim* pAim;                 // at 0x18
     RPBowLaneChallenge* pLane;              // at 0x1C
-    void* pSwing;                           // at 0x20, an RPBowAccAnalyzer
+    RPBowAccAnalyzer* pSwing;              // at 0x20
     RPBowObstacleMgr* pObstacleMgr;         // at 0x24
     RPBowSequenceControllers* pControllers; // at 0x28
     RPSportsBaseScene* pScene;              // at 0x2C

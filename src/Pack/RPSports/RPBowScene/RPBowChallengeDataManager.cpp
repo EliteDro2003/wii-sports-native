@@ -11,42 +11,6 @@
 // Obstacles with a smaller scale are not used
 static const f32 MIN_SCALE = 0.000001f;
 
-// The parts of an ObstacleInstance. The gap at 0x424 is the vtable pointer of
-// its PhysicsBody.
-// MATCH: copying ObstacleInstance itself gives other code.
-struct RPBowObstacleBlockA {
-    u32 words[0x108];
-};
-
-struct RPBowObstacleBlockB {
-    u32 words[0x3D];
-};
-
-// A word that the copy skips: its assignment does nothing
-struct RPBowObstacleGap {
-    u32 unused;
-
-    RPBowObstacleGap& operator=(const RPBowObstacleGap&) {
-        return *this;
-    }
-};
-
-// An ObstacleInstance as a record to copy
-struct RPBowObstacleRecord {
-    u8 active;                    // at 0x0
-    RPBowObstacleBlockA blockA;   // at 0x4
-    RPBowObstacleGap gap;         // at 0x424 (not copied)
-    RPBowObstacleBlockB blockB;   // at 0x428
-    u8 bodyFlags;                 // at 0x51C
-    f32 baseScale;                // at 0x520
-};
-
-// The start of RPBowChallengeDataManager, with the records
-struct RPBowObstacleRecordStore {
-    RPBowObstacleRecord* pWork;  // at 0x0
-    RPBowObstacleRecord* pSaved; // at 0x4
-};
-
 // The manager with the flag that asks for a rebuild of the lane
 struct RPBowObstacleMgr : public RPBowChallengeDataManager {
     bool needsReset; // at 0x14 (RPBowSequenceChallenge clears it, no code that
@@ -61,6 +25,8 @@ struct RPBowObstacleFile {
     int stageNum;     // at 0x30
     u8 _34[0x10];
 };
+static_assert(sizeof(RPBowObstacleFile) == 0x44 && sizeof(ObstacleSet) == 0x150,
+              "The layout of the file is fixed");
 
 extern "C" {
 
@@ -70,10 +36,10 @@ extern "C" {
 void RPBowChallengeDataManagerSetFile(RPBowObstacleMgr* pMgr,
                                       RPBowObstacleFile* pFile) {
     pMgr->pFile = pFile;
-    pMgr->unkPtr_0xC = reinterpret_cast<void*>(pFile->unkOffset +
-                                               reinterpret_cast<u32>(pFile));
-    pMgr->stages = reinterpret_cast<ObstacleSet*>(
-        pFile->stagesOffset + reinterpret_cast<u32>(pFile));
+    u8* pBase = reinterpret_cast<u8*>(pFile);
+    pMgr->unkPtr_0xC = pBase + pFile->unkOffset;
+    pMgr->stages =
+        reinterpret_cast<ObstacleSet*>(pBase + pFile->stagesOffset);
     pMgr->needsReset = false;
 
     pMgr->obstacles =
@@ -91,16 +57,16 @@ void RPBowChallengeDataManagerSetFile(RPBowObstacleMgr* pMgr,
  *
  * There is only one copy. Every replay frame that the lane saves replaces it.
  */
-void RPBowChallengeDataManagerSaveObstacles(RPBowObstacleRecordStore* pStore) {
+void RPBowChallengeDataManagerSaveObstacles(RPBowChallengeDataManager* pMgr) {
     for (int i = 0; i < RPBowChallengeDataManager::OBSTACLE_MAX; i++) {
-        pStore->pSaved[i] = pStore->pWork[i];
+        pMgr->savedObstacles[i] = pMgr->obstacles[i];
     }
 }
 
 void RPBowChallengeDataManagerRestoreObstacles(
-    RPBowObstacleRecordStore* pStore) {
+    RPBowChallengeDataManager* pMgr) {
     for (int i = 0; i < RPBowChallengeDataManager::OBSTACLE_MAX; i++) {
-        pStore->pWork[i] = pStore->pSaved[i];
+        pMgr->obstacles[i] = pMgr->savedObstacles[i];
     }
 }
 

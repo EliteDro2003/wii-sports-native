@@ -54,9 +54,6 @@ public:
         return RPSndUtility::getPlayer()->GetSoundArchive().GetSoundLabelString(
             id + offset);
     }
-    virtual u32 getSoundId(unsigned int id, int offset) { // at 0xD8
-        return getSoundId(static_cast<u32>(id), offset);
-    }
 };
 
 //! Shorthand for default specialization

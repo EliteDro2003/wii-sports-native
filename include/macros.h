@@ -46,11 +46,12 @@
 // Round up value
 #define ROUND_UP(x, align) (((x) + (align) - 1) & (-(align)))
 #define ROUND_UP_PTR(x, align)                                                 \
-    ((void*)((((u32)(x)) + (align) - 1) & (~((align) - 1))))
+    ((void*)(((uintptr_t)(x) + (align) - 1) & ~((uintptr_t)(align) - 1)))
 
 // Round down value
 #define ROUND_DOWN(x, align) ((x) & (-(align)))
-#define ROUND_DOWN_PTR(x, align) ((void*)(((u32)(x)) & (~((align) - 1))))
+#define ROUND_DOWN_PTR(x, align)                                               \
+    ((void*)((uintptr_t)(x) & ~((uintptr_t)(align) - 1)))
 
 // Distance between pointers
 #define PTR_DISTANCE(start, end) ((u8*)(end) - (u8*)(start))
@@ -87,10 +88,11 @@
 #define ALIGN(x) __attribute__((aligned(x)))
 
 // Place a symbol in a specific ELF section
-#define DECL_SECTION(x) __declspec(section x)
+// (the PC has no use for the sections of the Wii executable)
+#define DECL_SECTION(x)
 
 // Give a symbol weak linkage
-#define DECL_WEAK __declspec(weak)
+#define DECL_WEAK __attribute__((weak))
 
 /******************************************************************************
  *

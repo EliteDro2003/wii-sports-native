@@ -6,6 +6,7 @@
 #include <Pack/RPAudio/RPSndObject.h>
 #include <Pack/RPSports/RPBowScene/RPBowBallModel.h>
 #include <Pack/RPSports/RPBowScene/RPBowCamera.h>
+#include <Pack/RPSports/RPBowScene/RPBowCtrl.h>
 #include <Pack/RPSports/RPBowScene/RPBowLane.h>
 #include <Pack/RPSports/RPBowScene/RPBowObjManager.h>
 #include <Pack/RPSports/RPBowScene/RPBowPhysics.h>
@@ -203,39 +204,6 @@ struct RPBowSequenceControllers {
 };
 
 /**
- * @brief The aim of the current player, as the game flows use it
- * @details The same memory as RPBowAimState in RPBowCtrl.cpp. RPBowScene owns
- * it.
- */
-struct RPBowSequenceAim {
-    u8 _00[0x4E8];
-    f32 startZ;        // at 0x4E8, Z of the player
-    f32 rotation;      // at 0x4EC, in radians, positive to the right
-    f32 position;      // at 0x4F0, X of the player
-    int turnMode;      // at 0x4F4, the D-pad turns (1) or moves (0)
-    u8 isSwingStarted; // at 0x4F8, B was pressed, no more aiming
-    u8 isThrown;       // at 0x4F9, also after a failed throw
-    u8 isMisthrown;    // at 0x4FA, thrown backward or dropped
-    u8 _4FB[0x11];
-    u8 isZoomed; // at 0x50C, aims with a closer view of the pins
-
-    void SetPose(f32 pos, f32 rot) {
-        position = pos;
-        rotation = rot;
-    }
-
-    f32 GetPosition() const {
-        return position;
-    }
-    f32 GetRotation() const {
-        return rotation;
-    }
-    u8 IsZoomed() const {
-        return isZoomed;
-    }
-};
-
-/**
  * @brief The fields of RPBowCamera that the game flows write
  * @details RPBowCamera has them in ctSub, except the last one.
  */
@@ -275,10 +243,6 @@ static inline RPBowBallModel* GetBall(RPBowObjManager* pObjMgr, int idx) {
 }
 
 extern "C" {
-void RPBowCtrlUpdateAim(RPBowSequenceAim* pAim, BOOL checkLane, f32 moveLimit,
-                        f32 turnLimit);
-void RPBowCtrlUpdateSwing(RPBowSequenceAim* pAim);
-bool RPBowCtrlIsReady(RPBowSequenceAim* pAim);
 f32 RPBowRemoteGetSkillLevel(RPBowSequenceControllers* pCtrl);
 bool RPBowRemoteIsHoldB(RPBowSequenceControllers* pCtrl);
 bool RPBowRemoteIsHoldUp(RPBowSequenceControllers* pCtrl);

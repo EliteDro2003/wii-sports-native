@@ -1,0 +1,63 @@
+# Findings
+
+What works and what does not in the native version, with the evidence. Update it whenever something is tried. [HANDOFF.md](../HANDOFF.md) has the current state and the next steps.
+
+"Compiles" means that `tools/clang_check.py` finds no errors. It does not mean that the code links or behaves correctly.
+
+## Works
+
+| What | Evidence |
+| --- | --- |
+| `RPUtility` and Bowling compile as 32-bit and 64-bit | Check, 99 of 99 files each, 2026-12-24 |
+| Plain C++ in place of the assembly in the shared headers: vectors, `FAbs`, `FInv`, `FSelect`, conversions between floats and integers | Test program built with MSVC, 32-bit and 64-bit |
+| Pointer helpers (`RoundUp`, `ROUND_UP_PTR`, `AddOffsetToPtr`, `ComparePtr`) with addresses above 4 GB | Same test program |
+| `u32` and `s32` as `unsigned int` and `int` | Compiles. The sound overloads that became duplicates were compared before they were removed |
+| Collision files (KCL): the loaders of `RPUtility` and Bowling keep the file as it is and make a separate header with pointers | Test with one synthetic triangle, with MSVC. 32-bit, and 64-bit with the data above 4 GB: hits, misses, depth, attribute. The file does not change |
+| Map data: `RPUtlMapData` keeps the offsets and indices of the file | Same test, with three synthetic objects |
+| Obstacles of Bowling: loading the file, and saving and restoring for the replay | Same test. The copy is a normal C++ assignment now |
+| MSVC compiles the five loader units, with `__attribute__` defined away and the folders of `include/revolution/BTE` as include folders | Same test |
+| `RPBowCtrl.cpp`: start values, reset, aim limits, swing, throw, spin, and its calls to the sound object | Test with the real file, MSVC, 32-bit and 64-bit. The remote, the swing analyzer, the lane and the start of sounds were stubs. The aim was not turned |
+
+These tests use synthetic data in the byte order of the PC. No real game file has been loaded yet. The test programs are not in the repository.
+
+## Does not work
+
+| What | Why | What to do |
+| --- | --- | --- |
+| A cast to silence "pointer stored in 32 bits" | The pointer does not fit in the 4-byte field of the file | Keep the offset in the file. Put pointers in a separate struct |
+| The original `include/decomp/compat.h` with Clang | It turned intrinsics into `0` and removed assembly, so broken code compiled | Replaced |
+| The Wii's physical address helpers (`OSPhysicalToCached` and others) | The PC has no such addresses | Removed. `snd_AxVoice.cpp` and `g3d_resshp.cpp` still need a replacement |
+| `s32` next to `int` as different overloads | They are the same type now | Keep one of them |
+| MSVC without `/Zc:__cplusplus` | `lang.h` takes it for C++98 and redefines `noexcept` | Add the option |
+| MSVC with `ALIGN` and `DECL_WEAK` | They use `__attribute__` | Not solved. Clang accepts them |
+| MSVC with `(GXColor){...}` | This is C, not C++ | Write `GXColor{...}`. Done in `g3d_rescommon.h` and `eggPostEffectBlur.h`. Still in 20 C++ files |
+| `RPGolKCol.cpp` as 64-bit | Golf has its own copy of the collision loader, with pointers in 32 bits | Open. Do it like `RPUtlKclHeader::Set` |
+
+## Compiles, but would crash or misbehave
+
+The compile check cannot find these. They come from code that assumes the object layout of the Wii.
+
+| Where | Problem | State |
+| --- | --- | --- |
+| Bowling collision mesh | `BvhEntryHeader` and the struct in `RPBowKCol.cpp` described the same memory with different sizes. The loader would write past the end on 64-bit | Fixed, one type |
+| Bowling collision contacts | The same with `RPBowWallContact`, which had no room for a 64-bit pointer | Fixed, one type |
+| `RPBowChallengeDataManager.cpp` | Copied obstacles through a record with a 4-byte gap for the vtable pointer | Fixed |
+| `RPBowCtrl.cpp`, sounds | Called them through numbered vtable slots, and reached a private handle at offset `0x928` | Fixed. It calls `startSound`, `set3DPosition` and `startSystemSeWithRemote` |
+| The aim state of Bowling | `RPBowCtrl.cpp`, `RPBowScene.cpp` and the game flows each had their own layout. On 64-bit the scene allocated too little memory, and clearing the values overwrote half of the vtable pointer | Fixed, one type in `RPBowCtrl.h` |
+| `RPBowCtrlReset` | The game flows declared the last two arguments the other way round. This works on PowerPC, where floats and integers use separate registers, but not on the PC | Fixed, one prototype |
+| `RPBowLaneIsPathLeftOfPins` | Returns `bool`, but `RPBowCtrl.cpp` declared `int`. The upper bits are undefined on the PC | Fixed |
+| `extern "C"` functions in general | Each file declares them itself. The linker does not notice different arguments or return types | Open. Move the prototypes to shared headers |
+| `RPBowSequenceCommon.h`, `RPBowSequenceCamera` | The game flows write to the camera at fixed offsets. A pointer at `0x178` comes first, so they are wrong on 64-bit | Open |
+| `RPBowLane.cpp`, `RPBowSoundObject` | Has its own copies of this class and of `TRPSndStopObject`, without two virtual functions. Two different classes with one name | Open |
+| `RPUtlDohCollision.cpp`, `RPUtlKclOwner` | Expects a pointer at offset `0x44` of another object | Open |
+| `RPBowLaneCollision.h`, `RPBowPinHitState` and `RPBowBallView` | Describe the pin and the ball with fixed padding | Open |
+| `ef_res_emitter.h`, `EmitterResource` | File struct with a `char*`, so its size changes on 64-bit | Open |
+| All loaders | Game data is big-endian and is read in place | Open |
+
+To find candidates in Bowling and `RPUtility`: `git grep -nE "u8 _[0-9A-F]+\[0x"`.
+
+## Not tried yet
+
+- Compiling the rest of `src/Pack`, `src/nw4r` and `src/egg`
+- Linking anything
+- Running any game code with real game data

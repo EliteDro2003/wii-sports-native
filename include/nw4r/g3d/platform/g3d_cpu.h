@@ -41,24 +41,12 @@ inline f32 U16_0ToF32(const u16* pPtr) {
  * Convert from S16
  *
  ******************************************************************************/
-inline f32 S7_8ToF32(register const s16* pPtr) {
-    register f32 f;
-
-    ASM (
-        psq_l f, 0(pPtr), 1, 7
-    )
-
-    return f;
+inline f32 S7_8ToF32(const s16* pPtr) {
+    return *pPtr * (1.0f / 256.0f);
 }
 
-inline f32 S10_5ToF32(register const s16* pPtr) {
-    register f32 f;
-
-    ASM (
-        psq_l f, 0(pPtr), 1, 6
-    )
-
-    return f;
+inline f32 S10_5ToF32(const s16* pPtr) {
+    return *pPtr * (1.0f / 32.0f);
 }
 
 /******************************************************************************
@@ -72,15 +60,8 @@ inline u8 F32ToU8_0(f32 f) {
     return x;
 }
 
-inline s16 F32ToS10_5(register f32 f) {
-    s16 x;
-    register s16* pPtr = &x;
-
-    ASM (
-        psq_st f, 0(pPtr), 1, 6
-    )
-
-    return x;
+inline s16 F32ToS10_5(f32 f) {
+    return __OSf32tos16(f * 32.0f);
 }
 
 /******************************************************************************

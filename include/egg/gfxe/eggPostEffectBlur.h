@@ -11,7 +11,7 @@ public:
     struct BlurData {
         void reset() {
             BYTE_0x0 = 0x10;
-            mColor = (GXColor){215, 215, 215, 215};
+            mColor = GXColor{215, 215, 215, 215};
             FLOAT_0x8 = 0.0f;
             mRadius = 1.0f;
             WORD_0x10 = 0;

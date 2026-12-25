@@ -125,16 +125,6 @@ void RPBowPlayerCalc(RPBowPlayer* pPlayer, f32 alpha, int);
 nw4r::math::MTX34 RPBowPlayerGetBallMtx(const RPBowPlayer* pPlayer);
 nw4r::math::VEC3 RPBowPlayerGetWalkPos(const RPBowPlayer* pPlayer);
 
-// RPBowCtrl.cpp
-// MATCH: RPBowCtrlReset has the last two parameters the other way round. The
-// registers are the same, but the caller must load the flag first
-void RPBowCtrlReset(RPBowSequenceAim* pAim,
-                    RPBowSequenceControllers* pControllers, void* pSwing,
-                    RPBowLane* pLane, RPBowPlayer* pPlayer, u8 isRightHanded,
-                    f32 center);
-void RPBowCtrlDrawDebug(RPBowSequenceAim* pAim);
-// Empty
-void fn_80320EF8(RPBowSequenceAim* pAim);
 
 // RPBowDirector.cpp
 void RPBowDirectorReset(RPBowSequenceUi* pUi);
@@ -226,8 +216,8 @@ void RPBowSequenceStandardInit(
     RPBowSequenceStandard* pSeq, RPSportsBaseScene* pScene,
     RPBowSequenceControllers* pControllers, RPBowObjManager* pObjMgr,
     RPBowSequenceUi* pUi, RPBowPlayer* pPlayer, RPBowCamera* pCamera,
-    RPBowGameScore* pScore, RPBowSequenceAim* pAim, RPBowLaneManager* pLanes,
-    void* pSwing, RPBowNPCManager* pNpcs) {
+    RPBowGameScore* pScore, RPBowAim* pAim, RPBowLaneManager* pLanes,
+    RPBowAccAnalyzer* pSwing, RPBowNPCManager* pNpcs) {
     pSeq->pObjMgr = pObjMgr;
     pSeq->pUi = pUi;
     pSeq->pPlayer = pPlayer;
@@ -284,8 +274,8 @@ void RPBowSequenceStandard::StartGame(int playerNum, u8 debugStop,
     pLanes->resetLanePinsAndAnimations();
     RPBowDirectorReset(pUi);
     RPBowDirectorSetStandardScore(pUi, pScene, this->pScore);
-    RPBowCtrlReset(pAim, pControllers, pSwing, pLanes->pLanes[0], pPlayer,
-                   *pIsRightHanded, 0.0f);
+    RPBowCtrlReset(pAim, pControllers, pSwing, pLanes->pLanes[0], pPlayer, 0.0f,
+                   *pIsRightHanded);
     pNpcs->linkNpcLanes(pLanes, pObjMgr);
     pCamera->resetCameraTransform();
     isDebugStop = debugStop;
@@ -330,7 +320,7 @@ void RPBowSequenceStandard::EndGame() {}
 BOOL RPBowSequenceStandard::Update() {
     // Set the values that the other parts need in every mode
     pPlayer->mThrow.mStartZ = gBowlingPhysicsData.playerZ;
-    pAim->startZ = gBowlingPhysicsData.playerZ;
+    pAim->work.startZ = gBowlingPhysicsData.playerZ;
     pLanes->setRemoteFlag(RPBowRemoteGetChannelFlag(pControllers));
     pUi->channelFlag = RPBowRemoteGetChannelFlag(pControllers);
     BOOL active = FALSE;
@@ -907,8 +897,9 @@ void RPBowSequenceStandardUpdateThrow(RPBowSequenceStandard* pSeq) {
         RPBowLane* pAimLane = pSeq->pLanes->pLanes[0];
         int player = pSeq->pScore->GetCurrentPlayer();
         RPBowCtrlReset(pSeq->pAim, pSeq->pControllers, pSeq->pSwing, pAimLane,
-                       pSeq->pPlayer, pSeq->pIsRightHanded[player], 0.0f);
-        pSeq->pAim->SetPose(pSeq->aimPosition, pSeq->aimRotation);
+                       pSeq->pPlayer, 0.0f,
+                       pSeq->pIsRightHanded[player]);
+        pSeq->pAim->work.SetPose(pSeq->aimPosition, pSeq->aimRotation);
         pSeq->pPlayer->ResetThrow(1, 0);
         pSeq->pLanes->pLanes[0]->SetPins(&pSeq->pScore->pins);
         // After a spare throw, the pin setter sets up ten new pins
@@ -939,17 +930,17 @@ void RPBowSequenceStandardUpdateThrow(RPBowSequenceStandard* pSeq) {
     // Aim, and tell the player, the camera and the layouts about it
     RPBowCtrlUpdateAim(pSeq->pAim, FALSE, -1.0f, -1.0f);
 
-    RPBowSequenceAim* pAim = pSeq->pAim;
-    pSeq->aimPosition = pAim->position;
-    pSeq->aimRotation = pAim->rotation;
-    pSeq->pPlayer->mThrow.mWalkAngle = pAim->rotation;
-    CamFields(pSeq->pCamera)->aimRotation = pSeq->pAim->rotation;
-    pSeq->pPlayer->mThrow.mStartX = pSeq->pAim->position;
-    CamFields(pSeq->pCamera)->aimPosition = pSeq->pAim->position;
-    CamFields(pSeq->pCamera)->isZoomed = pSeq->pAim->isZoomed;
-    pSeq->pUi->SetShowShortScore(pSeq->pAim->isZoomed == 0);
-    pSeq->pUi->SetShowPins(pSeq->pAim->isZoomed == 0);
-    pSeq->pUi->isAimZoomed = pSeq->pAim->isZoomed;
+    RPBowAim* pAim = pSeq->pAim;
+    pSeq->aimPosition = pAim->work.position;
+    pSeq->aimRotation = pAim->work.rotation;
+    pSeq->pPlayer->mThrow.mWalkAngle = pAim->work.rotation;
+    CamFields(pSeq->pCamera)->aimRotation = pSeq->pAim->work.rotation;
+    pSeq->pPlayer->mThrow.mStartX = pSeq->pAim->work.position;
+    CamFields(pSeq->pCamera)->aimPosition = pSeq->pAim->work.position;
+    CamFields(pSeq->pCamera)->isZoomed = pSeq->pAim->work.isZoomed;
+    pSeq->pUi->SetShowShortScore(pSeq->pAim->work.isZoomed == 0);
+    pSeq->pUi->SetShowPins(pSeq->pAim->work.isZoomed == 0);
+    pSeq->pUi->isAimZoomed = pSeq->pAim->work.isZoomed;
 
     if (pSeq->pCamera->GetPlayerAlpha() > 0.02f || pSeq->timer < 10) {
         RPBowPlayerCalc(pSeq->pPlayer, pSeq->pCamera->GetPlayerAlpha(), 0);
@@ -959,18 +950,18 @@ void RPBowSequenceStandardUpdateThrow(RPBowSequenceStandard* pSeq) {
     RPBowCtrlUpdateSwing(pSeq->pAim);
 
     pAim = pSeq->pAim;
-    if (pAim->isSwingStarted) {
+    if (pAim->work.isSwingStarted) {
         SetCamState(pSeq->pCamera, BOWLING_CAMERA_STATE_THROWING);
         pSeq->pUi->SetShowMoveExplain(0, 0);
         pSeq->pScene->SetPauseEnable(FALSE);
     } else {
-        pSeq->pUi->SetShowMoveExplain(1, pAim->turnMode == 1);
+        pSeq->pUi->SetShowMoveExplain(1, pAim->work.turnMode == 1);
     }
 
-    if (pSeq->pAim->isThrown) {
+    if (pSeq->pAim->work.isThrown) {
         pSeq->pUi->SetShowShortScore(0);
         pSeq->pUi->SetShowPins(0);
-        if (pSeq->pAim->isMisthrown) {
+        if (pSeq->pAim->work.isMisthrown) {
             SetCamFollow(pSeq->pCamera, IsThrownBack(pSeq));
             pSeq->ChangeMode(RPBowSequenceStandard::EMode_FailedThrow);
             pSeq->pScene->SetPauseEnable(TRUE);
@@ -995,26 +986,26 @@ void RPBowSequenceStandardUpdateThrow(RPBowSequenceStandard* pSeq) {
     }
 
     pAim = pSeq->pAim;
-    SetGuideAim(pGuide, pAim->GetPosition(), pAim->GetRotation(),
-                pAim->turnMode == 1, pAim->IsZoomed(), 0.0f, 6.8f);
+    SetGuideAim(pGuide, pAim->work.GetPosition(), pAim->work.GetRotation(),
+                pAim->work.turnMode == 1, pAim->work.IsZoomed(), 0.0f, 6.8f);
     // The header declares this flag as u8, but it is a bool
-    *reinterpret_cast<bool*>(&pGuide->mIsVisible) = !pSeq->pAim->isSwingStarted;
+    *reinterpret_cast<bool*>(&pGuide->mIsVisible) = !pSeq->pAim->work.isSwingStarted;
 
     // Show the guidance after a time without an input. For a player with a
     // skill level below 1, only the zoomed aim restarts the count
-    if (pSeq->pAim->isThrown) {
+    if (pSeq->pAim->work.isThrown) {
         pSeq->pUi->SetShowGuidance(0);
     } else {
         pSeq->idleCount++;
         pSeq->pUi->isSwingReady = RPBowCtrlIsReady(pSeq->pAim);
 
         if ((int)RPBowRemoteGetSkillLevel(pSeq->pControllers) == 0) {
-            if (pSeq->pAim->isZoomed) {
+            if (pSeq->pAim->work.isZoomed) {
                 pSeq->idleCount = 0;
             }
 
             if (pSeq->idleCount > GUIDANCE_DELAY_BEGINNER &&
-                !pSeq->pAim->isSwingStarted) {
+                !pSeq->pAim->work.isSwingStarted) {
                 pSeq->pUi->SetShowGuidance(1);
             } else {
                 pSeq->pUi->SetShowGuidance(0);

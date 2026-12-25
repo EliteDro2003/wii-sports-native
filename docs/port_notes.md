@@ -4,7 +4,7 @@ Facts and tasks for the native version. Most come from the notes of the decompil
 
 ## Where the source comes from
 
-`src/`, `include/` and `docs/code_map.md` are copies from [wii-sports-decompilation](https://github.com/EliteDro2003/wii-sports-decompilation) at commit `4c655feb` (24 December 2026). Nothing in them is changed yet, except links in the code map.
+`src/`, `include/` and `docs/code_map.md` are copies from [wii-sports-decompilation](https://github.com/EliteDro2003/wii-sports-decompilation) at commit `4c655feb` (24 December 2026). The shared headers are changed since then, see `HANDOFF.md`.
 
 | Copied | Left out, because the port replaces it |
 | --- | --- |

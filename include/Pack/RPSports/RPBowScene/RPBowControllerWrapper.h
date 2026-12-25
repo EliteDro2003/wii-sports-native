@@ -11,7 +11,7 @@
  * @brief The Wii Remote of the player whose turn it is
  *
  * RPBowRemote.cpp has the same struct under the name RPBowRemote, with the
- * functions. RPBowAimState in RPBowCtrl.cpp points to it. No file includes this
+ * functions. RPBowAim in RPBowCtrl.h points to it. No file includes this
  * header.
  */
 struct ControllerWrapper {

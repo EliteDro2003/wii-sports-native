@@ -59,8 +59,7 @@ void RPSysSystem::initialize() {
     pMem1Arena = ROUND_DOWN_PTR(pMem1Hi, 32);
     pMem2Arena = ROUND_DOWN_PTR(pMem2Hi, 32);
 
-    OSBootInfo* pBootInfo =
-        static_cast<OSBootInfo*>(OSPhysicalToCached(OS_PHYS_BOOT_INFO));
+    OSBootInfo* pBootInfo = &OS_BOOT_INFO;
 
     sConfigData.mCodeStart = pBootInfo;
     sConfigData.mCodeEnd = pMem1Lo;

@@ -36,7 +36,7 @@ public:
     void calculatePinTransforms(int index, f32 yOffset,
                                 nw4r::math::MTX34* pClipper,
                                 const nw4r::math::MTX34* pPinMtx,
-                                nw4r::math::MTX34* pIsThrowView);
+                                bool isThrowView);
     void hideExcessPins(int count);
 };
 

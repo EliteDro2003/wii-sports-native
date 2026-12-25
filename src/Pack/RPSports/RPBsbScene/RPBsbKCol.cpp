@@ -20,7 +20,7 @@ void RPBsbKCol::Create() {
  * @param pName File name
  */
 void RPBsbKCol::Load(const char* pName) {
-    RPUtlKclHeader* pFile = static_cast<RPUtlKclHeader*>(
+    RPUtlKclFile* pFile = static_cast<RPUtlKclFile*>(
         RPUtlResourceManager::instance()->GetFile(
             pName, RPUtlResourceManager::EArchive_GameStage));
     mpModel->Init(pFile);

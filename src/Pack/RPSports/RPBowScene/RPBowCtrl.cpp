@@ -1,4 +1,5 @@
 #include <Pack/RPSports/RPBowScene/RPBowAccAnalyzer.h>
+#include <Pack/RPSports/RPBowScene/RPBowCtrl.h>
 #include <Pack/RPSports/RPBowScene/RPBowLane.h>
 #include <Pack/RPSports/RPBowScene/RPBowPlayer.h>
 #include <Pack/RPSports/RPBowScene/RPBowResourceManager.h>
@@ -7,6 +8,7 @@
 
 #include <Pack/RPAudio/RPSndAudioMgr.h>
 #include <Pack/RPAudio/archive/rp_Bow_sound.h>
+#include <Pack/RPUtility/RPUtlLytBase.h>
 
 #include <cstdio>
 #include <cstring>
@@ -21,188 +23,14 @@
 //
 // MATCH: deferred inlining, so the functions are in reverse address order.
 
-/**
- * @brief Maps an input range onto an output range
- */
-struct RPBowRangeMap {
-    f32 inMin;  // at 0x0
-    f32 inMax;  // at 0x4
-    f32 outMin; // at 0x8
-    f32 outMax; // at 0xC
-};
-
-/**
- * @brief Spin rate for the angle of the arm at the release, in degrees
- */
-struct RPBowAngleMaps {
-    RPBowRangeMap negative; // at 0x0, arm above the horizontal in front
-    RPBowRangeMap positive; // at 0x10, arm below it or behind
-};
-
 extern "C" void RPBowAccAnalyzerResetThrow(RPBowAccAnalyzer* pSwing);
 extern "C" void RPBowRemoteResetHoldB(void* pController);
 
-/**
- * @brief The RPBowSoundObject of the aim state, with the functions used here
- * @details Its vtable pointer is at 0x78, after the data of its first base.
- */
-class RPBowAimSeObject {
-public:
-    u8 _00[0x78];
-
-    virtual void Slot08() = 0;
-    virtual void Slot0C() = 0;
-    virtual void Slot10() = 0;
-    virtual void Slot14() = 0;
-    virtual void Slot18() = 0;
-    virtual void Slot1C() = 0;
-    virtual void Slot20() = 0;
-    virtual void Slot24() = 0;
-    virtual void Slot28() = 0;
-    virtual void Slot2C() = 0;
-    virtual void Slot30() = 0;
-    virtual void Slot34() = 0;
-    virtual void Slot38() = 0;
-    virtual void Slot3C() = 0;
-    virtual void Slot40() = 0;
-    virtual void Slot44() = 0;
-    virtual void SetPosition(const nw4r::math::VEC3& rPos) = 0; // at 0x48
-    virtual void Slot4C() = 0;
-    virtual void Slot50() = 0;
-    virtual void Slot54() = 0;
-    virtual void Slot58() = 0;
-    virtual void Slot5C() = 0;
-    // startSound with an unsigned int ID
-    virtual void StartSe(u32 id, int actor) = 0; // at 0x60
-
-    u8 _7C[0x4];
-    u32 playerFlag; // at 0x80, remotes for the sounds
-};
-
-/**
- * @brief The RPBowPlayer of the aim state, with the members set here
- */
-struct RPBowAimHolder {
-    u8 _00[0x38];
-    f32 armAngle;     // at 0x38, in radians
-    bool isBackswing; // at 0x3C, the arm does not swing forward yet
-    bool isReleased;  // at 0x3D
-
-    void SetSwing(f32 newArmAngle, bool newIsBackswing, bool newIsReleased) {
-        armAngle = newArmAngle;
-        isBackswing = newIsBackswing;
-        isReleased = newIsReleased;
-    }
-};
-
-/**
- * @brief The tuning values of the throw
- * @details RPBowCtrlInit sets them once. The offsets are those in the aim
- * state. This unit does not read the members with a field_ name.
- */
-struct RPBowAimParam {
-    // Launch angle of the ball, see CalcLaunchAngle
-    f32 launchFrontScale; // at 0x4
-    f32 launchOverAngle;  // at 0x8, in radians, arm past straight up
-    f32 launchBackScale;  // at 0xC
-
-    u8 _10[0x440];
-    f32 field_0x450; // at 0x450
-
-    // Aiming with the D-pad, per frame. Turns are in radians
-    f32 moveStep;     // at 0x454
-    f32 turnStep;     // at 0x458
-    f32 zoomMoveStep; // at 0x45C
-    f32 zoomTurnStep; // at 0x460
-
-    f32 sensitivity; // at 0x464, for RPBowRemoteSetAccParam
-    f32 maxAcc;      // at 0x468, in G, largest that counts on each axis
-    f32 moveLimit;   // at 0x46C, default distance from the center
-    f32 turnLimit;   // at 0x470, default, in radians
-    f32 field_0x474; // at 0x474
-    f32 minSpeed;    // at 0x478, in G. A slower swing drops the ball
-
-    //! Spin for each G of speed that a straight throw may keep
-    f32 straightSpinRatio; // at 0x47C
-
-    // The push that gives the ball its spin
-    nw4r::math::VEC3 spinOffset; // at 0x480, from the center, in ball radii
-    nw4r::math::VEC3 spinPush;   // at 0x48C
-
-    bool debugDraw;           // at 0x498
-    f32 field_0x49C;          // at 0x49C
-    f32 field_0x4A0;          // at 0x4A0
-    f32 field_0x4A4;          // at 0x4A4
-    f32 field_0x4A8;          // at 0x4A8
-    int areaFrames;           // at 0x4AC, frames of the areas (debug view)
-    f32 field_0x4B0;          // at 0x4B0
-    RPBowAngleMaps angleMaps; // at 0x4B4
-    f32 liftScale;            // at 0x4D4, for the vertical velocity
-    int zoomOutDelay;         // at 0x4D8, frames after the zoom without a swing
-    f32 straightSpinBlend;    // at 0x4DC, how much of the extra spin is lost
-    f32 edgeMargin;           // at 0x4E0, see checkLane in RPBowCtrlUpdateAim
-    f32 pinSideMargin;        // at 0x4E4, for passesLeftOfPin
-};
-
-/**
- * @brief The part of the aim state that is cleared before every throw
- */
-struct RPBowAimWork {
-    f32 startZ;          // at 0x4E8, Z of the player, set by the sequences
-    f32 rotation;        // at 0x4EC, in radians, positive to the right
-    f32 position;        // at 0x4F0, X of the player
-    int turnMode;        // at 0x4F4, the D-pad turns (1) or moves (0)
-    u8 isSwingStarted;   // at 0x4F8, B was pressed, no more aiming
-    u8 isThrown;         // at 0x4F9
-    u8 isMisthrown;      // at 0x4FA, thrown backward or dropped
-    u8 isSpinSet;        // at 0x4FB
-    u8 _4FC;
-    u8 isStraightSet;    // at 0x4FD, the test for a straight throw is done
-    bool isRightHanded;  // at 0x4FE
-    u8 _4FF;
-    f32 center;          // at 0x500, X of the middle of the lane
-    int judge;           // at 0x504, only the debug view reads it, never set
-    int passesLeftOfPin; // at 0x508, the ball's path is left of the front pin
-    bool isZoomed;       // at 0x50C, aims with a closer view of the pins
-    u8 _50D[0x3];
-    int zoomOutFrame;    // at 0x510, frames since the zoomed aim ended
-    u8 isAtLimit;        // at 0x514, the last move went past a limit
-    u8 isAngleValid;     // at 0x515, the arm came forward in a usable range
-    u8 _516[0x2];
-};
-
-/**
- * @brief The aim and the throw of the current player
- * @details RPBowScene owns the only one, as RPBowAim. The sequences see it as
- * RPBowSequenceAim and update it while a player aims and throws.
- */
-struct RPBowAimState {
-    u8 _00[0x4];
-    RPBowAimParam param;           // at 0x4
-    RPBowAimWork work;             // at 0x4E8
-    RPBowAccAnalyzer* pSwing;      // at 0x518
-    RPBowLane* pLane;              // at 0x51C
-    RPBowAimHolder* pHolder;       // at 0x520
-    void* pController;             // at 0x524
-    u8 _528[0x4];
-    RPBowSequenceActor* pSePlayer; // at 0x52C
-    RPBowAimSeObject* pSeObject;   // at 0x530
-    f32 field_0x534;               // at 0x534, not read
-};
-
 extern "C" u32 RPBowRemoteGetChannelFlag(void* pController);
 
-// Plays a system sound through the remote speakers.
-// MATCH: the "unsigned int" startSound with the private system handle
-// (mHandleSystemSe), so the handle is reached by its offset.
-static inline void StartAimSe(unsigned int id, u32 playerFlag) {
-    RPSndAudioMgr* pMgr = RPSndAudioMgr::GetInstance();
-    nw4r::snd::SoundHandle* pHandle =
-        reinterpret_cast<nw4r::snd::SoundHandle*>(
-            reinterpret_cast<u8*>(pMgr) + 0x928);
-    if (pMgr->startSound(pHandle, id)) {
-        pMgr->setRemote(playerFlag);
-    }
+// Plays a system sound through the remote speakers
+static inline void StartAimSe(u32 id, u32 playerFlag) {
+    RPSndAudioMgr::GetInstance()->startSystemSeWithRemote(id, playerFlag);
 }
 
 extern "C" bool RPBowRemoteIsTriggerAimMode(void* pController);
@@ -212,10 +40,10 @@ extern "C" bool RPBowRemoteIsTriggerUp(void* pController);
 extern "C" bool RPBowRemoteIsTriggerB(void* pController);
 extern "C" bool RPBowRemoteIsHoldB(void* pController);
 
-extern "C" int RPBowLaneIsPathLeftOfPins(RPBowLane* pLane,
-                                         const nw4r::math::VEC3* pPos,
-                                         const nw4r::math::VEC3* pDir,
-                                         f32 offset);
+extern "C" bool RPBowLaneIsPathLeftOfPins(RPBowLane* pLane,
+                                          const nw4r::math::VEC3* pPos,
+                                          const nw4r::math::VEC3* pDir,
+                                          f32 offset);
 extern "C" void RPBowRemoteSetAccParam(void* pController, f32 radius,
                                        f32 sensitivity);
 extern "C" s32 RPBowRemoteGetReadLength(void* pController);
@@ -230,11 +58,10 @@ extern "C" bool RPBowAccAnalyzerGetRumble(RPBowAccAnalyzer* pSwing,
 extern "C" void RPBowRemoteStartRumble(void* pController, f32 power, int frame);
 
 // Gets the matrix of the ball in the player's hand
-extern "C" void RPBowPlayerGetBallMtx(nw4r::math::MTX34* pOutMtx,
-                                      RPBowAimHolder* pHolder);
+extern "C" nw4r::math::MTX34 RPBowPlayerGetBallMtx(const RPBowPlayer* pPlayer);
 // Gets the position of the player
-extern "C" nw4r::math::VEC3 RPBowPlayerGetWalkPos(RPBowAimHolder* pHolder);
-extern "C" f32 RPBowCtrlGetAngleRate(const RPBowAimState* pState, f32 rad);
+extern "C" nw4r::math::VEC3 RPBowPlayerGetWalkPos(const RPBowPlayer* pPlayer);
+extern "C" f32 RPBowCtrlGetAngleRate(const RPBowAim* pState, f32 rad);
 extern "C" f32 RPBowCtrlGetSpin(void* pThis, f32 column, f32 row);
 
 /**
@@ -274,7 +101,7 @@ static inline nw4r::math::VEC3 RotateDir(nw4r::math::VEC3 dir, f32 angle) {
 
 // The spin of the ball (angular velocity) kept by the lane
 static inline nw4r::math::VEC3 GetBallSpin(RPBowLane* pLane) {
-    return *reinterpret_cast<nw4r::math::VEC3*>(&pLane->throwContext.spin);
+    return nw4r::math::VEC3(pLane->throwContext.spin);
 }
 
 /**
@@ -296,14 +123,13 @@ extern "C" {
 // Text
 void RPUtlDrawText(f32 x, f32 y, const char* pText, u32 color, BOOL centerH,
                    f32 scale);
-// Line strip: begin, one point, end
-void beginDrawLine__12RPUtlLytBaseFUliUc(u32 color, int num, u8 width);
+// Line strip: RPUtlLytBase::beginDrawLine, one point, end
 void RPUtlDrawVertex2D(f32 x, f32 y);
 void RPUtlDrawEndLine();
 // One line, a filled box and the outline of a box
-void RPUtlDrawLine(u32 color, int width, f32 x0, f32 y0, f32 x1, f32 y1);
+void RPUtlDrawLine(u32 color, u8 width, f32 x0, f32 y0, f32 x1, f32 y1);
 void RPUtlDrawFillRect(u32 color, f32 x0, f32 y0, f32 x1, f32 y1);
-void RPUtlDrawRect(u32 color, int width, f32 x0, f32 y0, f32 x1, f32 y1);
+void RPUtlDrawRect(u32 color, u8 width, f32 x0, f32 y0, f32 x1, f32 y1);
 
 } // extern "C"
 
@@ -315,7 +141,7 @@ static f32 sLastAreas[2];
 // The angle of the arm is 0 in front, pi/2 straight down and pi behind. With
 // the arm straight down the ball leaves flat. An arm further in front throws
 // it up a little, an arm behind throws it down.
-static inline f32 CalcLaunchAngle(const RPBowAimState* pState, f32 angle) {
+static inline f32 CalcLaunchAngle(const RPBowAim* pState, f32 angle) {
     f32 result;
     if (angle > 1.570795f) {
         f32 t = 1.570795f + angle;
@@ -338,7 +164,7 @@ static inline bool CheckStarted(RPBowAccAnalyzer* pSwing) {
 }
 
 // MATCH: the velocity is passed by value, for one more copy
-static inline void ThrowBall(const RPBowAimState* pState,
+static inline void ThrowBall(const RPBowAim* pState,
                              nw4r::math::VEC3 velocity) {
     pState->pLane->ThrowBall(&velocity, pState->work.isMisthrown);
 }
@@ -417,13 +243,12 @@ extern "C" {
 /**
  * @brief Creates the sound actors and sets the default parameters
  */
-void RPBowCtrlInit(RPBowAimState* pState) {
+void RPBowCtrlInit(RPBowAim* pState) {
     RPBowAimParam& rParam = pState->param;
     std::memset(&rParam, 0, sizeof(rParam));
 
     pState->pSePlayer = new RPBowSequenceActor();
-    pState->pSeObject =
-        reinterpret_cast<RPBowAimSeObject*>(new RPBowSoundObject());
+    pState->pSeObject = new RPBowSoundObject();
 
     rParam.launchOverAngle = 2.28f;
     rParam.launchFrontScale = 0.14f;
@@ -474,13 +299,13 @@ void RPBowCtrlInit(RPBowAimState* pState) {
  *
  * @param center X of the middle of the lane
  */
-void RPBowCtrlReset(RPBowAimState* pState, void* pController,
+void RPBowCtrlReset(RPBowAim* pState, void* pController,
                     RPBowAccAnalyzer* pSwing, RPBowLane* pLane,
-                    RPBowAimHolder* pHolder, f32 center, bool isRightHanded) {
+                    RPBowPlayer* pPlayer, f32 center, bool isRightHanded) {
     pState->pController = pController;
     pState->pSwing = pSwing;
     pState->pLane = pLane;
-    pState->pHolder = pHolder;
+    pState->pPlayer = pPlayer;
     std::memset(&pState->work, 0, sizeof(pState->work));
 
     pState->work.isRightHanded = isRightHanded;
@@ -505,12 +330,12 @@ void RPBowCtrlReset(RPBowAimState* pState, void* pController,
  * @bug When checkLane stops a turn to the right, the error sound does not play.
  * It does for a turn to the left and for both moves.
  */
-void RPBowCtrlUpdateAim(RPBowAimState* pState, BOOL checkLane, f32 moveLimit,
+void RPBowCtrlUpdateAim(RPBowAim* pState, BOOL checkLane, f32 moveLimit,
                         f32 turnLimit) {
     pState->pSePlayer->mRemoteFlag =
         RPBowRemoteGetChannelFlag(pState->pController);
-    pState->pSeObject->playerFlag =
-        RPBowRemoteGetChannelFlag(pState->pController);
+    pState->pSeObject->setRemoteFlag(
+        RPBowRemoteGetChannelFlag(pState->pController));
 
     if (moveLimit < 0.0f) {
         moveLimit = pState->param.moveLimit;
@@ -681,7 +506,7 @@ void RPBowCtrlUpdateAim(RPBowAimState* pState, BOOL checkLane, f32 moveLimit,
  * @brief Tracks the swing, throws the ball when it is released and then gives
  * it its spin
  */
-void RPBowCtrlUpdateSwing(RPBowAimState* pState) {
+void RPBowCtrlUpdateSwing(RPBowAim* pState) {
     f32 c;
     f32 speed;
     f32 twistRow;
@@ -731,7 +556,7 @@ void RPBowCtrlUpdateSwing(RPBowAimState* pState) {
 
     // Start the swing, and pose the player's arm
     if (CheckStarted(pState->pSwing)) {
-        reinterpret_cast<RPBowPlayer*>(pState->pHolder)->StartThrow();
+        pState->pPlayer->StartThrow();
         pState->work.isSwingStarted = 1;
         StartAimSe(SE_TR_PushB_forThrow,
                    RPBowRemoteGetChannelFlag(pState->pController));
@@ -739,11 +564,12 @@ void RPBowCtrlUpdateSwing(RPBowAimState* pState) {
                    RPBowRemoteGetChannelFlag(pState->pController));
     }
 
-    RPBowAimHolder* pHolder = pState->pHolder;
-    pHolder->SetSwing(pState->pSwing->track.shownAngle,
-                      pState->pSwing->track.phase <=
-                          RPBowSwingTrack::EPhase_Backswing,
-                      pState->pSwing->track.isReleased);
+    // The arm does not swing forward before the end of the backswing
+    RPBowPlayerThrow& rThrow = pState->pPlayer->mThrow;
+    rThrow.mArmAngle = pState->pSwing->track.shownAngle;
+    rThrow.mIsBackswing =
+        pState->pSwing->track.phase <= RPBowSwingTrack::EPhase_Backswing;
+    rThrow.mIsReleased = pState->pSwing->track.isReleased;
 
     // The release angle only counts if the arm has been between -70 and 175
     // degrees since the forward swing began, or since an early release. If not,
@@ -756,9 +582,8 @@ void RPBowCtrlUpdateSwing(RPBowAimState* pState) {
 
     // The ball stays in the hand until the release
     if (!pState->work.isThrown) {
-        nw4r::math::MTX34 mtx;
-        RPBowPlayerGetBallMtx(&mtx, pState->pHolder);
-        pState->pLane->throwContext.ballMtx = mtx;
+        pState->pLane->throwContext.ballMtx =
+            RPBowPlayerGetBallMtx(pState->pPlayer);
 
         if (pState->pSwing->track.isReleased) {
             if (pState->pSwing->track.speed > pState->param.minSpeed) {
@@ -794,8 +619,8 @@ void RPBowCtrlUpdateSwing(RPBowAimState* pState) {
                 ThrowBall(pState, nw4r::math::VEC3(0.0f, -0.0001f, 0.0f));
             }
 
-            pState->pSeObject->StartSe(SE_TR_Release, 0);
-            pState->pSeObject->StartSe(SE_TR_Release_TVSP, 0);
+            pState->pSeObject->startSound(SE_TR_Release, 0);
+            pState->pSeObject->startSound(SE_TR_Release_TVSP, 0);
             pState->work.isThrown = 1;
         }
     }
@@ -857,14 +682,15 @@ void RPBowCtrlUpdateSwing(RPBowAimState* pState) {
     }
 
     // The sounds of this object come from 40 cm above the player's position
-    pState->pSeObject->SetPosition(RPBowPlayerGetWalkPos(pState->pHolder) +
-                                   nw4r::math::VEC3(0.0f, 4.0f, 0.0f));
+    pState->pSeObject->set3DPosition(
+        RPBowPlayerGetWalkPos(pState->pPlayer) +
+        nw4r::math::VEC3(0.0f, 4.0f, 0.0f));
 }
 
 /**
  * @brief Tells whether the remote is held still in the pose before the swing
  */
-bool RPBowCtrlIsReady(RPBowAimState* pState) {
+bool RPBowCtrlIsReady(RPBowAim* pState) {
     return pState->pSwing->track.readyLevel ==
            RPBowSwingTrack::EReadyLevel_Pose;
 }
@@ -936,7 +762,7 @@ f32 RPBowCtrlGetSpin(void* /* pThis */, f32 column, f32 row) {
  *
  * @param rad Angle of the arm, 0 in front and pi/2 straight down
  */
-f32 RPBowCtrlGetAngleRate(const RPBowAimState* pState, f32 rad) {
+f32 RPBowCtrlGetAngleRate(const RPBowAim* pState, f32 rad) {
     f32 deg = 180.0f * rad / 3.14159f;
 
     if (deg < 0.0f) {
@@ -974,7 +800,7 @@ f32 RPBowCtrlGetAngleRate(const RPBowAimState* pState, f32 rad) {
  * table, the speed table and the sideways areas of the swing
  * @details Only when debugDraw is set. RPBowCtrlInit clears it.
  */
-void RPBowCtrlDrawDebug(RPBowAimState* pState) {
+void RPBowCtrlDrawDebug(RPBowAim* pState) {
     char buf3[256];
     char buf2[256];
     char buf1[256];
@@ -1081,7 +907,7 @@ void RPBowCtrlDrawDebug(RPBowAimState* pState) {
         for (f32 col = 1.0f; col <= 16.0f; col += 1.0f) {
             f32 x;
             f32 y;
-            beginDrawLine__12RPUtlLytBaseFUliUc(0xFF808000, 16, 8);
+            RPUtlLytBase::beginDrawLine(0xFF808000, 16, 8);
             for (int i = 0; i < 16; i++) {
                 f32 t = 16.0f * (i / 16.0f);
                 y = y0 - sy * RPBowCtrlGetSpin(pState, col, t);
@@ -1093,7 +919,7 @@ void RPBowCtrlDrawDebug(RPBowAimState* pState) {
             RPUtlDrawText(x, y, buf2, 0xFFFF00FF, 0, 0.7f);
         }
 
-        beginDrawLine__12RPUtlLytBaseFUliUc(0xFF80FF80, 16, 8);
+        RPUtlLytBase::beginDrawLine(0xFF80FF80, 16, 8);
         for (int i = 0; i < 16; i++) {
             f32 t = 16.0f * (i / 16.0f);
             RPUtlDrawVertex2D(sx * t + x0,
@@ -1108,7 +934,7 @@ void RPBowCtrlDrawDebug(RPBowAimState* pState) {
             RPUtlDrawText(sx * (10.0f * pState->pSwing->track.twist) + x0,
                           36.0f + y0, buf3, 0xFFFF00FF, 1, 1.0f);
 
-            beginDrawLine__12RPUtlLytBaseFUliUc(0xFFFFFF00, 16, 8);
+            RPUtlLytBase::beginDrawLine(0xFFFFFF00, 16, 8);
             for (int i = 0; i < 16; i++) {
                 f32 t = 16.0f * (i / 16.0f);
                 f32 v =
@@ -1161,7 +987,7 @@ void RPBowCtrlDrawDebug(RPBowAimState* pState) {
         RPUtlDrawLine(0xFFFFFFFF, 16, x0, y0, x0 + w, y0);
         RPUtlDrawLine(0xFFFFFFFF, 16, x0, y0, x0, y0 - h);
 
-        beginDrawLine__12RPUtlLytBaseFUliUc(0xFFFFFF00, 32, 8);
+        RPUtlLytBase::beginDrawLine(0xFFFFFF00, 32, 8);
         for (int i = 0; i < 32; i++) {
             f32 t = 16.0f * (i / 32.0f);
             RPUtlDrawVertex2D(sx * t + x0, y0 - sy * GetSpeedValue(t));
@@ -1236,7 +1062,7 @@ void RPBowCtrlDrawDebug(RPBowAimState* pState) {
  * @brief Does nothing. A debug state of the sequences calls it. The purpose is
  * unknown.
  */
-void fn_80320EF8(RPBowAimState* /* pState */) {}
+void fn_80320EF8(RPBowAim* /* pState */) {}
 
 } // extern "C"
 

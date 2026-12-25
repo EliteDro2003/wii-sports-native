@@ -367,27 +367,25 @@ public:
         return numEmitTrack;
     }
 
-    u8** GetPtclTrackTbl() {
+    // Offsets from the start of this resource, set by LocateTracks
+    u32* GetPtclTrackTbl() {
         u8* pPtr = SkipParticleParameterDesc();
-        u8** ppTbl = reinterpret_cast<u8**>(pPtr + 4);
-        return ppTbl;
+        return reinterpret_cast<u32*>(pPtr + 4);
     }
-    u8** GetEmitTrackTbl() {
+    // Offsets from the start of this resource, set by LocateTracks
+    u32* GetEmitTrackTbl() {
         u8* pPtr = SkipParticleParameterDesc();
         u16 numPtclTrack = *reinterpret_cast<const u16*>(pPtr);
 
         pPtr += numPtclTrack * 8 + 4;
-        u8** ppTbl = reinterpret_cast<u8**>(pPtr + 4);
-        return ppTbl;
+        return reinterpret_cast<u32*>(pPtr + 4);
     }
 
     u8* GetPtclTrack(u16 idx) {
-        u8** ppTbl = GetPtclTrackTbl();
-        return ppTbl[idx];
+        return reinterpret_cast<u8*>(this) + GetPtclTrackTbl()[idx];
     }
     u8* GetEmitTrack(u16 idx) {
-        u8** ppTbl = GetEmitTrackTbl();
-        return ppTbl[idx];
+        return reinterpret_cast<u8*>(this) + GetEmitTrackTbl()[idx];
     }
 
     void LocateTracks() {
@@ -395,22 +393,22 @@ public:
         pTail += NumPtclTrack() * 8 + 4;
         pTail += NumEmitTrack() * 8 + 4;
 
-        u32* pPtclPtrTbl = reinterpret_cast<u32*>(GetPtclTrackTbl());
-        u32* pEmitPtrTbl = reinterpret_cast<u32*>(GetEmitTrackTbl());
+        u32* pPtclOfsTbl = GetPtclTrackTbl();
+        u32* pEmitOfsTbl = GetEmitTrackTbl();
 
-        u32* pPtclSizeTbl =
-            reinterpret_cast<u32*>(GetPtclTrackTbl()) + NumPtclTrack();
-        u32* pEmitSizeTbl =
-            reinterpret_cast<u32*>(GetEmitTrackTbl()) + NumEmitTrack();
+        u32* pPtclSizeTbl = GetPtclTrackTbl() + NumPtclTrack();
+        u32* pEmitSizeTbl = GetEmitTrackTbl() + NumEmitTrack();
 
         int i;
         for (i = 0; i < NumPtclTrack(); i++) {
-            pPtclPtrTbl[i] = reinterpret_cast<u32>(pTail);
+            pPtclOfsTbl[i] =
+                static_cast<u32>(pTail - reinterpret_cast<u8*>(this));
             pTail += pPtclSizeTbl[i];
         }
 
         for (i = 0; i < NumEmitTrack(); i++) {
-            pEmitPtrTbl[i] = reinterpret_cast<u32>(pTail);
+            pEmitOfsTbl[i] =
+                static_cast<u32>(pTail - reinterpret_cast<u8*>(this));
             pTail += pEmitSizeTbl[i];
         }
     }

@@ -49,7 +49,7 @@ public:
         OSMessage mesg;
 
         if (OSReceiveMessage(&mLoadStateMesgQueue, &mesg, 0)) {
-            s32 id = reinterpret_cast<s32>(mesg);
+            s32 id = static_cast<s32>(reinterpret_cast<intptr_t>(mesg));
             OSMessage result = reinterpret_cast<OSMessage>(loadState(id));
             OSSendMessage(&mResponseMesgQueue, result, 0);
         }

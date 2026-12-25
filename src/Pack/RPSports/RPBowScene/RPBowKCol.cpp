@@ -1,5 +1,6 @@
 #include <Pack/types_pack.h>
 #include <Pack/RPKernel.h>
+#include <Pack/RPSports/RPBowScene/RPBowLaneCollision.h>
 #include <Pack/RPUtility/RPUtlKcl.h>
 #include <math.h>
 
@@ -23,25 +24,8 @@ static const f32 RIDGE_CENTER_X = 8.75682f;
 
 typedef nw4r::math::VEC3 RPBowKclPoint;
 
-/**
- * @brief A collision mesh. The callers know it as BvhEntryHeader.
- */
-struct RPBowKclMesh {
-    RPUtlKclHeader* pKcl; // at 0x0 (points to the copy below)
-    RPUtlKclHeader kcl;   // at 0x4 (the header of the file, with pointers)
-};
-
-/**
- * @brief A prism that touches the sphere. The callers know it as
- * RPBowWallContact.
- */
-struct RPBowKclContact {
-    RPBowKclPoint pos;     // at 0x0 (the corner of the prism)
-    RPBowKclPoint face;    // at 0xC (normal)
-    f32 depth;             // at 0x18
-    u16 attribute;         // at 0x1C
-    RPUtlKclPrism* pPrism; // at 0x20
-};
+typedef BvhEntryHeader RPBowKclMesh;
+typedef RPBowWallContact RPBowKclContact;
 
 static inline f32 KclDot(const RPBowKclPoint* pA, const RPBowKclPoint* pB) {
     return pA->x * pB->x + pA->y * pB->y + pA->z * pB->z;
@@ -70,10 +54,10 @@ BOOL RPBowKColTestPrism(const RPBowKclMesh* pMesh, RPBowKclContact* pHits,
 /**
  * @brief Sets a mesh up from a KCL file, unless it is set up already
  *
- * The mesh gets a copy of the header, in which the offsets are pointers. The
- * file itself does not change.
+ * The mesh gets a header with pointers into the file, which must stay in
+ * memory. The file itself does not change.
  */
-void RPBowKColInit(RPBowKclMesh* pMesh, RPUtlKclHeader* pFile) {
+void RPBowKColInit(RPBowKclMesh* pMesh, RPUtlKclFile* pFile) {
     if (pFile == NULL) {
         return;
     }
@@ -82,20 +66,8 @@ void RPBowKColInit(RPBowKclMesh* pMesh, RPUtlKclHeader* pFile) {
         return;
     }
 
-    pMesh->pKcl = pFile;
-    pMesh->kcl = *pFile;
+    pMesh->kcl.Set(pFile);
     pMesh->pKcl = &pMesh->kcl;
-
-    RPUtlKclHeader* pKcl = pMesh->pKcl;
-    pKcl->pPositions = reinterpret_cast<nw4r::math::VEC3*>(
-        reinterpret_cast<u32>(pFile) +
-        reinterpret_cast<u32>(pFile->pPositions));
-    pKcl->pNormals = reinterpret_cast<nw4r::math::VEC3*>(
-        reinterpret_cast<u32>(pFile) + reinterpret_cast<u32>(pFile->pNormals));
-    pKcl->pPrisms = reinterpret_cast<RPUtlKclPrism*>(
-        reinterpret_cast<u32>(pFile) + reinterpret_cast<u32>(pFile->pPrisms));
-    pKcl->pBlocks = reinterpret_cast<u8*>(
-        reinterpret_cast<u32>(pFile) + reinterpret_cast<u32>(pFile->pBlocks));
 }
 
 /**
@@ -660,9 +632,9 @@ hit:
         pHits[*pNum].pos.x = pVertex->x;
         pHits[*pNum].pos.y = pVertex->y;
         pHits[*pNum].pos.z = pVertex->z;
-        pHits[*pNum].face.x = pFace->x;
-        pHits[*pNum].face.y = pFace->y;
-        pHits[*pNum].face.z = pFace->z;
+        pHits[*pNum].normal.x = pFace->x;
+        pHits[*pNum].normal.y = pFace->y;
+        pHits[*pNum].normal.z = pFace->z;
         pHits[*pNum].depth = depth;
         pHits[*pNum].attribute = pPrism->attribute;
         pHits[*pNum].pPrism = pPrism;
@@ -871,9 +843,9 @@ hit:
     pHit->pos.x = pVertex->x;
     pHit->pos.y = pVertex->y;
     pHit->pos.z = pVertex->z;
-    pHit->face.x = pFace->x;
-    pHit->face.y = pFace->y;
-    pHit->face.z = pFace->z;
+    pHit->normal.x = pFace->x;
+    pHit->normal.y = pFace->y;
+    pHit->normal.z = pFace->z;
     pHit->depth = depth;
     pHit->attribute = 0;
     return TRUE;

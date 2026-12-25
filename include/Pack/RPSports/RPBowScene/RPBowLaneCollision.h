@@ -36,15 +36,15 @@ struct RPBowLaneHit {
 };
 
 /**
- * @brief The result of the sphere test against one triangle,
- * RPBowKColTestTriangle
+ * @brief The result of the sphere test against one triangle, from a mesh or
+ * from RPBowKColTestTriangle
  */
 struct RPBowWallContact {
-    nw4r::math::VEC3 pos;    // at 0x0
+    nw4r::math::VEC3 pos;    // at 0x0 (a corner of the triangle)
     nw4r::math::VEC3 normal; // at 0xC
     f32 depth;               // at 0x18
     u16 attribute;           // at 0x1C
-    u8 _1E[0x6];
+    RPUtlKclPrism* pPrism;   // at 0x20 (only set for a mesh)
 };
 
 /**
@@ -88,8 +88,7 @@ struct RPBowPinHitState {
 
 // The thickness of the lane's collision mesh: how deep below a triangle a
 // sphere still touches it. The tests of the pins and of the ball set their own
-#define MESH_THICKNESS(pMesh)                                                  \
-    (*reinterpret_cast<f32*>((pMesh)->pEntry + 0x10))
+#define MESH_THICKNESS(pMesh) ((pMesh)->pKcl->thickness)
 
 // These macros work in the member functions of a lane
 #define LANE_BALL pBall

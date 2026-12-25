@@ -132,7 +132,7 @@ public:
 #line 180
         EGG_ASSERT(pBuffer);
 #line 180
-        EGG_ASSERT(( u32 )pBuffer % 32 == 0);
+        EGG_ASSERT((uintptr_t)pBuffer % 32 == 0);
 
         mpBuffer = pBuffer;
         clearFlag(cFlag_HasHeader);

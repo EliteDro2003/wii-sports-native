@@ -600,18 +600,6 @@ bool RPSndAudioMgr::startSound(nw4r::snd::SoundHandle* pHandle, u32 id) {
  * @brief Attempts to start the specified sound
  *
  * @param pHandle Sound handle
- * @param id Sound ID
- * @return Success
- */
-bool RPSndAudioMgr::startSound(nw4r::snd::SoundHandle* pHandle,
-                               unsigned int id) {
-    return getPlayer().StartSound(pHandle, id);
-}
-
-/**
- * @brief Attempts to start the specified sound
- *
- * @param pHandle Sound handle
  * @param pName Sound name
  * @return Success
  */

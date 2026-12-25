@@ -29,15 +29,15 @@ typedef struct OSExecParams OSExecParams;
 // Define a global variable in *CACHED* MEM1.
 // Can be accessed directly or with OSAddress functions.
 #define OS_DEF_GLOBAL_VAR(type, name, addr)                                    \
-    /* Memory-mapped value for direct access */                                \
-    type OS_##name DECL_ADDRESS(addr);                                         \
+    /* Fixed address on the Wii. The port must define it. */                                \
+    extern type OS_##name;                                         \
     __DEF_ADDR_OFFSETS(name, addr)
 
 // Define a global array in *CACHED* MEM1.
 // Can be accessed directly or with OSAddress functions.
 #define OS_DEF_GLOBAL_ARR(type, name, arr, addr)                               \
-    /* Memory-mapped value for direct access */                                \
-    type OS_##name arr DECL_ADDRESS(addr);                                     \
+    /* Fixed address on the Wii. The port must define it. */                                \
+    extern type OS_##name arr;                                     \
     __DEF_ADDR_OFFSETS(name, addr)
 
 typedef enum {
@@ -157,7 +157,7 @@ OS_DEF_GLOBAL_ARR(u8, SC_PRDINFO, [0x100],               0x80003800);
 /**
  * PI hardware globals
  */
-volatile u32 DECL_HW_REGS(PI) DECL_ADDRESS(0xCC003000);
+extern volatile u32 DECL_HW_REGS(PI);
 typedef enum {
     PI_INTSR,    //!< 0xCC003000
     PI_INTMR,    //!< 0xCC003004
@@ -210,7 +210,7 @@ typedef enum {
 /**
  * MI hardware registers
  */
-volatile u16 DECL_HW_REGS(MI) DECL_ADDRESS(0xCC004000);
+extern volatile u16 DECL_HW_REGS(MI);
 typedef enum {
     MI_PAGE_MEM0_H, //!< 0xCC004000
     MI_PAGE_MEM0_L, //!< 0xCC004002
@@ -253,7 +253,7 @@ typedef enum {
 /**
  * DI hardware registers
  */
-volatile u32 DECL_HW_REGS(DI) DECL_ADDRESS(0xCD006000);
+extern volatile u32 DECL_HW_REGS(DI);
 typedef enum {
     DI_DMA_ADDR = 5, // !< 0xCD006014
     DI_CONFIG = 9,   // !< 0xCD006024

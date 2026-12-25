@@ -210,15 +210,9 @@ void RPBowLaneManager::updatePinModels(RPBowCamera* pCamera,
 
                 pMtx = GetPinMtx(pLane, j, limit, &mtx);
 
-                u32 flag = 0;
-                if (i == 0 && isPlayerCamera != 0) {
-                    flag = 1;
-                }
-
-                // The model only tests the last argument for NULL
                 pPinModel->calculatePinTransforms(
                     validCount, pLanes[i]->GetPinCenterHeight(), pResultMtx,
-                    pMtx, (nw4r::math::MTX34*)flag);
+                    pMtx, i == 0 && isPlayerCamera);
                 validCount++;
             }
         }

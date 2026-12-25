@@ -118,25 +118,6 @@ public:
     /**
      * @brief Starts a sound, or keeps it playing for one more frame
      */
-    virtual nw4r::snd::SoundHandle* holdSound(unsigned int id) { // at 0x48
-        nw4r::snd::SoundHandle* pHandle = this->findHandle(id);
-        if (pHandle == NULL) {
-            if (this->mIsSilenced) {
-                return NULL;
-            }
-            pHandle = this->findFreeHandle();
-        }
-
-        if (pHandle != NULL) {
-            RPSndUtility::getPlayer()->HoldSound(pHandle, id);
-
-            u32 param = getUserParam(id);
-            sendRemote(pHandle, param);
-            return pHandle;
-        }
-
-        return NULL;
-    }
     virtual nw4r::snd::SoundHandle* holdSound(u32 id) { // at 0x4C
         nw4r::snd::SoundHandle* pHandle = this->findHandle(id);
         if (pHandle == NULL) {
@@ -267,14 +248,6 @@ public:
     }
 
     virtual void stopSound(u32 id, int frames) { // at 0xC
-        for (int i = 0; i < this->mHandleCount; i++) {
-            if (this->mSoundHandles[i].IsAttachedSound() &&
-                id == this->mSoundHandles[i].GetId()) {
-                this->mSoundHandles[i].Stop(frames);
-            }
-        }
-    }
-    virtual void stopSound(unsigned int id, int frames) { // at 0x10
         for (int i = 0; i < this->mHandleCount; i++) {
             if (this->mSoundHandles[i].IsAttachedSound() &&
                 id == this->mSoundHandles[i].GetId()) {

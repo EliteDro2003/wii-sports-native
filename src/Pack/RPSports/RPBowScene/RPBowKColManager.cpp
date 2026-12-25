@@ -9,7 +9,7 @@
 static const int PRISM_HIT_MAX = 64;
 
 extern "C" {
-void RPBowKColInit(BvhEntryHeader* pMesh, void* pFile);
+void RPBowKColInit(BvhEntryHeader* pMesh, RPUtlKclFile* pFile);
 int RPBowKColCheckSphere(const BvhEntryHeader* pMesh, RPBowWallContact* pHits,
                          int maxHits, const nw4r::math::VEC3* pPos, f32 radius);
 int RPBowKColCheckSphereWide(const BvhEntryHeader* pMesh,
@@ -28,10 +28,11 @@ int RPBowKColCheckSphereWide(const BvhEntryHeader* pMesh,
 void RPBowKColManagerInit(LaneBvhData* pBvhData, void* pLaneFile,
                           void* pPowerThrowsFile) {
     pBvhData->pLaneMesh = new BvhEntryHeader();
-    RPBowKColInit(pBvhData->pLaneMesh, pLaneFile);
+    RPBowKColInit(pBvhData->pLaneMesh, static_cast<RPUtlKclFile*>(pLaneFile));
 
     pBvhData->pPowerThrowsMesh = new BvhEntryHeader();
-    RPBowKColInit(pBvhData->pPowerThrowsMesh, pPowerThrowsFile);
+    RPBowKColInit(pBvhData->pPowerThrowsMesh,
+                  static_cast<RPUtlKclFile*>(pPowerThrowsFile));
 }
 
 extern "C" {

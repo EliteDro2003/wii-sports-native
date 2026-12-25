@@ -1,0 +1,91 @@
+# Handoff
+
+Current state of this repository, for the next Claude session or person. Update it at the end of every working session.
+
+_Last updated: 2026-12-24_
+
+## Goal
+
+Run Wii Sports (US Revision 1) natively on Windows, built from the C++ source of the finished decompilation. Linux and macOS come later, from this same repository. Bowling is the first sport to get playable.
+
+This is a source port, not a static recompilation.
+
+## State
+
+- The source is imported from the decompilation at `4c655feb`. The shared headers are changed for the PC, see below.
+- Nothing is built yet. There is no build system, no platform code and no `main` for the PC.
+- `RPUtility` and Bowling: all 99 files pass the compile check as 32-bit and as 64-bit. Of the other folders, only a few files are checked.
+- [docs/findings.md](docs/findings.md) lists what works and what does not, with the evidence. Keep it up to date.
+- [docs/port_notes.md](docs/port_notes.md) lists what was copied, what was left out and why, and the task list. [docs/code_map.md](docs/code_map.md) explains the game code.
+
+## Start here
+
+1. Run `python tools/clang_check.py`. It should print the numbers in the next section. `--bits 32 -j 6` and `--bits 64 -j 6` can run at the same time.
+2. Replace the code in Bowling that depends on the Wii's object layout, see Traps. `RPBowCtrl.cpp` is done. Next: `RPBowSequenceCamera` in `RPBowSequenceCommon.h`, then the open items in `docs/findings.md`.
+3. Run the check on the rest: `src/Pack`, `src/nw4r`, `src/egg`. `RPGolKCol.cpp` is known to fail as 64-bit.
+4. Set up CMake and Aurora, and link something small.
+
+## Compile check, 2026-12-24
+
+99 files: 47 in `src/Pack/RPUtility`, 52 in `src/Pack/RPSports/RPBowScene`. No errors as 32-bit or as 64-bit.
+
+What changed in the shared headers:
+
+- Inline assembly is plain C++ now. A test of the new math, conversions and pointer helpers passed with MSVC as 32-bit and 64-bit. It is not in the repository.
+- `FInv` is an exact `1 / x`. The Wii refined an estimate, so the last bits can differ.
+- `u32` and `s32` are `unsigned int` and `int`. The `unsigned int` overloads next to `u32` ones became duplicates and are gone. Each had the same body, or only called the `u32` one.
+- `include/decomp/compat.h` is a real replacement and hides nothing. The check uses it, so the copy in `tools/clang_check/` is unused.
+- Hardware registers and the OS globals at fixed addresses (`OS_BOOT_INFO` and others) are only declared. The platform code must define the ones that the linker asks for.
+- `OSPhysicalToCached`, `OSPhysicalToUncached` and `OSCachedToPhysical` are gone, because the PC has no such addresses. `snd_AxVoice.cpp` and `g3d_resshp.cpp` still use them and will not compile.
+- The effect tracks (`ef_res_emitter.h`) keep offsets in the file data instead of pointers.
+
+The check finds compile errors only. It says nothing about linking or about correct behavior.
+
+## Traps
+
+- **Some game code depends on the Wii's object layout, and compiles anyway.** Files describe real objects with padding such as `u8 _10[0x440]`, or the same object with a different struct in each file. The PC lays out vtables, base classes and pointers differently, so this will crash. Use the real types. To find candidates in Bowling and `RPUtility`: `git grep -nE "u8 _[0-9A-F]+\[0x"` (19 files).
+- **`extern "C"` prototypes can be wrong without any error.** Many files declare functions of other files themselves. `RPBowCtrlReset` had two arguments swapped, which works on PowerPC and not on the PC. Compare them with the definition, and move them to a shared header.
+- **File structs with pointer members change size on 64-bit,** for example `EmitterResource` (`char* name`). A `static_assert` on the size finds it. The compiler does not report it.
+- **`include/nw4r/math.h` hides the system's `math.h`** if `include/nw4r` is a normal include folder. Search it last (`-idirafter`).
+- **MSVC needs `/Zc:__cplusplus`.** Without it, `lang.h` takes the compiler for C++98 and redefines `noexcept`. MSVC also has no `__attribute__`, which `ALIGN` and `DECL_WEAK` use.
+- **Do not store pointers in the data of a file.** They do not fit on 64-bit. Keep the offsets, and put pointers in a separate struct when loading, as `RPUtlKclFile` and `RPUtlKclHeader` do.
+- **All game data is big-endian.** NW4R, EGG and the game read it in place through structs. This will touch most loaders, and a compile check cannot find it.
+- **`clang-tidy --allow-no-checks` does nothing when no check is on, and still exits with 0.** The script tests itself with a deliberate error first. Keep that.
+
+## Known hard parts
+
+- [Aurora](https://github.com/encounter/aurora) (MIT) covers GX and disc images on Windows, Linux and macOS, by its README. The README does not mention Wii Remote input or the Wii's AX audio, so expect to write both. Check this before you plan around it.
+- [SportsRecomp](https://github.com/Hottuck71/SportsRecomp) already runs the game as a static recompilation. Use it to compare behavior. It is GPL-3.0: take facts, not code, unless the owner chooses the GPL.
+- Two data files are missing on purpose (`rp_Static_sound.brsar.inc`, `strap.szs.inc`). They are game data. Load them from the player's disc.
+
+## Machine
+
+| Item | Where |
+| --- | --- |
+| Python 3.12 | `%LOCALAPPDATA%\Programs\Python\Python312\python.exe`. It is not on PATH |
+| Visual Studio 18 Community | MSVC 14.52, Windows SDK 10.0.26100. Its folder also has CMake and ninja |
+| Clang | Not installed. Visual Studio has only `clang-tidy` and `clang-format` (LLVM 22). To build with Clang, install LLVM (`winget install --source winget LLVM.LLVM`) or the Clang tools of Visual Studio. Ask the owner first |
+| Disc image | `../wii-sports-decomp/orig/RSPE01_01/RSPE01.iso`, the owner's own dump. Read it there. Do not change it or copy it into git |
+| Decompilation | `../wii-sports-decompilation-git`. It is finished. Do port work only here |
+
+## Rules from the owner
+
+- Never commit game files or anything taken from the disc. Never use downloaded copies of the game or leaked source.
+- End every commit message with a `Co-Authored-By` line that names the Claude model used.
+- Commits use the name `EliteDro2003` and an empty email. Both are set in this repository. Keep them.
+- Ask before you push. The repository is private.
+- Keep the documents about the desktop version only. The owner had other plans removed from them.
+- Keep slow commands short: split them and run the parts at the same time.
+- In the decompilation repository, chat replies are terse by default ("caveman mode"). Ask whether the owner wants that here too.
+
+## Open decisions for the owner
+
+- **License** for the port's own code. The copied source is CC0, and the headers in `include/revolution/BTE` are Apache 2.0. Using SportsRecomp code would require the GPL.
+- **Install LLVM** or the Clang tools of Visual Studio, or build with MSVC first.
+
+## Session log
+
+- **2026-12-24 (setup):** created the repository, imported the source, ran the compile check, added `tools/clang_check.py` and this file.
+- **2026-12-24 (headers):** fixed the shared headers and the four source files with missing math names. The check went from 2 to 99 files as 32-bit and to 93 as 64-bit.
+- **2026-12-24 (loaders):** fixed the last six files as 64-bit, and three layout mismatches in Bowling. Tested the loaders with synthetic data. Started `docs/findings.md`.
+- **2026-12-24 (aim):** `RPBowCtrl.cpp` uses the real types. The aim has one layout and one set of prototypes in the new `RPBowCtrl.h`. Tested with stubs at both sizes.

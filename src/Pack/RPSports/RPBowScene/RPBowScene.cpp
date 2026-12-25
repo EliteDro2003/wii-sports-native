@@ -80,18 +80,7 @@ public:
     // total size: 0xD84
 };
 
-/**
- * @brief The aim and the throw of the current player
- * @details RPBowCtrl.cpp has the real layout, as RPBowAimState. The size counts
- * here, because the scene creates the object.
- */
-class RPBowAim : public IRPSysHostIOSocket {
-public:
-    u8 _004[0x495];
-    bool isCurveByPad; // at 0x499, debug setting
-    u8 _49A[0x9E];
-};
-
+#include <Pack/RPSports/RPBowScene/RPBowCtrl.h>
 #include <Pack/RPSports/RPBowScene/RPBowSequenceChallenge.h>
 
 /**
@@ -272,7 +261,6 @@ void RPBowAccAnalyzerInit(RPBowAccAnalyzer* pAnalyzer, RPBowSwingOwner* pOwner);
 void* RPBowResourceManagerGetFile(RPBowResourceManager* pMgr,
                                   const char* pName);
 void RPBowResourceManagerLoad(RPBowResourceManager* pMgr);
-void RPBowCtrlInit(RPBowAim* pMgr);
 void RPBowLaneResetBuffer();
 void RPBowScoreCalcInit(RPBowGameScore* pScore);
 void RPBowSequenceStandardInit(IRPBowSequence* pSeq, RPSportsBaseScene* pScene,
@@ -928,7 +916,7 @@ void RPBowScene::OnCalculate() {
         }
     }
 
-    mpAim->isCurveByPad = mIsCurveByPad;
+    mpAim->param.isCurveByPad = mIsCurveByPad;
     EGG::CoreControllerMgr::instance()->getNthController(3);
     RPSndAudioMgr::GetInstance()->updateListenerMatrix(
         0, mpCamera->GetViewMtx());

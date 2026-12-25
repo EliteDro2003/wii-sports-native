@@ -152,7 +152,7 @@ void RPTnsField::LoadResource() {
     pAnm->RegistFromResFile(RPGrpModelAnm::Anm_TexSrt, 1, handle, pAnmName2);
     pAnm->Start(RPGrpModelAnm::Anm_TexSrt, 1);
 
-    mpCollision->Init(static_cast<RPUtlKclHeader*>(pGameResMgr->GetFile(
+    mpCollision->Init(static_cast<RPUtlKclFile*>(pGameResMgr->GetFile(
         pKclName, RPUtlGameResourceMgr::EArchive_GameStage)));
 }
 

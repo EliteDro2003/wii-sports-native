@@ -8,7 +8,7 @@ extern "C" {
 /**
  * SI hardware registers
  */
-volatile u32 DECL_HW_REGS(SI) DECL_ADDRESS(0xCD006400);
+extern volatile u32 DECL_HW_REGS(SI);
 
 /**
  * Hardware register indexes

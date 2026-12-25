@@ -15,12 +15,12 @@ static inline void Dot(f32* pOut, const nw4r::math::VEC3* pA,
 }
 
 /**
- * @brief Copies the KCL header and turns the offsets of the copy into pointers
+ * @brief Makes a KCL header with pointers into the file
  * @details Only the first call has an effect.
  *
  * @param pFile KCL file. It must stay in memory.
  */
-void RPUtlCollisionModel::Init(RPUtlKclHeader* pFile) {
+void RPUtlCollisionModel::Init(RPUtlKclFile* pFile) {
     if (pFile == NULL) {
         return;
     }
@@ -29,20 +29,8 @@ void RPUtlCollisionModel::Init(RPUtlKclHeader* pFile) {
         return;
     }
 
-    mpKcl = pFile;
-    mKcl = *pFile;
+    mKcl.Set(pFile);
     mpKcl = &mKcl;
-
-    RPUtlKclHeader* pKcl = mpKcl;
-    pKcl->pPositions = reinterpret_cast<nw4r::math::VEC3*>(
-        reinterpret_cast<u32>(pFile) +
-        reinterpret_cast<u32>(pFile->pPositions));
-    pKcl->pNormals = reinterpret_cast<nw4r::math::VEC3*>(
-        reinterpret_cast<u32>(pFile) + reinterpret_cast<u32>(pFile->pNormals));
-    pKcl->pPrisms = reinterpret_cast<RPUtlKclPrism*>(
-        reinterpret_cast<u32>(pFile) + reinterpret_cast<u32>(pFile->pPrisms));
-    pKcl->pBlocks = reinterpret_cast<u8*>(reinterpret_cast<u32>(pFile) +
-                                         reinterpret_cast<u32>(pFile->pBlocks));
 }
 
 /**

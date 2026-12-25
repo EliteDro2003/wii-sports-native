@@ -30,14 +30,8 @@ f32 FLog(f32 x);
  ******************************************************************************/
 f32 FrSqrt(f32 x);
 
-inline f32 FAbs(register f32 x) {
-    register f32 ax;
-
-    ASM (
-        fabs ax, x
-    )
-
-    return ax;
+inline f32 FAbs(f32 x) {
+    return std::fabs(x);
 }
 
 inline f32 FCeil(f32 x) {
@@ -52,26 +46,9 @@ inline f32 FFloor(f32 x) {
     return std::floorf(x);
 }
 
-inline f32 FInv(register f32 x) {
-#if defined(VERSION_RSPE01_00)
-    register f32 work0, work1;
-#elif defined(VERSION_RSPE01_01)
-    register f32 work0, work1, work2, work3;
-#endif
-
-    ASM (
-        fmr  work1, x     // x
-        fres work0, work1 // 1/x
-
-#if defined(VERSION_RSPE01_01)
-        // Refine estimate
-        ps_add   work2, work0, work0        // 2/x
-        ps_mul   work3, work0, work0        // 1/x^2
-        ps_nmsub work0, work1, work3, work2 // -(x * 1/x^2 - 2/x)
-#endif
-    )
-
-    return work0;
+// The Wii estimates this and refines the result once. This is exact.
+inline f32 FInv(f32 x) {
+    return 1.0f / x;
 }
 
 inline f32 FMod(f32 x, f32 y) {
@@ -94,15 +71,9 @@ inline f32 FLog(f32 x) {
     return NW4R_MATH_QNAN;
 }
 
-inline f32 FSelect(register f32 value, register f32 ge_zero,
-                   register f32 lt_zero) {
-    register f32 ret;
-
-    ASM (
-        fsel ret, value, ge_zero, lt_zero
-    )
-
-    return ret;
+// NaN selects lt_zero, and -0 selects ge_zero, like fsel
+inline f32 FSelect(f32 value, f32 ge_zero, f32 lt_zero) {
+    return value >= 0.0f ? ge_zero : lt_zero;
 }
 
 /******************************************************************************

@@ -360,10 +360,10 @@ void ResWriteXFCmd(u8* pPtr, u16 addr, u32 value);
  *
  ******************************************************************************/
 inline GXColor GetRGBA(u8 r, u8 g, u8 b, u8 a) {
-    return (GXColor){r, g, b, a};
+    return GXColor{r, g, b, a};
 }
 inline GXColorS10 GetRGBAS10(s16 r, s16 g, s16 b, s16 a) {
-    return (GXColorS10){r, g, b, a};
+    return GXColorS10{r, g, b, a};
 }
 
 } // namespace detail

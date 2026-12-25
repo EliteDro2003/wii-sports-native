@@ -8,7 +8,7 @@ extern "C" {
 /**
  * DSP hardware registers
  */
-volatile u16 DECL_HW_REGS(DSP) DECL_ADDRESS(0xCC005000);
+extern volatile u16 DECL_HW_REGS(DSP);
 
 /**
  * Hardware register indexes

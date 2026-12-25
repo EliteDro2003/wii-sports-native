@@ -2,6 +2,7 @@
 #define EGG_MATH_MATH_H
 #include <egg/types_egg.h>
 
+#include <cfloat>
 #include <cmath>
 
 namespace EGG {

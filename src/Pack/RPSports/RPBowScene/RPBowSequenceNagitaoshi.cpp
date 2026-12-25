@@ -122,15 +122,11 @@ static inline void ClearThrow(RPBowLaneNagitaoshi* pLane) {
 
 extern "C" {
 void RPBowLaneNagitaoshiDraw(void* pLane);
-void fn_80320EF8(void* pAim); // Empty, purpose unknown
 void RPBowDirectorDrawDebug(void* pUi);
-void RPBowCtrlDrawDebug(void* pAim);
 void RPBowRemoteSelectBalls(RPBowSequenceControllers* pControllers);
 void RPBowDirectorReset(void* pUi);
 void RPBowDirectorSetNagitaoshiScore(void* pUi, void* pScene,
                                      RPBowStageScore* pScore);
-void RPBowCtrlReset(void* pAim, void* pControllers, void* pSwing, void* pLane,
-                    void* pPlayer, u8 isRightHanded, f32 center);
 bool RPBowRemoteIsTriggerSkip(RPBowSequenceControllers* pControllers);
 int RPBowRemoteGetChannelFlag(RPBowSequenceControllers* pControllers);
 void RPBowRemoteSetPlayer(RPBowSequenceControllers* pCtrl, s32 playerNo);
@@ -159,8 +155,8 @@ extern "C" void RPBowSequenceNagitaoshiInit(
     RPBowSequenceNagitaoshi* pSeq, RPSportsBaseScene* pScene,
     RPBowSequenceControllers* pControllers, RPBowObjManager* pObjMgr,
     RPBowSequenceUi* pUi, RPBowPlayer* pPlayer, RPBowCamera* pCamera,
-    RPBowStageScore* pScore, RPBowSequenceAim* pAim, RPBowLaneNagitaoshi* pLane,
-    void* pSwing) {
+    RPBowStageScore* pScore, RPBowAim* pAim, RPBowLaneNagitaoshi* pLane,
+    RPBowAccAnalyzer* pSwing) {
     pSeq->pObjMgr = pObjMgr;
     pSeq->pUi = pUi;
     pSeq->pPlayer = pPlayer;
@@ -244,8 +240,8 @@ void RPBowSequenceNagitaoshi::StartGame(int, u8 debugStop, u8* pIsRightHanded,
     pLane->ResetPinSetter(0);
     RPBowDirectorReset(pUi);
     RPBowDirectorSetNagitaoshiScore(pUi, pScene, pScore);
-    RPBowCtrlReset(pAim, pControllers, pSwing, pLane, pPlayer, *pIsRightHanded,
-                   0.0f);
+    RPBowCtrlReset(pAim, pControllers, pSwing, pLane, pPlayer, 0.0f,
+                   *pIsRightHanded);
     pCamera->resetCameraTransform();
     isDebugStop = debugStop;
 
@@ -299,7 +295,7 @@ BOOL RPBowSequenceNagitaoshi::Update() {
     nw4r::math::MTX34 pinMtx;
 
     pPlayer->mThrow.mStartZ = gBowlingPhysicsData.playerZ;
-    pAim->startZ = gBowlingPhysicsData.playerZ;
+    pAim->work.startZ = gBowlingPhysicsData.playerZ;
     this->pLane->remoteFlag = RPBowRemoteGetChannelFlag(pControllers);
     this->pUi->channelFlag = RPBowRemoteGetChannelFlag(pControllers);
 
@@ -622,9 +618,9 @@ RPBowSequenceNagitaoshiUpdateThrow(RPBowSequenceNagitaoshi* pSeq) {
         SetCamState(pSeq->pCamera, BOWLING_CAMERA_STATE_ADJUSTING_SHOT);
         s32 currentNo = RPSportsPlayerMgr::GetInstance()->GetCurrentPlayer();
         RPBowCtrlReset(pSeq->pAim, pSeq->pControllers, pSeq->pSwing,
-                       pSeq->pLane, pSeq->pPlayer,
-                       pSeq->pIsRightHanded[currentNo], 0.0f);
-        pSeq->pAim->SetPose(pSeq->aimPosition, pSeq->aimRotation);
+                       pSeq->pLane, pSeq->pPlayer, 0.0f,
+                       pSeq->pIsRightHanded[currentNo]);
+        pSeq->pAim->work.SetPose(pSeq->aimPosition, pSeq->aimRotation);
         pSeq->pPlayer->ResetThrow(1, 0);
         pSeq->pLane->lastRow = pSeq->pScore->GetStage() + 3;
         pSeq->pLane->SetPins(&pSeq->pScore->pins);
@@ -676,18 +672,18 @@ RPBowSequenceNagitaoshiUpdateThrow(RPBowSequenceNagitaoshi* pSeq) {
     RPBowCtrlUpdateAim(pSeq->pAim, TRUE,
                        0.5f * gBowlingPhysicsDataNagitaoshi.laneWidth, 0.6f);
 
-    RPBowSequenceAim* pAim = pSeq->pAim;
-    pSeq->aimPosition = pAim->position;
-    pSeq->aimRotation = pAim->rotation;
-    pSeq->pPlayer->mThrow.mWalkAngle = pAim->rotation;
-    CamFields(pSeq->pCamera)->aimRotation = pSeq->pAim->rotation;
-    pSeq->pPlayer->mThrow.mStartX = pSeq->pAim->position;
-    CamFields(pSeq->pCamera)->aimPosition = pSeq->pAim->position;
-    CamFields(pSeq->pCamera)->isZoomed = pSeq->pAim->isZoomed;
-    pSeq->pUi->isAimZoomed = pSeq->pAim->isZoomed;
+    RPBowAim* pAim = pSeq->pAim;
+    pSeq->aimPosition = pAim->work.position;
+    pSeq->aimRotation = pAim->work.rotation;
+    pSeq->pPlayer->mThrow.mWalkAngle = pAim->work.rotation;
+    CamFields(pSeq->pCamera)->aimRotation = pSeq->pAim->work.rotation;
+    pSeq->pPlayer->mThrow.mStartX = pSeq->pAim->work.position;
+    CamFields(pSeq->pCamera)->aimPosition = pSeq->pAim->work.position;
+    CamFields(pSeq->pCamera)->isZoomed = pSeq->pAim->work.isZoomed;
+    pSeq->pUi->isAimZoomed = pSeq->pAim->work.isZoomed;
 
     if (!pSeq->isWaitingStart) {
-        pSeq->pUi->SetShowNagitaoshi(pSeq->pAim->isZoomed == 0);
+        pSeq->pUi->SetShowNagitaoshi(pSeq->pAim->work.isZoomed == 0);
     }
 
     if (pSeq->pCamera->GetPlayerAlpha() > 0.02f || pSeq->timer < 10) {
@@ -698,18 +694,18 @@ RPBowSequenceNagitaoshiUpdateThrow(RPBowSequenceNagitaoshi* pSeq) {
     RPBowCtrlUpdateSwing(pSeq->pAim);
 
     pAim = pSeq->pAim;
-    if (pAim->isSwingStarted) {
+    if (pAim->work.isSwingStarted) {
         SetCamState(pSeq->pCamera, BOWLING_CAMERA_STATE_THROWING);
         pSeq->pUi->SetShowMoveExplain(0, 0);
         pSeq->pScene->SetPauseEnable(FALSE);
     } else if (!pSeq->isWaitingStart) {
-        pSeq->pUi->SetShowMoveExplain(1, pAim->turnMode == 1);
+        pSeq->pUi->SetShowMoveExplain(1, pAim->work.turnMode == 1);
     }
 
-    if (pSeq->pAim->isThrown) {
+    if (pSeq->pAim->work.isThrown) {
         pSeq->pUi->SetShowPins(0);
         pSeq->pUi->SetShowShortScore(0);
-        if (pSeq->pAim->isMisthrown) {
+        if (pSeq->pAim->work.isMisthrown) {
             RPBowCamera* pCam = pSeq->pCamera;
             SetCamState(pCam, BOWLING_CAMERA_STATE_FAILED_TO_BOWL_ERROR);
             CamFields(pCam)->followBallBehind = 0;
@@ -731,25 +727,25 @@ RPBowSequenceNagitaoshiUpdateThrow(RPBowSequenceNagitaoshi* pSeq) {
     }
 
     pAim = pSeq->pAim;
-    SetGuideAim(pGuide, pAim->GetPosition(), pAim->GetRotation(),
-                pAim->turnMode == 1, pAim->IsZoomed(), 0.0f,
+    SetGuideAim(pGuide, pAim->work.GetPosition(), pAim->work.GetRotation(),
+                pAim->work.turnMode == 1, pAim->work.IsZoomed(), 0.0f,
                 0.5f * gBowlingPhysicsDataNagitaoshi.laneWidth);
-    pGuide->mIsVisible = !pSeq->pAim->isSwingStarted && !pSeq->isWaitingStart;
+    pGuide->mIsVisible = !pSeq->pAim->work.isSwingStarted && !pSeq->isWaitingStart;
 
     // Show how to throw to a player who waits too long
-    if (pSeq->pAim->isThrown) {
+    if (pSeq->pAim->work.isThrown) {
         pSeq->pUi->SetShowGuidance(0);
     } else {
         pSeq->idleCount++;
         pSeq->pUi->isSwingReady = RPBowCtrlIsReady(pSeq->pAim);
 
         if ((int)RPBowRemoteGetSkillLevel(pSeq->pControllers) == 0) {
-            if (pSeq->pAim->isZoomed) {
+            if (pSeq->pAim->work.isZoomed) {
                 pSeq->idleCount = 0;
             }
 
             if (pSeq->idleCount > GUIDANCE_DELAY_BEGINNER &&
-                !pSeq->pAim->isSwingStarted && !pSeq->isWaitingStart) {
+                !pSeq->pAim->work.isSwingStarted && !pSeq->isWaitingStart) {
                 pSeq->pUi->SetShowGuidance(1);
             } else {
                 pSeq->pUi->SetShowGuidance(0);

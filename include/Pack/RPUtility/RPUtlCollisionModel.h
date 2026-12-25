@@ -30,7 +30,7 @@ public:
 public:
     RPUtlCollisionModel() : mpKcl(NULL) {}
 
-    void Init(RPUtlKclHeader* pFile);
+    void Init(RPUtlKclFile* pFile);
 
     int CheckSphere(Contact* pContacts, int maxContacts,
                     const nw4r::math::VEC3* pPos, f32 radius) const;

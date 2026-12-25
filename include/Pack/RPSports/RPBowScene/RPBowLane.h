@@ -5,6 +5,7 @@
 #include <Pack/RPKernel.h>
 #include <Pack/RPSports/RPBowScene/RPBowDebugRecord.h>
 #include <Pack/RPSports/RPBowScene/RPBowPinStatus.h>
+#include <Pack/RPUtility/RPUtlKcl.h>
 
 struct BowlingPhysicsData;
 struct PhysicsBody;
@@ -19,26 +20,16 @@ class RPSportsUtlModelRigid;
 //! @{
 
 /**
- * @brief The collision mesh of a lane: a KCL file, and a copy of its header
+ * @brief The collision mesh of a lane: the KCL header with pointers to the file
  *
- * RPBowKCol.cpp fills this struct in. It uses its own types for the same bytes.
+ * RPBowKCol.cpp fills this struct in.
  */
 struct BvhEntryHeader {
-    // total size: 0x40
-    u32 pEntry;           // offset 0x0, size 0x4 (address of child[0]:
-                          // the header below, a copy of the file's)
-    u32 child[4];         // offset 0x4, size 0x10 (positions, normals, prisms,
-                          // blocks)
-    f32 prismThickness;   // offset 0x14, size 0x4
-    u32 areaMin[3];       // offset 0x18, size 0xC (three floats)
-    u32 areaMask[3];      // offset 0x24, size 0xC
-    u32 blockShift;       // offset 0x30, size 0x4
-    u32 areaYShift;       // offset 0x34, size 0x4
-    u32 areaZShift;       // offset 0x38, size 0x4
-    f32 word3C;           // offset 0x3C, size 0x4 (use unknown)
+    RPUtlKclHeader* pKcl; // NULL until a file is set, then the member below
+    RPUtlKclHeader kcl;
 
     BvhEntryHeader() {
-        pEntry = 0;
+        pKcl = NULL;
     }
 };
 

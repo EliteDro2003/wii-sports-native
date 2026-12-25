@@ -10,21 +10,13 @@ static inline f32 Dot(const nw4r::math::_VEC3* pA,
 RPUtlCollisionChecker::RPUtlCollisionChecker() : mpKcl(NULL) {}
 
 /**
- * @brief Turns the offsets in a KCL header into pointers, in place
+ * @brief Makes a KCL header with pointers into the file
  *
- * @param pFile KCL file
+ * @param pFile KCL file. It must stay in memory.
  */
-void RPUtlCollisionChecker::Init(RPUtlKclHeader* pFile) {
-    mpKcl = pFile;
-    mpKcl->pPositions = reinterpret_cast<nw4r::math::VEC3*>(
-        reinterpret_cast<u32>(mpKcl) +
-        reinterpret_cast<u32>(mpKcl->pPositions));
-    mpKcl->pNormals = reinterpret_cast<nw4r::math::VEC3*>(
-        reinterpret_cast<u32>(mpKcl) + reinterpret_cast<u32>(mpKcl->pNormals));
-    mpKcl->pPrisms = reinterpret_cast<RPUtlKclPrism*>(
-        reinterpret_cast<u32>(mpKcl) + reinterpret_cast<u32>(mpKcl->pPrisms));
-    mpKcl->pBlocks = reinterpret_cast<u8*>(
-        reinterpret_cast<u32>(mpKcl) + reinterpret_cast<u32>(mpKcl->pBlocks));
+void RPUtlCollisionChecker::Init(RPUtlKclFile* pFile) {
+    mKcl.Set(pFile);
+    mpKcl = &mKcl;
 }
 
 /**

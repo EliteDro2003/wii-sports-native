@@ -8,8 +8,8 @@ extern "C" {
 /**
  * IPC hardware registers
  */
-volatile u32 DECL_HW_REGS(IPC_PPC) DECL_ADDRESS(0xCD000000);
-volatile u32 DECL_HW_REGS(IPC) DECL_ADDRESS(0xCD800000);
+extern volatile u32 DECL_HW_REGS(IPC_PPC);
+extern volatile u32 DECL_HW_REGS(IPC);
 
 /**
  * Hardware register indexes

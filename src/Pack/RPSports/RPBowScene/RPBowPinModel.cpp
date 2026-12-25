@@ -142,13 +142,13 @@ void RPBowPinModel::EditWorldMtx(RPGrpModel* pModel) {
  * @param pClipper Clipper of the camera (see RPUtlDraw). A pin out of its view
  * is hidden.
  * @param pPinMtx Pose of the pin
- * @param pIsThrowView Only a flag: if NULL, the reflection is moved down where
- * it would stick out of the floor
+ * @param isThrowView If not set, the reflection is moved down where it would
+ * stick out of the floor
  */
 void RPBowPinModel::calculatePinTransforms(int index, f32 yOffset,
                                            nw4r::math::MTX34* pClipper,
                                            const nw4r::math::MTX34* pPinMtx,
-                                           nw4r::math::MTX34* pIsThrowView) {
+                                           bool isThrowView) {
     // The pin itself
     nw4r::math::MTX34 transMtx1(
         1.0f, 0.0f, 0.0f, 0.0f,
@@ -194,7 +194,7 @@ void RPBowPinModel::calculatePinTransforms(int index, f32 yOffset,
 
     nw4r::math::MTX34Mult(&outMtx2, &mirrorMtx, &transMtx2);
 
-    if (pIsThrowView == NULL) {
+    if (!isThrowView) {
         // Move the reflection down until these spheres along the pin are below
         // the floor. Behind the lane there is no floor.
         f32 radius = 0.6f;

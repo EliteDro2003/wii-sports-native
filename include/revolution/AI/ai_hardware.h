@@ -8,7 +8,7 @@ extern "C" {
 /**
  * AI hardware registers
  */
-volatile u32 DECL_HW_REGS(AI) DECL_ADDRESS(0xCD006C00);
+extern volatile u32 DECL_HW_REGS(AI);
 
 /**
  * Hardware register indexes

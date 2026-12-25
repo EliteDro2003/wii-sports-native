@@ -52,7 +52,7 @@ public:
 public:
     RPUtlCollisionChecker();
 
-    void Init(RPUtlKclHeader* pFile);
+    void Init(RPUtlKclFile* pFile);
     BOOL SetSphere(const nw4r::math::VEC3* pPos, f32 radius);
 
     BOOL SetBox(const nw4r::math::VEC3* pPos, const nw4r::math::VEC3* pAxes,
@@ -67,7 +67,7 @@ private:
     BOOL TestSegment(Segment* pSegment, Hit* pHit);
 
 private:
-    RPUtlKclHeader* mpKcl;        // at 0x0
+    RPUtlKclHeader* mpKcl;        // at 0x0, NULL or mKcl
     char unk4[0x1C - 0x4];        // at 0x4, never used
     u16* mpPrismList;             // at 0x1C, current prism index (0 ends it)
     s32 mType;                    // at 0x20, see EType
@@ -78,6 +78,7 @@ private:
     Segment mSegment;             // at 0x44
     Segment mBoxCorners[12];      // at 0x5C (only start of the first 8 is used)
     s32 mCornerIdx;               // at 0x17C, next box corner to test
+    RPUtlKclHeader mKcl;          // not on the Wii, which changed the file
 };
 
 //! @}

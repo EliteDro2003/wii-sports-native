@@ -56,7 +56,7 @@ enum EvaluateStatus {
     NW4R_EF_ES_SKIP,
 };
 
-typedef u32 ForEachParam;
+typedef uintptr_t ForEachParam; // a number, or the address of a value
 typedef void (*ForEachFunc)(void* pObject, ForEachParam param);
 
 inline u8 ConvertF32RadToU8(f32 rad) {

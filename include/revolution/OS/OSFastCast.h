@@ -10,40 +10,30 @@ extern "C" {
 #define OS_GQR_TYPE_S8 6
 #define OS_GQR_TYPE_S16 7
 
-static void OSInitFastCast(void) {
-    ASM (
-        li r3, 4
-        oris r3, r3, 4
-        mtspr 0x392, r3
+// The Wii converts with quantization registers (GQR). The port converts in plain
+// code, so there is nothing to set up.
+static inline void OSInitFastCast(void) {}
 
-        li r3, 5
-        oris r3, r3, 5
-        mtspr 0x393, r3
-        
-        li r3, 6
-        oris r3, r3, 6
-        mtspr 0x394, r3
-        
-        li r3, 7
-        oris r3, r3, 7
-        mtspr 0x395, r3
-    );
+static inline void OSSetGQR6(u32 type, u32 scale) {
+    (void)type;
+    (void)scale;
 }
 
-static void OSSetGQR6(register u32 type, register u32 scale) {
-    register u32 val = ((scale << 8 | type) << 16) | ((scale << 8) | type);
-
-    ASM (
-        mtspr 0x396, val
-    );
+static inline void OSSetGQR7(u32 type, u32 scale) {
+    (void)type;
+    (void)scale;
 }
 
-static void OSSetGQR7(register u32 type, register u32 scale) {
-    register u32 val = ((scale << 8 | type) << 16) | ((scale << 8) | type);
-
-    ASM (
-        mtspr 0x397, val
-    );
+// Like psq_st: rounds toward zero, and limits the value to the target type.
+// (NaN gives the lower limit, so that the result is always defined.)
+static inline s32 __OSQuantize(f32 x, s32 min, s32 max) {
+    if (!(x > (f32)min)) {
+        return min;
+    }
+    if (x >= (f32)max) {
+        return max;
+    }
+    return (s32)x;
 }
 
 /******************************************************************************
@@ -51,17 +41,11 @@ static void OSSetGQR7(register u32 type, register u32 scale) {
  * Convert from U8
  *
  ******************************************************************************/
-static f32 __OSu8tof32(register u8* in) {
-    register f32 ret;
-
-    ASM (
-        psq_l ret, 0(in), 1, 2
-    );
-
-    return ret;
+static inline f32 __OSu8tof32(const u8* in) {
+    return (f32)*in;
 }
 
-static void OSu8tof32(u8* in, volatile f32* out) {
+static inline void OSu8tof32(u8* in, volatile f32* out) {
     *out = __OSu8tof32(in);
 }
 
@@ -70,17 +54,11 @@ static void OSu8tof32(u8* in, volatile f32* out) {
  * Convert from U16
  *
  ******************************************************************************/
-static f32 __OSu16tof32(register u16* arg) {
-    register f32 ret;
-
-    ASM (
-        psq_l ret, 0(arg), 1, 3
-    );
-
-    return ret;
+static inline f32 __OSu16tof32(const u16* in) {
+    return (f32)*in;
 }
 
-static void OSu16tof32(u16* in, volatile f32* out) {
+static inline void OSu16tof32(u16* in, volatile f32* out) {
     *out = __OSu16tof32(in);
 }
 
@@ -89,17 +67,11 @@ static void OSu16tof32(u16* in, volatile f32* out) {
  * Convert from S16
  *
  ******************************************************************************/
-static f32 __OSs16tof32(register s16* arg) {
-    register f32 ret;
-
-    ASM (
-        psq_l ret, 0(arg), 1, 5
-    );
-
-    return ret;
+static inline f32 __OSs16tof32(const s16* in) {
+    return (f32)*in;
 }
 
-static void OSs16tof32(s16* in, volatile f32* out) {
+static inline void OSs16tof32(s16* in, volatile f32* out) {
     *out = __OSs16tof32(in);
 }
 
@@ -108,54 +80,27 @@ static void OSs16tof32(s16* in, volatile f32* out) {
  * Convert from F32
  *
  ******************************************************************************/
-static u8 __OSf32tou8(register f32 arg) {
-    f32 a;
-    register f32* ptr = &a;
-    u8 r;
-
-    ASM (
-        psq_st arg, 0(ptr), 1, 2
-    );
-
-    r = *(u8*)ptr;
-    return r;
+static inline u8 __OSf32tou8(f32 arg) {
+    return (u8)__OSQuantize(arg, 0, 255);
 }
 
-static void OSf32tou8(f32* in, volatile u8* out) {
+static inline void OSf32tou8(f32* in, volatile u8* out) {
     *out = __OSf32tou8(*in);
 }
 
-static u16 __OSf32tou16(register f32 arg) {
-    f32 a;
-    register f32* ptr = &a;
-    u16 r;
-
-    ASM (
-        psq_st arg, 0(ptr), 1, 3
-    );
-
-    r = *(u16*)ptr;
-    return r;
+static inline u16 __OSf32tou16(f32 arg) {
+    return (u16)__OSQuantize(arg, 0, 65535);
 }
 
-static void OSf32tou16(f32* in, volatile u16* out) {
+static inline void OSf32tou16(f32* in, volatile u16* out) {
     *out = __OSf32tou16(*in);
 }
 
-static s16 __OSf32tos16(register f32 arg) {
-    f32 a;
-    register f32* ptr = &a;
-    s16 r;
-
-    ASM (
-        psq_st arg, 0(ptr), 1, 5
-    );
-
-    r = *(s16*)ptr;
-    return r;
+static inline s16 __OSf32tos16(f32 arg) {
+    return (s16)__OSQuantize(arg, -32768, 32767);
 }
 
-static void OSf32tos16(f32* in, volatile s16* out) {
+static inline void OSf32tos16(f32* in, volatile s16* out) {
     *out = __OSf32tos16(*in);
 }
 

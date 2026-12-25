@@ -101,10 +101,6 @@ public:
                    u32 blockSize) {
         return LoadGroup(static_cast<u32>(id), pAllocatable, blockSize);
     }
-    bool LoadGroup(unsigned int id, SoundMemoryAllocatable* pAllocatable,
-                   u32 blockSize) {
-        return LoadGroup(static_cast<u32>(id), pAllocatable, blockSize);
-    }
 
     u32 GetSoundPlayerCount() const {
         return mSoundPlayerCount;

@@ -30,8 +30,8 @@ public:
      */
     struct Path {
         char unk0[0x18]; // at 0x0
-        //! First point (file offset is an index)
-        Point* pPoints; // at 0x18
+        //! Index of the first point
+        u32 pointIdx; // at 0x18
         char unk1C[0x20 - 0x1C]; // at 0x1C
     };
 
@@ -45,8 +45,9 @@ public:
         u8 group; // at 0x4
         //! Holds the place from 0x8 on, see RPGolModel::Placement
         char unk5[0x44 - 0x5]; // at 0x5
-        //! Path the object follows (file offset is an index, -1 for none)
-        Path* pPath; // at 0x44
+        //! Index of the path the object follows (-1 for none). Nothing reads
+        //! the paths.
+        u32 pathIdx; // at 0x44
         //! Parameters (their use depends on the type)
         s16 params[2]; // at 0x48
         char unk4C[0x58 - 0x4C]; // at 0x4C
@@ -68,7 +69,7 @@ public:
      */
     struct Header {
         char unk0[0x8]; // at 0x0
-        //! See EFlag
+        //! The Wii sets bit 0 when it has turned the offsets into pointers
         u16 flags; // at 0x8
         char unkA[0x10 - 0xA]; // at 0xA
         //! Number of objects
@@ -78,30 +79,32 @@ public:
         //! Number of points
         u16 pointNum; // at 0x14
         char unk16[0x40 - 0x16]; // at 0x16
-        //! Objects (file offset)
-        Object* pObjects; // at 0x40
-        //! Paths (file offset)
-        Path* pPaths; // at 0x44
-        //! Points (file offset)
-        Point* pPoints; // at 0x48
+        //! Objects, from the start of the file
+        u32 objectsOffset; // at 0x40
+        //! Paths, from the start of the file
+        u32 pathsOffset; // at 0x44
+        //! Points, from the start of the file
+        u32 pointsOffset; // at 0x48
     };
 
-    enum EFlag {
-        EFlag_Relocated = 1 << 0, //!< The file holds pointers, not offsets
-    };
+    static_assert(sizeof(Point) == 0x14 && sizeof(Path) == 0x20 &&
+                      sizeof(Object) == 0x58 && sizeof(Header) == 0x4C,
+                  "The layout of the file is fixed");
 
 public:
     static RPUtlMapData* Create(void* pData, u16 group, EGG::Heap* pHeap);
 
     u16 GetObjectNum() const;
     Object* GetObject(u16 idx) const;
-    inline Object* FindObjectIn(Header* pHeader, u16 num, u16 idx) const;
 
 private:
     RPUtlMapData(void* pData, u16 group)
         : mpHeader(static_cast<Header*>(pData)), mGroup(group) {}
 
-    void Relocate();
+    Object* GetObjects() const {
+        return reinterpret_cast<Object*>(reinterpret_cast<u8*>(mpHeader) +
+                                         mpHeader->objectsOffset);
+    }
 
 private:
     Header* mpHeader; // at 0x0

@@ -50,7 +50,6 @@ public:
     }
 
     virtual void stopSound(u32 id, int frames) = 0;            // at 0xC
-    virtual void stopSound(unsigned int id, int frames) = 0;   // at 0x10
     virtual void stopSound(const char* pName, int frames) = 0; // at 0x14
     virtual void stopAllSound(int frames) = 0;                 // at 0x18
 
@@ -441,31 +440,6 @@ public:
     }
 
     virtual nw4r::snd::SoundHandle*
-    startSoundWithRemotePlayer(unsigned int id, u32 remoteFlag, int actor) {
-        // at 0x54
-        if (this->mIsSilenced) {
-            return NULL;
-        }
-        RPSndAudioMgr::GetInstance()->getPlayer().IsAvailable();
-
-        nw4r::snd::SoundHandle* pHandle = NULL;
-        if (!mIsAllowOverlap) {
-            pHandle = this->findHandle(id);
-        }
-        if (pHandle == NULL) {
-            pHandle = this->findFreeHandle();
-        }
-        if (pHandle == NULL) {
-            pHandle = this->findLowPriorityHandle(id);
-        }
-        if (pHandle != NULL) {
-            startHandleWithRemotePlayer(pHandle, id, remoteFlag, actor);
-            return pHandle;
-        }
-        return NULL;
-    }
-
-    virtual nw4r::snd::SoundHandle*
     startSoundWithRemotePlayer(const char* pName, u32 remoteFlag, int actor) {
         // at 0x58
         if (this->mIsSilenced) {
@@ -502,30 +476,6 @@ public:
      * @return Handle, or NULL if there is none for the sound
      */
     virtual nw4r::snd::SoundHandle* startSound(u32 id, int actor) { // at 0x5C
-        if (this->mIsSilenced) {
-            return NULL;
-        }
-        RPSndAudioMgr::GetInstance()->getPlayer().IsAvailable();
-
-        nw4r::snd::SoundHandle* pHandle = NULL;
-        if (!mIsAllowOverlap) {
-            pHandle = this->findHandle(id);
-        }
-        if (pHandle == NULL) {
-            pHandle = this->findFreeHandle();
-        }
-        if (pHandle == NULL) {
-            pHandle = this->findLowPriorityHandle(id);
-        }
-        if (pHandle != NULL) {
-            startHandle(pHandle, id, actor);
-            return pHandle;
-        }
-        return NULL;
-    }
-
-    virtual nw4r::snd::SoundHandle* startSound(unsigned int id, int actor) {
-        // at 0x60
         if (this->mIsSilenced) {
             return NULL;
         }
@@ -643,24 +593,6 @@ public:
         return NULL;
     }
 
-    virtual nw4r::snd::SoundHandle* holdSoundWithRemotePlayer(unsigned int id,
-                                                              u32 remoteFlag,
-                                                              int actor) {
-        // at 0x74
-        nw4r::snd::SoundHandle* pHandle = this->findHandle(id);
-        if (pHandle == NULL) {
-            if (this->mIsSilenced) {
-                return NULL;
-            }
-            pHandle = this->findFreeHandle();
-        }
-        if (pHandle != NULL) {
-            holdHandleWithRemotePlayer(pHandle, id, remoteFlag, actor);
-            return pHandle;
-        }
-        return NULL;
-    }
-
     virtual nw4r::snd::SoundHandle* holdSoundWithRemotePlayer(const char* pName,
                                                               u32 remoteFlag,
                                                               int actor) {
@@ -693,22 +625,6 @@ public:
      * @return Handle, or NULL if there is none for the sound
      */
     virtual nw4r::snd::SoundHandle* holdSound(u32 id, int actor) { // at 0x7C
-        nw4r::snd::SoundHandle* pHandle = this->findHandle(id);
-        if (pHandle == NULL) {
-            if (this->mIsSilenced) {
-                return NULL;
-            }
-            pHandle = this->findFreeHandle();
-        }
-        if (pHandle != NULL) {
-            holdHandle(pHandle, id, actor);
-            return pHandle;
-        }
-        return NULL;
-    }
-
-    virtual nw4r::snd::SoundHandle* holdSound(unsigned int id, int actor) {
-        // at 0x80
         nw4r::snd::SoundHandle* pHandle = this->findHandle(id);
         if (pHandle == NULL) {
             if (this->mIsSilenced) {
@@ -805,29 +721,6 @@ public:
         return NULL;
     }
 
-    virtual nw4r::snd::SoundHandle* prepareSound(unsigned int id, int actor) {
-        // at 0x94
-        if (this->mIsSilenced) {
-            return NULL;
-        }
-
-        nw4r::snd::SoundHandle* pHandle = NULL;
-        if (!mIsAllowOverlap) {
-            pHandle = this->findHandle(id);
-        }
-        if (pHandle == NULL) {
-            pHandle = this->findFreeHandle();
-        }
-        if (pHandle == NULL) {
-            pHandle = this->findLowPriorityHandle(id);
-        }
-        if (pHandle != NULL) {
-            prepareHandle(pHandle, id, actor);
-            return pHandle;
-        }
-        return NULL;
-    }
-
     /**
      * @brief Stops the sound of a handle and prepares another one in it
      *
@@ -899,15 +792,6 @@ public:
      * @param frames Fade out length
      */
     virtual void stopSound(u32 id, int frames) { // at 0xA4
-        for (int i = 0; i < this->mHandleCount; i++) {
-            if (this->mSoundHandles[i].IsAttachedSound() &&
-                id == this->mSoundHandles[i].GetId()) {
-                this->mSoundHandles[i].Stop(frames);
-            }
-        }
-    }
-
-    virtual void stopSound(unsigned int id, int frames) { // at 0xA8
         for (int i = 0; i < this->mHandleCount; i++) {
             if (this->mSoundHandles[i].IsAttachedSound() &&
                 id == this->mSoundHandles[i].GetId()) {

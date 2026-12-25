@@ -4,10 +4,12 @@
 #ifdef __cplusplus
 #include <cstdarg>
 #include <cstddef>
+#include <cstdint>
 #include <new>
 #else
 #include <stdarg.h>
 #include <stddef.h>
+#include <stdint.h>
 #endif
 
 #include <decomp/compat.h>
@@ -19,8 +21,9 @@
 typedef unsigned long long u64;
 typedef signed long long s64;
 
-typedef unsigned long u32;
-typedef signed long s32;
+// Not long: that has 64 bits on Linux and macOS
+typedef unsigned int u32;
+typedef signed int s32;
 
 typedef unsigned short u16;
 typedef signed short s16;

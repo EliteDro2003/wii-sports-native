@@ -8,7 +8,7 @@ extern "C" {
 /**
  * VI hardware registers
  */
-volatile u16 DECL_HW_REGS(VI) DECL_ADDRESS(0xCC002000);
+extern volatile u16 DECL_HW_REGS(VI);
 
 /**
  * Hardware register indexes

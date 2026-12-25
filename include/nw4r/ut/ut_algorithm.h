@@ -2,6 +2,8 @@
 #define NW4R_UT_ALGORITHM_H
 #include <nw4r/types_nw4r.h>
 
+#include <cmath>
+
 namespace nw4r {
 namespace ut {
 namespace {
@@ -28,14 +30,8 @@ template <typename T> inline T Abs(T x) {
     return x < 0 ? static_cast<T>(-x) : static_cast<T>(x);
 }
 
-template <> f32 inline Abs(register f32 x) {
-    register f32 ax;
-
-    ASM (
-        fabs ax, x
-    )
-
-    return ax;
+template <> f32 inline Abs(f32 x) {
+    return std::fabs(x);
 }
 
 /******************************************************************************
@@ -57,8 +53,8 @@ template <typename T> inline bool TestBit(T t, int pos) {
  * Pointer arithmetic
  *
  ******************************************************************************/
-inline u32 GetIntPtr(const void* pPtr) {
-    return reinterpret_cast<u32>(pPtr);
+inline uintptr_t GetIntPtr(const void* pPtr) {
+    return reinterpret_cast<uintptr_t>(pPtr);
 }
 
 template <typename T>
@@ -74,7 +70,9 @@ inline s32 GetOffsetFromPtr(const void* pStart, const void* pEnd) {
 }
 
 inline int ComparePtr(const void* pPtr1, const void* pPtr2) {
-    return static_cast<int>(GetIntPtr(pPtr1) - GetIntPtr(pPtr2));
+    // Not the difference: it may not fit in an int
+    return (GetIntPtr(pPtr1) > GetIntPtr(pPtr2)) -
+           (GetIntPtr(pPtr1) < GetIntPtr(pPtr2));
 }
 
 /******************************************************************************
@@ -83,23 +81,20 @@ inline int ComparePtr(const void* pPtr1, const void* pPtr2) {
  *
  ******************************************************************************/
 template <typename T> inline T RoundUp(T t, unsigned int alignment) {
-    return (alignment + t - 1) & ~(alignment - 1);
+    // The mask needs the width of T, or it clears the high half of 64 bits
+    return (alignment + t - 1) & ~static_cast<T>(alignment - 1);
 }
 
 template <typename T> inline void* RoundUp(T* pPtr, unsigned int alignment) {
-    u32 value = reinterpret_cast<u32>(pPtr);
-    u32 rounded = (alignment + value - 1) & ~(alignment - 1);
-    return reinterpret_cast<void*>(rounded);
+    return reinterpret_cast<void*>(RoundUp(GetIntPtr(pPtr), alignment));
 }
 
 template <typename T> inline T RoundDown(T t, unsigned int alignment) {
-    return t & ~(alignment - 1);
+    return t & ~static_cast<T>(alignment - 1);
 }
 
 template <typename T> inline void* RoundDown(T* pPtr, unsigned int alignment) {
-    u32 value = reinterpret_cast<u32>(pPtr);
-    u32 rounded = value & ~(alignment - 1);
-    return reinterpret_cast<void*>(rounded);
+    return reinterpret_cast<void*>(RoundDown(GetIntPtr(pPtr), alignment));
 }
 
 } // namespace

@@ -43,7 +43,7 @@ extern volatile union {
     unsigned int ui;
     void* p;
     float f;
-} WGPIPE DECL_ADDRESS(0xCC008000);
+} WGPIPE;
 
 // Physical address of the write/gather pipe
 #define GX_WGPIPE_PHYS_ADDR 0x0C008000
