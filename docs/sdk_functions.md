@@ -2,24 +2,19 @@
 
 Written by `tools/sdk_list.py`. Do not edit it by hand.
 
-The linker asks for 391 functions and variables of the SDK when it links the whole source. The number behind a name says how many files use it. Names in bold are used by Bowling or `RPUtility` directly: 28 of them.
+The linker asks for 285 functions and variables of the SDK when it links the whole source. The number behind a name says how many files use it. Names in bold are used by Bowling or `RPUtility` directly: 15 of them.
 
 | Library | Names |
 | --- | --- |
 | GX | 147 |
-| OS | 43 |
-| MTX | 32 |
 | WPAD | 28 |
-| AX | 27 |
 | NAND | 26 |
-| AXFX | 22 |
+| OS | 18 |
 | VI | 15 |
+| MTX | 13 |
 | NWC24 | 12 |
 | KPAD | 11 |
 | DVD | 10 |
-| SC | 7 |
-| BASE | 4 |
-| AI | 2 |
 | ESP | 2 |
 | VF | 2 |
 | WENC | 1 |
@@ -174,87 +169,6 @@ The linker asks for 391 functions and variables of the SDK when it links the who
 - **`WGPIPE`** 28
 - `__GXSetIndirectMask` 1
 
-## OS
-
-- `DCFlushRange` 11
-- `DCFlushRangeNoSync` 2
-- `DCInvalidateRange` 10
-- `DCStoreRange` 11
-- `DCStoreRangeNoSync` 5
-- `LCDisable` 1
-- `LCEnable` 1
-- `LCLoadBlocks` 1
-- `LCQueueLength` 2
-- `LCQueueWait` 3
-- `LCStoreBlocks` 1
-- `LCStoreData` 1
-- `OSCalendarTimeToTicks` 1
-- `OSFillFPUContext` 1
-- `OSGetArenaHi` 1
-- `OSGetFontEncode` 1
-- `OSGetFontTexture` 1
-- `OSGetFontWidth` 1
-- `OSGetMEM1ArenaHi` 2
-- `OSGetMEM1ArenaLo` 2
-- `OSGetMEM2ArenaHi` 2
-- `OSGetMEM2ArenaLo` 2
-- **`OSGetTick`** 31
-- **`OSGetTime`** 9
-- `OSInitAlloc` 2
-- `OSInitFont` 1
-- `OSPanic` 4
-- `OSProtectRange` 1
-- `OSRegisterVersion` 6
-- `OSReturnToMenu` 1
-- `OSSetErrorHandler` 1
-- `OSSetMEM1ArenaHi` 2
-- `OSSetMEM1ArenaLo` 2
-- `OSSetMEM2ArenaHi` 2
-- `OSSetMEM2ArenaLo` 2
-- `OSSetPowerCallback` 1
-- `OSSetResetCallback` 1
-- `OSShutdownSystem` 1
-- **`OSTicksToCalendarTime`** 3
-- `OSVReport` 2
-- `OS_BOOT_INFO` 2
-- `OS_BUS_CLOCK_SPEED` 16
-- `__OSFpscrEnableBits` 1
-
-## MTX
-
-- `C_MTXFrustum` 1
-- `C_MTXLightFrustum` 1
-- `C_MTXLightOrtho` 5
-- `C_MTXLightPerspective` 2
-- `C_MTXLookAt` 3
-- `C_MTXOrtho` 9
-- `C_MTXPerspective` 1
-- **`C_QUATMtx`** 15
-- **`C_QUATSlerp`** 12
-- `C_VECHalfAngle` 2
-- **`PSMTXConcat`** 58
-- `PSMTXConcatArray` 1
-- **`PSMTXCopy`** 43
-- **`PSMTXIdentity`** 72
-- `PSMTXInvXpose` 2
-- **`PSMTXInverse`** 27
-- **`PSMTXMultVec`** 52
-- **`PSMTXQuat`** 15
-- `PSMTXRotAxisRad` 5
-- `PSMTXRotRad` 16
-- `PSMTXScale` 17
-- **`PSMTXScaleApply`** 5
-- **`PSMTXTrans`** 10
-- **`PSMTXTransApply`** 20
-- **`PSMTXTranspose`** 1
-- **`PSQUATMultiply`** 1
-- **`PSQUATNormalize`** 2
-- **`PSVECCrossProduct`** 51
-- **`PSVECMag`** 69
-- **`PSVECNormalize`** 56
-- `PSVECScale` 1
-- `PSVECSquareDistance` 12
-
 ## WPAD
 
 - `WPADCanSendStreamData` 2
@@ -286,36 +200,6 @@ The linker asks for 391 functions and variables of the SDK when it links the who
 - `WPADStartSimpleSync` 1
 - `WPADStopSimpleSync` 2
 
-## AX
-
-- `AXAcquireVoice` 1
-- `AXFreeVoice` 1
-- `AXGetAuxACallback` 2
-- `AXGetAuxAReturnVolume` 1
-- `AXGetAuxBCallback` 1
-- `AXGetAuxBReturnVolume` 1
-- `AXGetAuxCCallback` 1
-- `AXGetAuxCReturnVolume` 1
-- `AXGetLpfCoefs` 1
-- `AXGetMaxVoices` 3
-- `AXInit` 1
-- `AXRegisterAuxACallback` 2
-- `AXRegisterAuxBCallback` 1
-- `AXRegisterAuxCCallback` 1
-- `AXRegisterCallback` 1
-- `AXRmtAdvancePtr` 1
-- `AXRmtGetSamples` 1
-- `AXRmtGetSamplesLeft` 1
-- `AXSetAuxAReturnVolume` 2
-- `AXSetAuxBReturnVolume` 2
-- `AXSetAuxCReturnVolume` 2
-- `AXSetMasterVolume` 1
-- `AXSetMaxDspCycles` 1
-- `AXSetMode` 1
-- `AXSetVoiceAddr` 1
-- `AXSetVoicePriority` 1
-- `AXSetVoiceState` 2
-
 ## NAND
 
 - `NANDCheck` 1
@@ -345,30 +229,26 @@ The linker asks for 391 functions and variables of the SDK when it links the who
 - `NANDWrite` 2
 - `NANDWriteAsync` 2
 
-## AXFX
+## OS
 
-- `AXFXChorusCallback` 1
-- `AXFXChorusGetMemSize` 1
-- `AXFXChorusInit` 1
-- `AXFXChorusSettings` 1
-- `AXFXChorusShutdown` 1
-- `AXFXDelayCallback` 1
-- `AXFXDelayGetMemSize` 1
-- `AXFXDelayInit` 1
-- `AXFXDelaySettings` 1
-- `AXFXDelayShutdown` 1
-- `AXFXGetHooks` 2
-- `AXFXReverbHiCallback` 2
-- `AXFXReverbHiCallbackDpl2` 1
-- `AXFXReverbHiGetMemSize` 1
-- `AXFXReverbHiGetMemSizeDpl2` 1
-- `AXFXReverbHiInit` 2
-- `AXFXReverbHiInitDpl2` 1
-- `AXFXReverbHiSettings` 1
-- `AXFXReverbHiSettingsDpl2` 1
-- `AXFXReverbHiShutdown` 2
-- `AXFXReverbHiShutdownDpl2` 1
-- `AXFXSetHooks` 2
+- `DCFlushRange` 11
+- `DCFlushRangeNoSync` 2
+- `DCInvalidateRange` 10
+- `DCStoreRange` 11
+- `DCStoreRangeNoSync` 5
+- `LCDisable` 1
+- `LCEnable` 1
+- `LCLoadBlocks` 1
+- `LCQueueLength` 2
+- `LCQueueWait` 3
+- `LCStoreBlocks` 1
+- `LCStoreData` 1
+- `OSCalendarTimeToTicks` 1
+- `OSGetArenaHi` 1
+- **`OSGetTick`** 31
+- **`OSGetTime`** 10
+- `OSInitAlloc` 2
+- **`OSTicksToCalendarTime`** 3
 
 ## VI
 
@@ -387,6 +267,22 @@ The linker asks for 391 functions and variables of the SDK when it links the who
 - `VISetPreRetraceCallback` 2
 - `VISetTrapFilter` 1
 - `VIWaitForRetrace` 5
+
+## MTX
+
+- `C_MTXFrustum` 1
+- `C_MTXLightFrustum` 1
+- `C_MTXLightOrtho` 5
+- `C_MTXLightPerspective` 2
+- `C_MTXLookAt` 3
+- `C_MTXOrtho` 9
+- `C_MTXPerspective` 1
+- **`C_QUATMtx`** 15
+- **`C_QUATSlerp`** 12
+- `C_VECHalfAngle` 2
+- **`PSVECMag`** 69
+- **`PSVECNormalize`** 56
+- `PSVECSquareDistance` 12
 
 ## NWC24
 
@@ -429,28 +325,6 @@ The linker asks for 391 functions and variables of the SDK when it links the who
 - `DVDInit` 1
 - `DVDReadAsyncPrio` 3
 - `DVDReadPrio` 3
-
-## SC
-
-- `SCCheckStatus` 2
-- `SCGetAspectRatio` 3
-- `SCGetEuRgb60Mode` 1
-- `SCGetLanguage` 1
-- `SCGetProgressiveMode` 2
-- `SCGetSoundMode` 2
-- `SCInit` 1
-
-## BASE
-
-- `PPCHalt` 1
-- `PPCMfmsr` 1
-- `PPCMtmsr` 1
-- `PPCSync` 3
-
-## AI
-
-- `AIInit` 1
-- `AIRegisterDMACallback` 1
 
 ## ESP
 

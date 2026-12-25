@@ -5,7 +5,7 @@
     python tools/link_check.py --bits 32
     python tools/link_check.py --config Debug
     python tools/link_check.py --others         # link the other folders too
-    python tools/link_check.py --aurora         # the same with the libraries of Aurora
+    python tools/link_check.py --aurora         # the same with the DLL of Aurora
 
 The list goes to build/<bits>-<config>/missing.txt. With --others, it goes to
 missing_all.txt and covers the whole source with src/main.cpp. Files that do
@@ -30,6 +30,8 @@ DOUBLE = re.compile(r"(?:error LNK2005|warning LNK4006): (.*)$")
 OBJECT = re.compile(r"CMakeFiles[\\/][^\\/]+\.dir[\\/](src[\\/].*)\.obj")
 SDK_HEADERS = os.path.join(ROOT, "include", "revolution")
 AURORA = os.path.join(ROOT, "build", "aurora-64")
+# Aurora as a DLL, see tools/aurora_build.py
+AURORA_DLL = os.path.join(ROOT, "build", "aurora-dll")
 # What Aurora needs from Windows, see its cmake/aurora_core.cmake
 AURORA_SYSTEM = ["wbemuuid.lib", "comsuppw.lib", "ntdll.lib", "dxgi.lib", "user32.lib", "gdi32.lib", "shell32.lib",
                  "ole32.lib", "oleaut32.lib", "advapi32.lib"]
@@ -84,7 +86,7 @@ def objects_of(build, failed):
     return sorted(found)
 
 
-def aurora_libraries():
+def aurora_static_libraries():
     """The libraries of Aurora and of what it uses."""
     found = []
     for folder, _, names in os.walk(AURORA):
@@ -92,9 +94,14 @@ def aurora_libraries():
         if "examples" not in folder:
             found += [os.path.relpath(os.path.join(folder, n), ROOT) for n in names
                       if n.endswith(".lib") and n not in ("nod_static.lib", "SDL3_test.lib")]
-    if not found:
-        sys.exit("Aurora is not there, run tools/aurora_build.py first")
     return sorted(found) + AURORA_SYSTEM
+
+
+def aurora_library():
+    path = os.path.join(AURORA_DLL, "aurora.lib")
+    if not os.path.exists(path):
+        sys.exit("Aurora is not there, run tools/aurora_build.py first")
+    return os.path.relpath(path, ROOT)
 
 
 def sdk_names():
@@ -170,7 +177,7 @@ def main():
         objects = objects_of(build, failed)
         print(f"whole source: {len(objects)} files compile, {len(failed)} do not")
         with open(build + "/all.rsp", "w", encoding="utf-8") as f:
-            f.write("\n".join(f'"{o}"' for o in objects + (aurora_libraries() if args.aurora else [])))
+            f.write("\n".join(f'"{o}"' for o in objects + ([aurora_library()] if args.aurora else [])))
         code, text = run(["link", "/nologo", "/dll", "/incremental:no", f"/out:{name}/all_link_check.dll",
                           f"@{name}/all.rsp"], env, build + "/link.log")
     else:

@@ -148,3 +148,21 @@ The linker finds only names. It does not find code that reads the Wii's hardware
 - `OSThread::val`, the result of a thread, was a `u32`. It is a `void*` now.
 
 The test ran alone, without game code, at both sizes: order by priority, inheritance of priority by a mutex, full and empty queues, cancelling a thread in every state, 12,000 steps of four threads with alarms and posts from outside, and two wrong uses that stop the program. It passed 336 times in a row, also with 24 copies at once and next to a compiler. Before that, one run under heavy load counted two failed checks and then hung. The hang was a mistake in the test. Which checks failed is not known, probably the limits for the time of alarms. On an idle PC, alarms were at most 0.6 ms late. A change of threads takes about 10 microseconds.
+
+## Small platform parts, 2026-12-25
+
+The first game code ran, in a 64-bit test program with Aurora: `EGG::Heap` and `ExpHeap` in the memory areas of the port, `RomFont`, `AxManager`, `AxVoiceManager` and `AxVoice`. The game itself has not started yet.
+
+| File | What it does | Choices |
+| --- | --- | --- |
+| `PortMath.cpp` | 19 matrix, vector and quaternion functions | Our own instead of calls to Aurora, so the 32-bit build has them. The Wii rounds once where the PC rounds twice, so the last bits can differ |
+| `PortSystem.cpp` | Memory areas, settings, reports, reset, power, processor | 48 MB for MEM1 and 128 MB for MEM2. The Wii has 24 and 64, but pointers are larger here. Settings: widescreen, English, stereo, progressive. Shutdown and return to the menu end the program |
+| `PortFont.cpp` | The font of the Wii's system | The original belongs to the console. This one is drawn with Arial of Windows, in cells of 24x24 pixels. The size of the letters was not compared with a Wii |
+| `PortSound.cpp` | AI, AX and AXFX without a mixer | Voices move through their samples, loop and end, and the callback comes every 3 ms. There is no sound, and the effects do nothing |
+
+- **`operator new`:** the game replaces it. Aurora used it before `main`, the game had no heap yet and stopped itself. Aurora is a DLL now and keeps its own. The DLL exports 764 functions and 5 variables. The game cannot use four of the variables (`GXNtsc480IntDf` and other screen modes), so the port has to define them.
+- **Late alarms:** if the game makes no OS call for a while, the missed sound frames follow at once, up to 10 (30 ms). More than that is left out, so music would get slower.
+- **Fixed heap sizes:** some heaps of the game have a fixed size, such as the system heap with 6 MB. Objects with pointers are larger on 64-bit, so one of them could be too small. This has not been tried.
+- Nothing calls the callbacks for the power and reset buttons yet. Closing the window should do it.
+
+Tests, 0 failed: 42,698 checks at both sizes, 24 times more with four at once. They compare 4,000 voices with a model that moves by single samples. 100,122 checks as 64-bit with Aurora: the math agrees to 0.0000004, and 8,000 samples at 16 kHz end after 501 ms in all three formats. The older tests for threads, materials and effects still pass. No real game data was used.
