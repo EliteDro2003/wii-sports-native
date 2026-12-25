@@ -756,7 +756,7 @@ typedef enum _GXTexFmt {
     GX_CTF_Z8L = 58,
     GX_CTF_Z16L = 60,
 
-    GX_TF_A8 = GX_CTF_YUVA8
+    GX_TF_A8 = GX_CTF_A8
 } GXTexFmt;
 
 typedef enum _GXTexGenSrc {

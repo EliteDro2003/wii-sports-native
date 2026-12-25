@@ -13,6 +13,11 @@
 #define NUM_VTX_TXC(size) ((size) / VTX_TXC_SIZE)
 #define SIZE_VTX_TXC(count) ((count) * VTX_TXC_SIZE)
 
+// Size from a pointer into an array to the end of the array. The hair and
+// forehead vertices are behind those of the cap, in the same arrays.
+#define SIZE_LEFT(array, ptr)                                                  \
+    ((u32)(sizeof(array) - ((u8*)(ptr) - (u8*)(array))))
+
 RFLiCoordinateData coordinateData = {1, 2, 0, FALSE, FALSE, FALSE};
 
 const RFLDrawCoreSetting cDefaultDrawCoreSetting2Tev = {
@@ -411,16 +416,20 @@ void RFLDrawOpaCore(const RFLCharModel* model,
 
     if (res->beardDlSize > 0) {
         GXSetTevKColor(setting->tevKColorID, cBeardColor[res->beardColor]);
-        GXSetArray(GX_VA_POS, res->beardVtxPos, 6);
-        GXSetArray(GX_VA_NRM, res->beardVtxNrm, 6);
+        GXSetArray(GX_VA_POS, res->beardVtxPos, sizeof(res->beardVtxPos), 6,
+                   GX_ARRAY_LE);
+        GXSetArray(GX_VA_NRM, res->beardVtxNrm, sizeof(res->beardVtxNrm), 6,
+                   GX_ARRAY_LE);
         GXCallDisplayList(res->beardDl, res->beardDlSize);
     }
 
     GXSetTevKColor(setting->tevKColorID, cFacelineColor[res->facelineColor]);
 
     if (res->noseDlSize > 0) {
-        GXSetArray(GX_VA_POS, res->noseVtxPos, 6);
-        GXSetArray(GX_VA_NRM, res->noseVtxNrm, 6);
+        GXSetArray(GX_VA_POS, res->noseVtxPos, sizeof(res->noseVtxPos), 6,
+                   GX_ARRAY_LE);
+        GXSetArray(GX_VA_NRM, res->noseVtxNrm, sizeof(res->noseVtxNrm), 6,
+                   GX_ARRAY_LE);
         GXCallDisplayList(res->noseDl, res->noseDlSize);
     }
 
@@ -429,15 +438,19 @@ void RFLDrawOpaCore(const RFLCharModel* model,
     }
 
     if (res->foreheadDlSize > 0) {
-        GXSetArray(GX_VA_POS, res->foreheadVtxPos, 6);
-        GXSetArray(GX_VA_NRM, res->foreheadVtxNrm, 6);
+        GXSetArray(GX_VA_POS, res->foreheadVtxPos,
+                   SIZE_LEFT(res->capVtxPos, res->foreheadVtxPos), 6, GX_ARRAY_LE);
+        GXSetArray(GX_VA_NRM, res->foreheadVtxNrm,
+                   SIZE_LEFT(res->capVtxNrm, res->foreheadVtxNrm), 6, GX_ARRAY_LE);
         GXCallDisplayList(res->foreheadDl, res->foreheadDlSize);
     }
 
     if (res->hairDlSize > 0) {
         GXSetTevKColor(setting->tevKColorID, cHairColor[res->hairColor]);
-        GXSetArray(GX_VA_POS, res->hairVtxPos, 6);
-        GXSetArray(GX_VA_NRM, res->hairVtxNrm, 6);
+        GXSetArray(GX_VA_POS, res->hairVtxPos,
+                   SIZE_LEFT(res->capVtxPos, res->hairVtxPos), 6, GX_ARRAY_LE);
+        GXSetArray(GX_VA_NRM, res->hairVtxNrm,
+                   SIZE_LEFT(res->capVtxNrm, res->hairVtxNrm), 6, GX_ARRAY_LE);
         GXCallDisplayList(res->hairDl, res->hairDlSize);
     }
 
@@ -455,9 +468,12 @@ void RFLDrawOpaCore(const RFLCharModel* model,
                        cFavoriteColor[res->favoriteColor]);
 
         GXLoadTexObj(&res->capTexObj, setting->texMapID);
-        GXSetArray(GX_VA_POS, res->capVtxPos, 6);
-        GXSetArray(GX_VA_NRM, res->capVtxNrm, 6);
-        GXSetArray(GX_VA_TEX0, res->capVtxTxc, 4);
+        GXSetArray(GX_VA_POS, res->capVtxPos, sizeof(res->capVtxPos), 6,
+                   GX_ARRAY_LE);
+        GXSetArray(GX_VA_NRM, res->capVtxNrm, sizeof(res->capVtxNrm), 6,
+                   GX_ARRAY_LE);
+        GXSetArray(GX_VA_TEX0, res->capVtxTxc, sizeof(res->capVtxTxc), 4,
+                   GX_ARRAY_LE);
         GXCallDisplayList(res->capDl, res->capDlSize);
 
         GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1,
@@ -475,9 +491,12 @@ void RFLDrawOpaCore(const RFLCharModel* model,
     }
 
     GXLoadTexObj(&res->faceTexObj, setting->texMapID);
-    GXSetArray(GX_VA_POS, res->faceVtxPos, 6);
-    GXSetArray(GX_VA_NRM, res->faceVtxNrm, 6);
-    GXSetArray(GX_VA_TEX0, res->faceVtxTxc, 4);
+    GXSetArray(GX_VA_POS, res->faceVtxPos, sizeof(res->faceVtxPos), 6,
+               GX_ARRAY_LE);
+    GXSetArray(GX_VA_NRM, res->faceVtxNrm, sizeof(res->faceVtxNrm), 6,
+               GX_ARRAY_LE);
+    GXSetArray(GX_VA_TEX0, res->faceVtxTxc, sizeof(res->faceVtxTxc), 4,
+               GX_ARRAY_LE);
     GXCallDisplayList(res->faceDl, res->faceDlSize);
 }
 
@@ -503,18 +522,24 @@ void RFLDrawXluCore(const RFLCharModel* model,
     GXSetCullMode(setting->reverseCulling ? GX_CULL_FRONT : GX_CULL_BACK);
 
     GXLoadTexObj(imodel->maskTexObj[imodel->expression], setting->texMapID);
-    GXSetArray(GX_VA_POS, res->maskVtxPos, 6);
-    GXSetArray(GX_VA_NRM, res->maskVtxNrm, 6);
-    GXSetArray(GX_VA_TEX0, res->maskVtxTxc, 4);
+    GXSetArray(GX_VA_POS, res->maskVtxPos, sizeof(res->maskVtxPos), 6,
+               GX_ARRAY_LE);
+    GXSetArray(GX_VA_NRM, res->maskVtxNrm, sizeof(res->maskVtxNrm), 6,
+               GX_ARRAY_LE);
+    GXSetArray(GX_VA_TEX0, res->maskVtxTxc, sizeof(res->maskVtxTxc), 4,
+               GX_ARRAY_LE);
     GXCallDisplayList(res->maskDl, res->maskDlSize);
 
     if (res->noselineDlSize > 0) {
         GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO,
                         GX_CC_ZERO);
         GXLoadTexObj(&res->noseTexObj, setting->texMapID);
-        GXSetArray(GX_VA_POS, res->noselineVtxPos, 6);
-        GXSetArray(GX_VA_NRM, res->noselineVtxNrm, 6);
-        GXSetArray(GX_VA_TEX0, res->noselineVtxTxc, 4);
+        GXSetArray(GX_VA_POS, res->noselineVtxPos,
+                   sizeof(res->noselineVtxPos), 6, GX_ARRAY_LE);
+        GXSetArray(GX_VA_NRM, res->noselineVtxNrm,
+                   sizeof(res->noselineVtxNrm), 6, GX_ARRAY_LE);
+        GXSetArray(GX_VA_TEX0, res->noselineVtxTxc,
+                   sizeof(res->noselineVtxTxc), 4, GX_ARRAY_LE);
         GXCallDisplayList(res->noselineDl, res->noselineDlSize);
     }
 
@@ -524,9 +549,12 @@ void RFLDrawXluCore(const RFLCharModel* model,
         GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_KONST, GX_CC_TEXC,
                         GX_CC_ZERO);
         GXLoadTexObj(&res->glassesTexObj, setting->texMapID);
-        GXSetArray(GX_VA_POS, res->glassesVtxPos, 6);
-        GXSetArray(GX_VA_NRM, res->glassesVtxNrm, 6);
-        GXSetArray(GX_VA_TEX0, res->glassesVtxTxc, 4);
+        GXSetArray(GX_VA_POS, res->glassesVtxPos, sizeof(res->glassesVtxPos), 6,
+                   GX_ARRAY_LE);
+        GXSetArray(GX_VA_NRM, res->glassesVtxNrm, sizeof(res->glassesVtxNrm), 6,
+                   GX_ARRAY_LE);
+        GXSetArray(GX_VA_TEX0, res->glassesVtxTxc,
+                   sizeof(res->glassesVtxTxc), 4, GX_ARRAY_LE);
         GXCallDisplayList(res->glassesDl, res->glassesDlSize);
     }
 }
@@ -1090,14 +1118,18 @@ void RFLDrawShape(const RFLCharModel* model) {
     GXSetCurrentMtx(GX_PNMTX0);
 
     if (res->beardDlSize > 0) {
-        GXSetArray(GX_VA_POS, res->beardVtxPos, 6);
-        GXSetArray(GX_VA_NRM, res->beardVtxNrm, 6);
+        GXSetArray(GX_VA_POS, res->beardVtxPos, sizeof(res->beardVtxPos), 6,
+                   GX_ARRAY_LE);
+        GXSetArray(GX_VA_NRM, res->beardVtxNrm, sizeof(res->beardVtxNrm), 6,
+                   GX_ARRAY_LE);
         GXCallDisplayList(res->beardDl, res->beardDlSize);
     }
 
     if (res->noseDlSize > 0) {
-        GXSetArray(GX_VA_POS, res->noseVtxPos, 6);
-        GXSetArray(GX_VA_NRM, res->noseVtxNrm, 6);
+        GXSetArray(GX_VA_POS, res->noseVtxPos, sizeof(res->noseVtxPos), 6,
+                   GX_ARRAY_LE);
+        GXSetArray(GX_VA_NRM, res->noseVtxNrm, sizeof(res->noseVtxNrm), 6,
+                   GX_ARRAY_LE);
         GXCallDisplayList(res->noseDl, res->noseDlSize);
     }
 
@@ -1121,22 +1153,29 @@ void RFLDrawShape(const RFLCharModel* model) {
     }
 
     if (res->foreheadDlSize > 0) {
-        GXSetArray(GX_VA_POS, res->foreheadVtxPos, 6);
-        GXSetArray(GX_VA_NRM, res->foreheadVtxNrm, 6);
+        GXSetArray(GX_VA_POS, res->foreheadVtxPos,
+                   SIZE_LEFT(res->capVtxPos, res->foreheadVtxPos), 6, GX_ARRAY_LE);
+        GXSetArray(GX_VA_NRM, res->foreheadVtxNrm,
+                   SIZE_LEFT(res->capVtxNrm, res->foreheadVtxNrm), 6, GX_ARRAY_LE);
         GXCallDisplayList(res->foreheadDl, res->foreheadDlSize);
     }
 
     if (res->hairDlSize > 0) {
-        GXSetArray(GX_VA_POS, res->hairVtxPos, 6);
-        GXSetArray(GX_VA_NRM, res->hairVtxNrm, 6);
+        GXSetArray(GX_VA_POS, res->hairVtxPos,
+                   SIZE_LEFT(res->capVtxPos, res->hairVtxPos), 6, GX_ARRAY_LE);
+        GXSetArray(GX_VA_NRM, res->hairVtxNrm,
+                   SIZE_LEFT(res->capVtxNrm, res->hairVtxNrm), 6, GX_ARRAY_LE);
         GXCallDisplayList(res->hairDl, res->hairDlSize);
     }
 
     GXSetVtxDesc(GX_VA_TEX0, GX_INDEX8);
     if (res->capDlSize > 0) {
-        GXSetArray(GX_VA_POS, res->capVtxPos, 6);
-        GXSetArray(GX_VA_NRM, res->capVtxNrm, 6);
-        GXSetArray(GX_VA_TEX0, res->capVtxTxc, 4);
+        GXSetArray(GX_VA_POS, res->capVtxPos, sizeof(res->capVtxPos), 6,
+                   GX_ARRAY_LE);
+        GXSetArray(GX_VA_NRM, res->capVtxNrm, sizeof(res->capVtxNrm), 6,
+                   GX_ARRAY_LE);
+        GXSetArray(GX_VA_TEX0, res->capVtxTxc, sizeof(res->capVtxTxc), 4,
+                   GX_ARRAY_LE);
         GXCallDisplayList(res->capDl, res->capDlSize);
     }
 
@@ -1158,8 +1197,11 @@ void RFLDrawShape(const RFLCharModel* model) {
         }
     }
 
-    GXSetArray(GX_VA_POS, res->faceVtxPos, 6);
-    GXSetArray(GX_VA_NRM, res->faceVtxNrm, 6);
-    GXSetArray(GX_VA_TEX0, res->faceVtxTxc, 4);
+    GXSetArray(GX_VA_POS, res->faceVtxPos, sizeof(res->faceVtxPos), 6,
+               GX_ARRAY_LE);
+    GXSetArray(GX_VA_NRM, res->faceVtxNrm, sizeof(res->faceVtxNrm), 6,
+               GX_ARRAY_LE);
+    GXSetArray(GX_VA_TEX0, res->faceVtxTxc, sizeof(res->faceVtxTxc), 4,
+               GX_ARRAY_LE);
     GXCallDisplayList(res->faceDl, res->faceDlSize);
 }

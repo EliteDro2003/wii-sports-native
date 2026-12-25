@@ -341,7 +341,8 @@ void LightTexture::initDrawSetting(u16 posX, u16 posY, u16 width, u16 height) {
     GXClearVtxDesc();
     GXSetVtxDesc(GX_VA_POS, GX_INDEX8);
     GXSetVtxDesc(GX_VA_TEX0, GX_DIRECT);
-    GXSetArray(GX_VA_POS, QUAD_POSITIONS, sizeof(QUAD_POSITIONS[0]));
+    GXSetArray(GX_VA_POS, QUAD_POSITIONS, sizeof(QUAD_POSITIONS),
+               sizeof(QUAD_POSITIONS[0]), GX_ARRAY_LE);
     GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_S16, 0);
     GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
 

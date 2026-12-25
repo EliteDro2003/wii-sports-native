@@ -21,8 +21,8 @@ void GXInitFifoBase(GXFifoObj*, void* base, u32 size);
 void GXSetCPUFifo(GXFifoObj*);
 void GXSetGPFifo(GXFifoObj*);
 void __GXSaveFifo(void);
-BOOL GXGetCPUFifo(GXFifoObj*);
-BOOL GXGetGPFifo(GXFifoObj*);
+GXFifoObj* GXGetCPUFifo(void);
+GXFifoObj* GXGetGPFifo(void);
 
 void GXGetFifoPtrs(const GXFifoObj*, void** readPtr, void** writePtr);
 

@@ -169,9 +169,10 @@ void LoadResShpPrePrimitive(const ResShp shp);
 void LoadResShpPrimitive(const ResShp shp, const math::MTX34* pViewPos,
                          const math::MTX34* pViewNrm);
 
+// mtxNum: number of matrices in each array
 void SetViewPosNrmMtxArray(const math::MTX34* pViewPosMtxArray,
                            const math::MTX33* pViewNrmMtxArray,
-                           const math::MTX34* pViewEnvTexMtxArray);
+                           const math::MTX34* pViewEnvTexMtxArray, u32 mtxNum);
 const math::MTX33* GetViewNrmMtxPtr(u32 id);
 
 void SetScnDependentTexMtxFunc(u32 id, ScnDependentTexMtxFuncPtr func,

@@ -10,7 +10,8 @@ namespace g3d {
  ******************************************************************************/
 void ResVtxPos::SetArray() {
     if (IsValid()) {
-        GXSetArray(GX_VA_POS, GetData(), ref().stride);
+        GXSetArray(GX_VA_POS, GetData(), GetDataSize(), ref().stride,
+                   GX_ARRAY_LE);
     }
 }
 
@@ -41,7 +42,8 @@ void ResVtxPos::CopyTo(void* pDst) const {
  ******************************************************************************/
 void ResVtxNrm::SetArray() {
     if (IsValid()) {
-        GXSetArray(GX_VA_NRM, GetData(), ref().stride);
+        GXSetArray(GX_VA_NRM, GetData(), GetDataSize(), ref().stride,
+                   GX_ARRAY_LE);
     }
 }
 
@@ -72,7 +74,8 @@ void ResVtxNrm::CopyTo(void* pDst) const {
  ******************************************************************************/
 void ResVtxClr::SetArray(GXAttr attr) {
     if (IsValid() && (attr == GX_VA_CLR0 || attr == GX_VA_CLR1)) {
-        GXSetArray(attr, GetData(), ref().stride);
+        GXSetArray(attr, GetData(), GetDataSize(), ref().stride,
+                   GX_ARRAY_LE);
     }
 }
 

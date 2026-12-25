@@ -2,6 +2,10 @@
 #define RVL_SDK_GX_ATTR_H
 #include <types.h>
 
+#ifndef __cplusplus
+#include <stdbool.h>
+#endif
+
 #include <revolution/GX/GXTypes.h>
 #ifdef __cplusplus
 extern "C" {
@@ -37,7 +41,21 @@ void GXSetVtxAttrFmtv(GXVtxFmt fmt, const GXVtxAttrFmtList* list);
 void GXGetVtxAttrFmt(GXVtxFmt fmt, GXAttr attr, GXCompCnt* compCnt,
                      GXCompType* compType, u8* shift);
 void GXGetVtxAttrFmtv(GXVtxFmt fmt, GXVtxAttrFmtList* list);
-void GXSetArray(GXAttr attr, const void* base, u8 stride);
+
+/**
+ * @brief Sets the array that indices of a vertex attribute point into
+ * @details Aurora needs two more arguments than the Wii.
+ *
+ * @param size Size of the array in bytes
+ * @param stride Distance between two elements in bytes
+ * @param le Whether the numbers in the array are little-endian
+ */
+void GXSetArray(GXAttr attr, const void* base, u32 size, u8 stride, bool le);
+
+// Order of the numbers in all vertex arrays of the game. The code calculates
+// with them, so loaders have to turn arrays of game files into this order.
+#define GX_ARRAY_LE true
+
 void GXInvalidateVtxCache(void);
 void GXSetTexCoordGen2(GXTexCoordID id, GXTexGenType type, GXTexGenSrc src,
                        u32 texMtxIdx, GXBool normalize, u32 dualTexMtxIdx);

@@ -503,7 +503,8 @@ void DrawResMdlDirectly(const ResMdl mdl, const math::MTX34* pViewPosMtxArray,
                         DrawResMdlReplacement* pReplacement, u32 drawMode) {
 
     G3DState::SetViewPosNrmMtxArray(pViewPosMtxArray, pViewNrmMtxArray,
-                                    pViewEnvMtxArray);
+                                    pViewEnvMtxArray,
+                                    mdl.GetResMdlInfo().GetNumViewMtx());
 
     if (!(drawMode & RESMDL_DRAWMODE_NOPPCSYNC)) {
         ut::LC::QueueWait(0);
@@ -552,7 +553,7 @@ void DrawResMdlDirectly(const ResMdl mdl, const math::MTX34* pViewPosMtxArray,
         }
     }
 
-    G3DState::SetViewPosNrmMtxArray(NULL, NULL, NULL);
+    G3DState::SetViewPosNrmMtxArray(NULL, NULL, NULL, 0);
 }
 
 } // namespace g3d

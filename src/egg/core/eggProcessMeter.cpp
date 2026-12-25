@@ -283,11 +283,8 @@ void ProcessMeter::setDrawSync(DrawSync* pDrawSync) {
     pDrawSync->pNext = NULL;
 
     if (mHeadDrawSync != NULL) {
-        GXFifoObj fifoObj;
-        GXGetGPFifo(&fifoObj);
-
         void* pReadPtr;
-        GXGetFifoPtrs(&fifoObj, &pReadPtr, &pDrawSync->pWritePtr);
+        GXGetFifoPtrs(GXGetGPFifo(), &pReadPtr, &pDrawSync->pWritePtr);
 
         if (mHeadDrawSync->pNext == NULL) {
             GXEnableBreakPt(pDrawSync->pWritePtr);

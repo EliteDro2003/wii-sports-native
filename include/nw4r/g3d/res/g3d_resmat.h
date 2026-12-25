@@ -153,6 +153,7 @@ public:
  * ResTexObj
  *
  ******************************************************************************/
+// Not part of a file, see ResMatData
 struct ResTexObjData {
     u32 flagUsedTexMapID;           // at 0x0
     GXTexObj texObj[GX_MAX_TEXMAP]; // at 0x4
@@ -180,6 +181,7 @@ public:
  * ResTlutObj
  *
  ******************************************************************************/
+// Not part of a file, see ResMatData
 struct ResTlutObjData {
     u32 flagUsedTlutID;                     // at 0x0
     GXTlutObj tlutObj[GX_TLUT8 - GX_TLUT0]; // at 0x4
@@ -586,11 +588,16 @@ struct ResMatData {
     s32 toResTexPlttInfo;       // at 0x30
     s32 toResUserData;          // at 0x34
     s32 toResMatDLData;         // at 0x38
-    ResTexObjData texObjData;   // at 0x3C
-    ResTlutObjData tlutObjData; // at 0x140
-    ResTexSrtData texSrtData;   // at 0x1A4
-    ResChanData chan;           // at 0x3EC
+    // Room for the texture and palette objects of the Wii. Those of the PC are
+    // larger. ResMat keeps them outside of the file.
+    u32 unusedTexObjData[1 + 8 * GX_MAX_TEXMAP];           // at 0x3C
+    u32 unusedTlutObjData[1 + 3 * (GX_TLUT8 - GX_TLUT0)]; // at 0x140
+    ResTexSrtData texSrtData;                              // at 0x1A4
+    ResChanData chan;                                      // at 0x3EC
 };
+static_assert(offsetof(ResMatData, texSrtData) == 0x1A4,
+              "The file has this layout");
+static_assert(offsetof(ResMatData, chan) == 0x3EC, "The file has this layout");
 
 class ResMat : public ResCommon<ResMatData> {
 public:
@@ -600,6 +607,7 @@ public:
 
     bool Bind(const ResFile file);
     void Release();
+    void Terminate();
 
     ResMdl GetParent();
 
@@ -659,13 +667,8 @@ public:
         return ResMatTexCoordGen(&GetResMatDLData()->dlTexCoordGen);
     }
 
-    ResTlutObj GetResTlutObj() {
-        return ResTlutObj(&ref().tlutObjData);
-    }
-
-    ResTexObj GetResTexObj() {
-        return ResTexObj(&ref().texObjData);
-    }
+    ResTlutObj GetResTlutObj();
+    ResTexObj GetResTexObj();
 
     ResTexSrt GetResTexSrt() {
         return ResTexSrt(&ref().texSrtData);
