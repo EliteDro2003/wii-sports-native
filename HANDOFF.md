@@ -23,7 +23,7 @@ This is a source port, not a static recompilation.
 1. Run `python tools/clang_check.py`. It should print the numbers in the next section. `--bits 32 -j 6` and `--bits 64 -j 6` can run at the same time.
 2. Replace the code in Bowling that depends on the Wii's object layout, see Traps. `RPBowCtrl.cpp`, the camera of the game flows, the sound object, the pin and the ball are done. Next: the other open items in `docs/findings.md`.
 3. Load the data of `RPSndStaticMgr.cpp` and `RPSportsStrapArchive.cpp` from the player's disc. They are the only files that do not compile.
-4. Make it link. `python tools/link_check.py --others` links the whole source and lists what is missing. Next: write the platform code with Aurora, see [docs/aurora.md](docs/aurora.md). At the start it has to register all game memory with `PortAddressRegister`: the arenas, and static data that display lists or the sound DSP use, and all memory with models, textures or effects. [docs/sdk_functions.md](docs/sdk_functions.md) lists the SDK functions it needs. `tools/sdk_list.py` writes that list.
+4. Make it link. `python tools/link_check.py --others` links the whole source and lists what is missing. `python tools/aurora_build.py` builds Aurora once, and then `python tools/link_check.py --aurora` links the source with it: 186 symbols are missing. Next: write the platform code with Aurora, see [docs/aurora.md](docs/aurora.md). At the start it has to register all game memory with `PortAddressRegister`: the arenas, and static data that display lists or the sound DSP use, and all memory with models, textures or effects. [docs/sdk_functions.md](docs/sdk_functions.md) lists the SDK functions it needs. `tools/sdk_list.py` writes that list.
 
 ## Compile check, 2026-12-24
 
@@ -55,7 +55,7 @@ The check finds compile errors only. It says nothing about linking or about corr
 
 ## Known hard parts
 
-- [Aurora](https://github.com/encounter/aurora) (MIT) covers 231 of the 422 SDK names: GX, DVD, the Wii Remote (without its speaker), math and the clock. It has no sound, no threads and no Wii save data. The threads are our own. Our GX and DVD headers match its types and parameters. Keep it so, because the linker does not notice a difference. Read [docs/aurora.md](docs/aurora.md) before you use it.
+- [Aurora](https://github.com/encounter/aurora) (MIT) covers 229 of the 422 SDK names: GX, DVD, the Wii Remote (without its speaker), math and the clock. It has no sound, no threads and no Wii save data. The threads are our own. Our GX and DVD headers match its types and parameters. Keep it so, because the linker does not notice a difference. Read [docs/aurora.md](docs/aurora.md) before you use it.
 - [SportsRecomp](https://github.com/Hottuck71/SportsRecomp) already runs the game as a static recompilation. Use it to compare behavior. It is GPL-3.0: take facts, not code, unless the owner chooses the GPL.
 - Two data files are missing on purpose (`rp_Static_sound.brsar.inc`, `strap.szs.inc`). They are game data. Load them from the player's disc.
 
@@ -107,3 +107,4 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-25 (headers):** `GXTexObj`, `GXTlutObj`, `DVDFileInfo`, `GXSetArray` and four smaller things now match Aurora. The texture objects of materials moved out of the model files (`port/PortSideData.h`). Both sizes compile and link as before, 427 symbols are missing. Tested with synthetic data at both sizes, not with a real model. `ResTexPlttInfoData` still had the wrong size on 64-bit.
 - **2026-12-25 (file structs):** fixed `ResTexPlttInfoData`, the texture patterns and the five structs of the effect files. Compared all class layouts at both sizes to find them. Both sizes compile and link as before. Tested with synthetic files.
 - **2026-12-25 (threads):** wrote the 31 functions for threads, mutexes, messages, alarms and interrupts, the first platform code. 396 symbols are missing now, 391 of them Wii SDK. Tested alone at both sizes. No game code has run on it yet.
+- **2026-12-25 (Aurora built):** `tools/aurora_build.py` builds Aurora as 64-bit, and `tools/link_check.py --aurora` links the source with it. 186 symbols are missing, sorted in `docs/aurora.md`. No window, no drawing yet.
