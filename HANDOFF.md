@@ -22,7 +22,7 @@ This is a source port, not a static recompilation.
 
 1. Run `python tools/clang_check.py`. It should print the numbers in the next section. `--bits 32 -j 6` and `--bits 64 -j 6` can run at the same time.
 2. Replace the code in Bowling that depends on the Wii's object layout, see Traps. `RPBowCtrl.cpp`, the camera of the game flows, the sound object, the pin and the ball are done. Next: the other open items in `docs/findings.md`.
-3. Fix the other files that MSVC does not compile: 41 as 64-bit, 18 as 32-bit. `build/64-Release/others.log` has the errors.
+3. Fix the other files that MSVC does not compile: 37 as 64-bit, 15 as 32-bit. Two of them need data from the disc. `build/64-Release/others.log` has the errors.
 4. Make Bowling link. `python tools/link_check.py --others` builds everything and lists what is missing. Add the other folders to the link first, then write the platform code (Aurora).
 
 ## Compile check, 2026-12-24
@@ -32,7 +32,7 @@ This is a source port, not a static recompilation.
 What changed in the shared headers:
 
 - Inline assembly is plain C++ now. A test of the new math, conversions and pointer helpers passed with MSVC as 32-bit and 64-bit. It is not in the repository.
-- `FInv` is an exact `1 / x`. The Wii refined an estimate, so the last bits can differ.
+- `FInv` is an exact `1 / x`, and `FrSqrt` an exact `1 / sqrt(x)`. The Wii refined an estimate, so the last bits can differ.
 - `u32` and `s32` are `unsigned int` and `int`. The `unsigned int` overloads next to `u32` ones became duplicates and are gone. Each had the same body, or only called the `u32` one.
 - `include/decomp/compat.h` is a real replacement and hides nothing. The check uses it, so the copy in `tools/clang_check/` is unused.
 - Hardware registers and the OS globals at fixed addresses (`OS_BOOT_INFO` and others) are only declared. The platform code must define the ones that the linker asks for.
@@ -98,3 +98,4 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-25 (Home Menu, boxing glove):** `RPBoxGlove.cpp` and all six files of `homebuttonMiniLib` compile with Clang and MSVC, as 32-bit and 64-bit.
 - **2026-12-25 (build):** added `CMakeLists.txt` and `tools/link_check.py`. Bowling compiles with MSVC and misses 356 symbols when linking. The list is sorted in `docs/findings.md`. Nothing was run.
 - **2026-12-25 (declarations):** fixed the six wrong declarations and two double definitions that the first link found. 351 symbols are missing now, and all of them are in other folders or in the Wii SDK.
+- **2026-12-25 (math and sound manager):** the four files that Bowling needs compile now: `math_types.cpp`, `math_arithmetic.cpp`, `snd_AxManager.cpp` and `RPSysStringUtility.cpp`. Of the 351 missing symbols, 323 are in files that compile, and 28 are Wii SDK functions.

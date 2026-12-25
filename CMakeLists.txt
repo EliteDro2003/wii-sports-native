@@ -29,6 +29,9 @@ add_compile_definitions(
 
 add_compile_options(
     /W0
+    # The source is UTF-8. Without this, MSVC reads it in the code page of Windows
+    # and breaks the Japanese and full-width text
+    /utf-8
     # A pointer stored in 32 bits is an error, as in tools/clang_check.py
     /we4302 /we4311
     $<$<COMPILE_LANGUAGE:CXX>:/permissive>
