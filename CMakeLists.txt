@@ -60,11 +60,19 @@ foreach(lang C CXX)
         ${late_dirs})
 endforeach()
 
+# Copies of code that is also in another file. The original build does not use
+# them either.
+set(unused_files
+    "${CMAKE_SOURCE_DIR}/src/Pack/RPGraphics/RPGrpModelMisc.cpp"
+    "${CMAKE_SOURCE_DIR}/src/nw4r/ef/ef_drawstrategybuilder.cpp"
+    "${CMAKE_SOURCE_DIR}/src/nw4r/ef/ef_emform.cpp")
+
 # Adds the files of one source folder as a set of object files
 function(add_source_folder name folder)
     file(GLOB_RECURSE files CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/src/${folder}/*.cpp"
         "${CMAKE_SOURCE_DIR}/src/${folder}/*.c")
+    list(REMOVE_ITEM files ${unused_files})
     add_library(${name} OBJECT ${files})
 endfunction()
 
@@ -88,7 +96,9 @@ set(other_folders
     homebuttonMiniLib
     nw4r
     revolution)
+add_library(program OBJECT EXCLUDE_FROM_ALL src/main.cpp)
 add_custom_target(other_source)
+add_dependencies(other_source program)
 foreach(folder IN LISTS other_folders)
     get_filename_component(name "${folder}" NAME)
     add_source_folder(${name} "${folder}")
@@ -97,7 +107,8 @@ foreach(folder IN LISTS other_folders)
 endforeach()
 
 # Links Bowling without a main. This fails until the platform code exists: the
-# linker's errors are the list of what is missing.
+# linker's errors are the list of what is missing. tools/link_check.py --others
+# links the whole source, without the files that do not compile yet.
 add_library(bowling_link_check SHARED EXCLUDE_FROM_ALL
     $<TARGET_OBJECTS:RPUtility>
     $<TARGET_OBJECTS:RPBowScene>)

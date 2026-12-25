@@ -4,11 +4,12 @@
     python tools/link_check.py                  # 64-bit, optimized
     python tools/link_check.py --bits 32
     python tools/link_check.py --config Debug
-    python tools/link_check.py --others         # also build the other folders
+    python tools/link_check.py --others         # link the other folders too
 
-The list goes to build/<bits>-<config>/missing.txt. With --others, it also says
-which file of the source defines a missing symbol. Files that do not compile
-yet cannot be found this way, see others.log in the same folder.
+The list goes to build/<bits>-<config>/missing.txt. With --others, it goes to
+missing_all.txt and covers the whole source with src/main.cpp. Files that do not compile yet are left out:
+what they define is missing, and what they need is not in the list. They are
+named at the end of the list, and others.log has the errors.
 """
 
 import argparse
@@ -24,8 +25,8 @@ VSWHERE = os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x
 TARGET = "bowling_link_check"
 MISSING = re.compile(r"error LNK20(?:01|19): unresolved external symbol (.*?)(?: referenced in function .*)?$")
 DOUBLE = re.compile(r"(?:error LNK2005|warning LNK4006): (.*)$")
-OBJECT = re.compile(r"CMakeFiles[\\/][^\\/]+\.dir[\\/](.*)\.obj$")
-DEFINED = re.compile(r"^[0-9A-F]+ [0-9A-F]+ (SECT\w+|ABS)\s.*?\bExternal\s+\| (\S+)")
+OBJECT = re.compile(r"CMakeFiles[\\/][^\\/]+\.dir[\\/](src[\\/].*)\.obj")
+SDK_HEADERS = os.path.join(ROOT, "include", "revolution")
 
 
 def vs_environment(bits):
@@ -56,38 +57,61 @@ def run(args, env, log=None):
     return res.returncode, text
 
 
-def defined_symbols(build, env):
-    """Symbol name to source file, for every object of the other folders."""
-    found = {}
-    objects = []
+def source_of(text):
+    """The source file of an object file that a message names."""
+    m = OBJECT.search(text)
+    return m[1].replace("\\", "/") if m else None
+
+
+def objects_of(build, failed):
+    """The object files of the source, without those of files that failed."""
+    found = []
+    # A file that left the build can still have an old object file
+    with open(build + "/build.ninja", encoding="utf-8") as f:
+        current = {os.path.normcase(os.path.join(build, m)) for m in re.findall(r"^build (\S+\.obj):", f.read(), re.M)}
     for folder, _, names in os.walk(build):
-        objects += [os.path.join(folder, n) for n in names if n.endswith(".obj")]
-    objects = [o for o in objects if "RPBowScene.dir" not in o and "RPUtility.dir" not in o]
-    for start in range(0, len(objects), 40):
-        part = [os.path.relpath(o, ROOT) for o in objects[start:start + 40]]
-        _, text = run(["dumpbin", "/nologo", "/symbols", *part], env)
-        source = None
-        for line in text.splitlines():
-            if line.startswith("Dump of file "):
-                m = OBJECT.search(line)
-                source = m[1].replace("\\", "/") if m else None
-            elif source and (m := DEFINED.match(line)):
-                found.setdefault(m[2], source)
-    return found, len(objects)
+        for name in names:
+            path = os.path.join(folder, name)
+            source = source_of(path) if name.endswith(".obj") else None
+            if source and source not in failed and os.path.normcase(path) in current:
+                found.append(os.path.relpath(path, ROOT))
+    return sorted(found)
 
 
-def group_of(name):
-    """The part of the software that a symbol belongs to, by its name."""
+def sdk_names():
+    """Name to library, for each function and variable in the SDK headers."""
+    names = {}
+    for folder, _, files in os.walk(SDK_HEADERS):
+        library = os.path.relpath(folder, SDK_HEADERS).split(os.sep)[0]
+        for file in files:
+            if library == "." or not file.endswith(".h"):
+                continue
+            with open(os.path.join(folder, file), encoding="utf-8", errors="replace") as f:
+                text = re.sub(r"/\*.*?\*/|//[^\n]*|^[ \t]*#(?:[^\n]*\\\n)*[^\n]*", "", f.read(), flags=re.S | re.M)
+            for m in re.finditer(r"\b(?!OS_DEF_GLOBAL)(\w+)\s*\(|\bextern\b[^;({]*?\b(\w+)\s*(?:\[[^;]*)?;"
+                                 r"|\bOS_DEF_GLOBAL_(?:VAR|ARR)\([^,]*,\s*(\w+)|\}\s*([A-Z]+)\s*;", text):
+                name = m[2] or m[3] and "OS_" + m[3] or m[4] or m[1]
+                # Other headers can use the name too
+                if name.startswith(library) or name not in names:
+                    names[name] = library
+    return names
+
+
+def group_of(name, sdk, bits):
+    """The part of the software that a symbol belongs to."""
     text = name.split("(")[0]
-    for part in ("nw4r::snd", "nw4r::g3d", "nw4r::lyt", "nw4r::ef", "nw4r::ut", "nw4r::math", "nw4r::db"):
-        if part + "::" in name.split("(__")[0] and part + "::" in text:
-            return "NW4R " + part[6:]
+    plain = re.search(r"\w+$", text)
+    plain = plain[0] if plain else text
+    if "::" not in text:
+        for candidate in (plain, plain[1:] if bits == 32 and plain.startswith("_") else plain):
+            if candidate in sdk:
+                return "Wii SDK " + sdk[candidate]
+    if m := re.search(r"\bnw4r::(\w+)::", text):
+        return "NW4R " + m[1]
     if "EGG::" in text:
         return "EGG"
     if re.search(r"\bI?RP[A-Z_]", text):
         return "Game (RP)"
-    if re.search(r"\b_?(GX|OS|PS|C_|MTX|AX|AI|DVD|NAND|VI|WPAD|KPAD|PAD|MEM|DC|SC|TPL|WENC|RFL|HBM|NWC24|CNT|ARC)", text):
-        return "Wii SDK"
     return "Other"
 
 
@@ -113,47 +137,65 @@ def main():
         sys.exit("\n".join(errors[:40]) + f"\nBowling does not compile, see {name}/compile.log")
     print(f"{args.bits}-bit {args.config}: Bowling and RPUtility compile")
 
-    where = {}
+    failed = []
     if args.others:
         code, text = run(["cmake", "--build", name, "-j", str(args.jobs), "--target", "other_source", "--", "-k", "0"],
                          env, build + "/others.log")
-        where, count = defined_symbols(build, env)
-        print(f"other folders: {count} files compile, {text.count('FAILED: ')} do not")
-
-    code, text = run(["cmake", "--build", name, "--target", TARGET], env, build + "/link.log")
+        failed = sorted({source_of(l) for l in text.splitlines() if l.startswith("FAILED: ")} - {None})
+        if code and not failed:
+            sys.exit(text[-3000:])
+        objects = objects_of(build, failed)
+        print(f"whole source: {len(objects)} files compile, {len(failed)} do not")
+        with open(build + "/all.rsp", "w", encoding="utf-8") as f:
+            f.write("\n".join(f'"{o}"' for o in objects))
+        code, text = run(["link", "/nologo", "/dll", "/incremental:no", f"/out:{name}/all_link_check.dll",
+                          f"@{name}/all.rsp"], env, build + "/link.log")
+    else:
+        code, text = run(["cmake", "--build", name, "--target", TARGET], env, build + "/link.log")
     if not code:
-        print("Bowling links. Nothing is missing")
+        print("It links. Nothing is missing")
         return 0
-    missing, uses, doubles = {}, collections.Counter(), set()
+    # The linker names an object file without its folder
+    sources = collections.defaultdict(list)
+    for path in objects_of(build, failed):
+        sources[os.path.basename(path)].append(source_of(path))
+    missing, users, doubles = {}, collections.defaultdict(set), set()
     for line in text.splitlines():
         if m := MISSING.search(line.rstrip()):
             # "readable name" (decorated name), or only a C name
             full = re.match(r'^"(.*)" \((\S+)\)$', m[1])
             readable, symbol = (full[1], full[2]) if full else (m[1], m[1])
             missing[symbol] = readable
-            uses[symbol] += 1
+            obj = os.path.basename(line.split(" : ")[0].replace("\\", "/"))
+            users[symbol].add(" or ".join(sources.get(obj, [obj])))
         elif m := DOUBLE.search(line.rstrip()):
             doubles.add(m[1])
     if not missing and not doubles:
         sys.exit(text[-3000:])
 
+    if (total := re.search(r"LNK1120: (\d+) unresolved", text)) and int(total[1]) != len(missing):
+        sys.exit(f"The linker counts {total[1]} missing symbols, but {len(missing)} were read. See {name}/link.log")
+
+    sdk = sdk_names()
     groups = collections.defaultdict(list)
     for symbol, readable in missing.items():
-        place = where.get(symbol)
-        groups[("in the source" if place else "not found", group_of(readable))].append((readable, uses[symbol], place))
+        groups[group_of(readable, sdk, args.bits)].append((readable, sorted(users[symbol])))
     lines = [f"{args.bits}-bit {args.config}: {len(missing)} missing symbols, {len(doubles)} defined twice"]
     summary = lines[:]
-    for (state, group), items in sorted(groups.items()):
-        head = f"{len(items):5}  {group}" + (f", {state}" if args.others else "")
+    for group, items in sorted(groups.items()):
+        head = f"{len(items):5}  {group}"
         summary.append(head)
         lines += ["", head]
-        lines += [f"    {readable}  [used in {n}]" + (f"  {place}" if place else "")
-                  for readable, n, place in sorted(items)]
+        lines += [f"    {readable}  [{len(by)}: {', '.join(by[:3])}{', ...' if len(by) > 3 else ''}]"
+                  for readable, by in sorted(items)]
     if doubles:
         lines += ["", "Defined twice"] + ["    " + d for d in sorted(doubles)]
-    with open(build + "/missing.txt", "w", encoding="utf-8", newline="\n") as f:
+    if failed:
+        lines += ["", "Not in the link, because they do not compile"] + ["    " + f for f in failed]
+    report = "missing_all.txt" if args.others else "missing.txt"
+    with open(f"{build}/{report}", "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
-    print("\n".join(summary) + f"\nsee {name}/missing.txt")
+    print("\n".join(summary) + f"\nsee {name}/{report}")
     return 1
 
 
