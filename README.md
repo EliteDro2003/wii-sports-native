@@ -1,6 +1,6 @@
 # Wii Sports for Windows
 
-A planned native Windows version of **Wii Sports** (US Revision 1), and the first step towards a VR version for Meta Quest 3.
+A planned native Windows version of **Wii Sports** (US Revision 1).
 It builds on the matching decompilation in [wii-sports-decompilation](https://github.com/EliteDro2003/wii-sports-decompilation), which started from [doldecomp/ogws](https://github.com/doldecomp/ogws).
 
 **Status: just started.** Nothing runs yet.
