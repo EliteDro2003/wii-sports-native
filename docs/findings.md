@@ -32,8 +32,9 @@ These tests use synthetic data in the byte order of the PC. No real game file ha
 | MSVC without `/Zc:__cplusplus` | `lang.h` takes it for C++98 and redefines `noexcept` | Add the option |
 | MSVC with `ALIGN` and `DECL_WEAK` | They use `__attribute__` | Not solved. Clang accepts them |
 | MSVC with `(GXColor){...}` | This is C, not C++ | Write `GXColor{...}`. Done in all C++ files. `RFL_MakeTex.c` is C and keeps it |
-| `RPBoxGlove.cpp`, lines 979 to 990, with MSVC and Clang | A `case` jumps over variables that get a start value (error C2360) | Open. Put that `case` in its own braces |
-| MSVC with `HBMBase.cpp` | `HBMApi.h` and `HBMTypes.h` include other headers inside `extern "C"` (error C2894). MSVC gives up after 100 errors, so there may be more | Open. Move the includes outside |
+| `RPBoxGlove.cpp`, `CalcMotion` | A `case` jumped over variables that get a start value | Fixed. That `case` has its own braces |
+| `homebuttonMiniLib`, `HBMApi.h` and `HBMTypes.h` | They included other headers inside `extern "C"`. This stopped all six files of the library | Fixed. The includes are outside |
+| `homebuttonMiniLib`, alarm callbacks | They cast the user data of the alarm from a pointer straight to a 32-bit number | Fixed. They go through `uintptr_t`. The data is a small number, not an address |
 | `RPGolKCol.cpp` as 64-bit | Golf has its own copy of the collision loader, with pointers in 32 bits | Open. Do it like `RPUtlKclHeader::Set` |
 
 ## Compiles, but would crash or misbehave

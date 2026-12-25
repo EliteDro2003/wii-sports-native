@@ -1,14 +1,14 @@
 #ifndef HOME_BUTTON_MINI_LIB_TYPES_H
 #define HOME_BUTTON_MINI_LIB_TYPES_H
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 #include <types.h>
 
 #include <revolution/KPAD.h>
 #include <revolution/MEM.h>
 #include <revolution/WPAD.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 typedef enum HBMSelectBtnNum {
     HBM_SELECT_NULL = -1,

@@ -13,6 +13,7 @@
 #include <revolution/WPAD.h>
 #include <revolution/version.h>
 
+#include <cstdint>
 #include <cstring>
 
 /******************************************************************************
@@ -34,8 +35,8 @@ static MEMAllocator* spAllocator = &sAllocator;
 
 DECOMP_FORCEACTIVE(HBMBase_cpp, GXColor{0, 0, 0, 255});
 
-void* HBMAllocMem(u32 size) {
-    return MEMAllocFromAllocator(spAllocator, size);
+void* HBMAllocMem(size_t size) {
+    return MEMAllocFromAllocator(spAllocator, static_cast<u32>(size));
 }
 
 void HBMFreeMem(void* pBlock) {
@@ -1423,7 +1424,8 @@ void HomeButton::draw() {
 }
 
 static void SpeakerCallback(OSAlarm* pAlarm, OSContext* /* pContext */) {
-    u32 data = reinterpret_cast<u32>(OSGetAlarmUserData(pAlarm));
+    u32 data = static_cast<u32>(
+        reinterpret_cast<std::uintptr_t>(OSGetAlarmUserData(pAlarm)));
     int chan = (data >> 16) & 0xFFFF;
     int id = data & 0xFFFF;
 
@@ -1457,7 +1459,8 @@ void HomeButton::setSpeakerAlarm(int chan, int msec) {
 static void RetrySimpleSyncCallback(OSAlarm* pAlarm,
                                     OSContext* /* pContext */) {
     HomeButton* pHBObj = HomeButton::getInstance();
-    int type = reinterpret_cast<int>(OSGetAlarmUserData(pAlarm));
+    int type = static_cast<int>(
+        reinterpret_cast<std::uintptr_t>(OSGetAlarmUserData(pAlarm)));
     bool retrySuccessFlag = false;
 
     if (type == HomeButton::eSyncType_Start) {

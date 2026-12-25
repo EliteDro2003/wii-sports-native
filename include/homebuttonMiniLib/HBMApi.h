@@ -1,10 +1,10 @@
 #ifndef HOME_BUTTON_MINI_LIB_API_H
 #define HOME_BUTTON_MINI_LIB_API_H
+#include <homebuttonMiniLib/HBMTypes.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-#include <homebuttonMiniLib/HBMTypes.h>
 
 void HBMCreate(const HBMDataInfo* pHBInfo);
 void HBMInit();
