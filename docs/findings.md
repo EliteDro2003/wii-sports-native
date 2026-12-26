@@ -545,3 +545,27 @@ Golf stopped while it loaded a course.
 **Not tested:** three or four players, and a real remote. The scorecard for two players was not in the pictures. Nothing was compared with a Wii.
 
 **Checks:** 32-bit and 64-bit compile, 226 symbols are missing without Aurora as before, and nothing is missing with it. Debug misses 358 instead of 357, the new one is `PortEndianMap`. Clang on `src/port` and `src/Pack/RPUtility`: no errors in 69 files, 32-bit and 64-bit. The older tests pass. Bowling, Tennis and Baseball still play with the changed `aurora.dll`, one to two minutes each. No run stopped since the change.
+
+## Boxing, 2026-12-26
+
+Boxing loaded and ran at the first try. One fault was in the source.
+
+| What was wrong | Cause | Fix |
+| --- | --- | --- |
+| A boxer or a sandbag took its damage, the push and the place of a hit from wrong numbers | The original casts the punch (`RPBoxPunch`) to a second struct, `RPBoxPunchHit`, with the same places in memory. MSVC puts the pointer to the virtual functions first, so every place is off, on 32-bit and 64-bit | The targets read the `RPBoxPunch` itself. The second struct is gone |
+
+This was found in the code, before the first match ran. So nobody has seen what the fault looked like.
+
+**Boxing needs a Nunchuk.** `--play` moves one now, with three more numbers in each line. `--two-remotes` lets a second remote do the same steps, because each boxer needs one. The game checks this itself: it asks for the Nunchuk before Boxing, and wants it unplugged before Tennis. `PortRemote.cpp` does not read a real Nunchuk yet.
+
+**Tested hidden:** a match against the CPU up to the knockout, the replay and the skill level, a match of two players in the split screen up to its results, and the three training games up to theirs. The first minutes of a match also ran with `--scale 2`.
+
+**Not a fault of the port:**
+
+- The see-through head of Guest A looks like a stone with flat sides. It is the hair of this Mii.
+- With an empty `cache` folder, the picture stands still for a moment when an effect shows for the first time. With a full one, 435 pictures in a row had no such stop.
+- The window "Starting the game..." missed short presses of A and B while two games ran at once at high speed. The same script worked alone. Hold them for a second in scripts.
+
+**Not tested:** a real Nunchuk, and a left-handed boxer. Nothing was compared with a Wii.
+
+**Checks:** 866 files compile as 32-bit and 64-bit, 226 symbols are missing without Aurora and 358 in Debug as before, and nothing is missing with it. Clang on `src/port` and `src/Pack/RPSports/RPBoxScene`: no errors in 68 files, 32-bit and 64-bit. The older tests pass. One of them plays sound in real time. It failed once while the PC was busy, and passed twice after that.

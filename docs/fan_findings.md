@@ -55,6 +55,7 @@ Things in Wii Sports that a player was never meant to see, or would not notice: 
 | **Curveballs and screwballs in Baseball do not curve as much as intended.** The extra curve only starts after a time that is set to "never" | [RPBsbCtrl.cpp](../src/Pack/RPSports/RPBsbScene/RPBsbCtrl.cpp) |
 | The CPU batter looks at the wrong statistics when it guesses your pitch. It nearly never expects a screwball | RPBsbCtrl.cpp |
 | Uppercuts and hooks in Boxing arrive about one frame too early, because they start with the speed of a jab | [RPBoxPunch.cpp](../src/Pack/RPSports/RPBoxScene/RPBoxPunch.cpp) |
+| Boxing: if the motion of one controller cannot be used for a moment, that hand of a left-handed player takes the tilt of the other hand | [RPBoxCtrl.cpp](../src/Pack/RPSports/RPBoxScene/RPBoxCtrl.cpp) |
 | The second flash of a strong punch in a boxing match is always yellow. It should be blue or red | [RPBoxEffect.cpp](../src/Pack/RPSports/RPBoxScene/RPBoxEffect.cpp) |
 | Golf: when the ball falls into water, the error of the CPU depends on a loop counter that happens to be left in the processor | [RPGolClubManager.cpp](../src/Pack/RPSports/RPGolScene/RPGolClubManager.cpp) |
 | Golf: in 16:9 the picture behind the selection of a course sits a little too far to the right. A thin black strip shows at the left edge, less than one percent of the width. Old TVs cut that part off. Seen in the PC version, the numbers are from the disc | `glfSelectCourse_00.brlyt` on the disc |
