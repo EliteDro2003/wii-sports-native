@@ -1,4 +1,4 @@
-#include <types.h>
+#include <port/PortSound.h>
 
 #include <revolution/AI.h>
 #include <revolution/AX.h>
@@ -8,12 +8,13 @@
 #include <cmath>
 #include <cstring>
 
-// The sound library of the Wii, without sound.
+// The sound library of the Wii: its clock, and the voices and buses that the game
+// asks for. PortSoundMixer.cpp plays them, PortSoundOutput.cpp hands the sound to
+// Windows, and the effects are in src/revolution/AXFX.
 //
-// The game waits for sounds: a voice has to move through its samples and stop at
-// the end, and the callback every 3 ms drives the sound thread with its sequences
-// and fades. All of that happens here. What is missing is the mixer: nothing reads
-// the samples, and the effects do nothing.
+// The game waits for sounds, so all of this also runs when nobody listens: a voice has
+// to move through its samples and stop at the end, and the callback every 3 ms drives
+// the sound thread with its sequences and fades.
 
 namespace {
 
@@ -41,23 +42,15 @@ u32 sNextAge;
 /******************************************************************************
  * Effect buses
  ******************************************************************************/
-struct AuxBus {
-    AXAuxCallback pCallback;
-    void* pContext;
-    u16 volume;
-};
-
-AuxBus sAuxBuses[3];
-s32 sAuxBuffers[AX_DPL2_MAX][AX_SAMPLES_PER_FRAME];
+PortSoundAux sAuxBuses[PORT_SOUND_AUX_MAX];
+u32 sMode = AX_OUTPUT_STEREO;
+u16 sMasterVolume = AX_MAX_VOLUME;
 
 /******************************************************************************
  * Speakers of the Wii Remotes
  ******************************************************************************/
 const s32 RMT_SAMPLES_MAX = AX_SAMPLES_PER_FRAME_RMT * 10;
 s32 sRmtSamples;
-
-AXFXAllocHook spFxAlloc;
-AXFXFreeHook spFxFree;
 
 class InterruptLock {
 public:
@@ -75,93 +68,15 @@ s64 GetFrameTicks() {
            AX_SAMPLE_RATE;
 }
 
-u32 GetAddress(u16 hi, u16 lo) {
-    return static_cast<u32>(hi) << 16 | lo;
-}
-
-// The sound chip counts ADPCM in half bytes. 16 of them are one frame, and the first
-// two are its header.
-u32 AddressToSample(u32 address, u16 format) {
-    if (format != AX_SAMPLE_FORMAT_DSP_ADPCM) {
-        return address;
-    }
-
-    const u32 nibble = address % AX_ADPCM_NIBBLES_PER_FRAME;
-    return address / AX_ADPCM_NIBBLES_PER_FRAME * AX_ADPCM_SAMPLES_PER_FRAME +
-           (nibble > 2 ? nibble - 2 : 0);
-}
-
-u32 SampleToAddress(u32 sample, u16 format) {
-    if (format != AX_SAMPLE_FORMAT_DSP_ADPCM) {
-        return sample;
-    }
-
-    return sample / AX_ADPCM_SAMPLES_PER_FRAME * AX_ADPCM_NIBBLES_PER_FRAME +
-           sample % AX_ADPCM_SAMPLES_PER_FRAME + 2;
-}
-
-// Moves a voice by the samples of one frame
-void AdvanceVoice(AXPB& rPb) {
-    if (rPb.state != AX_VOICE_RUN) {
-        return;
-    }
-
-    // How far to go, with 16 bits for the fraction
-    u64 step = static_cast<u64>(AX_SAMPLES_PER_FRAME) << 16;
-    if (rPb.srcSelect != 2) { // 2 plays without conversion
-        step = static_cast<u64>(GetAddress(rPb.src.ratioHi, rPb.src.ratioLo)) *
-               AX_SAMPLES_PER_FRAME;
-        step += rPb.src.currentAddressFrac;
-        rPb.src.currentAddressFrac = static_cast<u16>(step & 0xFFFF);
-    }
-    u32 samples = static_cast<u32>(step >> 16);
-
-    AXPBADDR& rAddr = rPb.addr;
-    const u16 format = rAddr.format;
-    const u32 end = AddressToSample(
-        GetAddress(rAddr.endAddressHi, rAddr.endAddressLo), format);
-    u32 current = AddressToSample(
-        GetAddress(rAddr.currentAddressHi, rAddr.currentAddressLo), format);
-
-    // The chip compares only for the end itself, so a voice behind it goes on
-    if (current <= end && samples > end - current) {
-        samples -= end - current + 1;
-        // After the end, the chip always goes to the loop address. For sounds without
-        // a loop, the game puts silence there and looks if the voice has arrived.
-        current = AddressToSample(
-            GetAddress(rAddr.loopAddressHi, rAddr.loopAddressLo), format);
-
-        if (!rAddr.loopFlag) {
-            samples = 0;
-            rPb.state = AX_VOICE_STOP;
-        } else if (current <= end) {
-            samples %= end - current + 1;
-        }
-    }
-
-    const u32 address = SampleToAddress(current + samples, format);
-    rAddr.currentAddressHi = static_cast<u16>(address >> 16);
-    rAddr.currentAddressLo = static_cast<u16>(address & 0xFFFF);
-}
-
 // One frame of the library: 96 samples, or 3 ms
 void ProcessFrame() {
     for (int i = 0; i < AX_VOICE_MAX; i++) {
-        if (sVoices[i].priority != AX_PRIORITY_FREE) {
-            AdvanceVoice(sVoices[i].pb);
-        }
+        PortSoundMixerSync(&sVoices[i]);
     }
 
-    for (int i = 0; i < ARRAY_SIZE(sAuxBuses); i++) {
-        if (sAuxBuses[i].pCallback != NULL) {
-            void* chans[AX_DPL2_MAX];
-            for (int j = 0; j < AX_DPL2_MAX; j++) {
-                chans[j] = sAuxBuffers[j];
-            }
-            std::memset(sAuxBuffers, 0, sizeof(sAuxBuffers));
-            sAuxBuses[i].pCallback(chans, sAuxBuses[i].pContext);
-        }
-    }
+    s16 samples[AX_SAMPLES_PER_FRAME * 2];
+    PortSoundMixerRun(sMode, sMasterVolume, sAuxBuses, samples);
+    PortSoundOutputWrite(samples);
 
     sRmtSamples += AX_SAMPLES_PER_FRAME_RMT;
     if (sRmtSamples > RMT_SAMPLES_MAX) {
@@ -191,12 +106,14 @@ void AlarmHandler(OSAlarm* /* pAlarm */, OSContext* /* pCtx */) {
 
 void SetVoice(AXVPB* pVoice, u32 prio, AXVoiceCallback pCallback,
               uintptr_t userContext) {
+    if (pVoice->pb.state == AX_VOICE_RUN) {
+        pVoice->depop = TRUE;
+    }
     std::memset(&pVoice->pb, 0, sizeof(pVoice->pb));
     pVoice->priority = prio;
     pVoice->callback = pCallback;
     pVoice->userContext = userContext;
-    pVoice->sync = 0;
-    pVoice->depop = 0;
+    pVoice->sync = AX_PBSYNC_ALL;
     sVoiceAge[pVoice->index] = sNextAge++;
 }
 
@@ -250,9 +167,18 @@ AXOutCallback AXRegisterCallback(AXOutCallback callback) {
     return old;
 }
 
-// Surround needs the mixer
-void AXSetMode(u32 /* mode */) {}
-void AXSetMasterVolume(u16 /* volume */) {}
+void AXSetMode(u32 mode) {
+    sMode = mode;
+}
+
+u32 AXGetMode(void) {
+    return sMode;
+}
+
+void AXSetMasterVolume(u16 volume) {
+    sMasterVolume = volume > AX_MAX_VOLUME ? AX_MAX_VOLUME : volume;
+}
+
 // The Wii drops voices when they take too long. Here they take no time.
 void AXSetMaxDspCycles(u32 /* num */) {}
 
@@ -307,12 +233,25 @@ void AXSetVoicePriority(AXVPB* vpb, u32 prio) {
 
 void AXSetVoiceState(AXVPB* vpb, u16 state) {
     InterruptLock lock;
+    if (vpb->pb.state == state) {
+        return;
+    }
     vpb->pb.state = state;
+    vpb->sync |= AX_PBSYNC_STATE;
+    if (state == AX_VOICE_STOP) {
+        vpb->depop = TRUE;
+    }
 }
 
 void AXSetVoiceAddr(AXVPB* vpb, AXPBADDR* addr) {
     InterruptLock lock;
     vpb->pb.addr = *addr;
+    if (addr->format != AX_SAMPLE_FORMAT_DSP_ADPCM) {
+        std::memset(&vpb->pb.adpcm, 0, sizeof(vpb->pb.adpcm));
+    }
+    vpb->sync &= ~(AX_PBSYNC_LOOP_FLAG | AX_PBSYNC_LOOP_ADDR |
+                   AX_PBSYNC_END_ADDR | AX_PBSYNC_CURR_ADDR);
+    vpb->sync |= AX_PBSYNC_ADDR | AX_PBSYNC_ADPCM;
 }
 
 // A filter of the form y = a * x + b * (last y), with the volume cut in half at the
@@ -355,6 +294,8 @@ DEFINE_AUX_FUNCTIONS(C, 2)
 /******************************************************************************
  * AX: speakers of the Wii Remotes
  ******************************************************************************/
+// Silence. Aurora says that the volume of these speakers is 0, and then the game sends
+// their sounds to the TV. The sound archive has a volume for this.
 s32 AXRmtGetSamplesLeft(void) {
     return sRmtSamples;
 }
@@ -378,70 +319,19 @@ s32 AXRmtAdvancePtr(s32 num) {
 }
 
 /******************************************************************************
- * AXFX: they need no memory and leave the sound as it is
+ * AXFX: memory for the effects. The game sets both functions before it starts one
  ******************************************************************************/
+AXFXAllocHook __AXFXAlloc;
+AXFXFreeHook __AXFXFree;
+
 void AXFXSetHooks(AXFXAllocHook alloc, AXFXFreeHook free) {
-    spFxAlloc = alloc;
-    spFxFree = free;
+    __AXFXAlloc = alloc;
+    __AXFXFree = free;
 }
 
 void AXFXGetHooks(AXFXAllocHook* alloc, AXFXFreeHook* free) {
-    *alloc = spFxAlloc;
-    *free = spFxFree;
+    *alloc = __AXFXAlloc;
+    *free = __AXFXFree;
 }
-
-u32 AXFXChorusGetMemSize(const AXFX_CHORUS* /* fx */) {
-    return 0;
-}
-BOOL AXFXChorusInit(AXFX_CHORUS* /* fx */) {
-    return TRUE;
-}
-BOOL AXFXChorusShutdown(AXFX_CHORUS* /* fx */) {
-    return TRUE;
-}
-BOOL AXFXChorusSettings(AXFX_CHORUS* /* fx */) {
-    return TRUE;
-}
-void AXFXChorusCallback(void* /* chans */, void* /* context */) {}
-
-u32 AXFXDelayGetMemSize(const AXFX_DELAY* /* fx */) {
-    return 0;
-}
-BOOL AXFXDelayInit(AXFX_DELAY* /* fx */) {
-    return TRUE;
-}
-void AXFXDelayShutdown(AXFX_DELAY* /* fx */) {}
-BOOL AXFXDelaySettings(AXFX_DELAY* /* fx */) {
-    return TRUE;
-}
-void AXFXDelayCallback(void* /* chans */, void* /* context */) {}
-
-u32 AXFXReverbHiGetMemSize(AXFX_REVERBHI* /* fx */) {
-    return 0;
-}
-BOOL AXFXReverbHiInit(AXFX_REVERBHI* /* fx */) {
-    return TRUE;
-}
-BOOL AXFXReverbHiShutdown(AXFX_REVERBHI* /* fx */) {
-    return TRUE;
-}
-BOOL AXFXReverbHiSettings(AXFX_REVERBHI* /* fx */) {
-    return TRUE;
-}
-void AXFXReverbHiCallback(void* /* chans */, void* /* context */) {}
-
-u32 AXFXReverbHiGetMemSizeDpl2(AXFX_REVERBHI_DPL2* /* fx */) {
-    return 0;
-}
-BOOL AXFXReverbHiInitDpl2(AXFX_REVERBHI_DPL2* /* fx */) {
-    return TRUE;
-}
-BOOL AXFXReverbHiShutdownDpl2(AXFX_REVERBHI_DPL2* /* fx */) {
-    return TRUE;
-}
-BOOL AXFXReverbHiSettingsDpl2(AXFX_REVERBHI_DPL2* /* fx */) {
-    return TRUE;
-}
-void AXFXReverbHiCallbackDpl2(void* /* chans */, void* /* context */) {}
 
 } // extern "C"

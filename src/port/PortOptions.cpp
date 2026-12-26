@@ -1,6 +1,7 @@
 #include <port/PortAurora.h>
 #include <port/PortInterrupt.h>
 #include <port/PortOptions.h>
+#include <port/PortSound.h>
 #include <port/PortVideo.h>
 
 #include <revolution/OS.h>
@@ -177,9 +178,16 @@ const char* PortOptionsRead(int argc, char** argv) {
             PortAuroraSetSpeed(gPortSpeed);
         } else if (std::strcmp(argv[i], "--play") == 0 && i + 1 < argc) {
             ReadSteps(argv[++i]);
+        } else if (std::strcmp(argv[i], "--sound") == 0 && i + 1 < argc) {
+            PortSoundOutputRecord(argv[++i]);
         } else if (pPath == NULL) {
             pPath = argv[i];
         }
+    }
+
+    // Tests do not disturb the user, and a fast clock makes more than one can hear
+    if (!gPortVideoHidden && gPortSpeed == 1) {
+        PortSoundOutputOpen();
     }
     return pPath;
 }

@@ -22,7 +22,7 @@ Aurora gives 210 names, and all of them come from its own libraries. Nothing is 
 
 | Part | Count | What to do |
 | --- | --- | --- |
-| Sound: AX, AXFX, AI | 51 | Done without sound, `src/port/PortSound.cpp`. The mixer comes later |
+| Sound: AX, AXFX, AI | 51 | Done, `src/port/PortSound*.cpp`. The effects are from the decompilation |
 | Save data: NAND, ESP, VF | 30 | Done, `PortNand.cpp`. ESP and VF answer that there is nothing |
 | Rest of OS | 25 | Done, `PortSystem.cpp` and `PortFont.cpp` |
 | Math under another name | 19 | Done, `PortMath.cpp` |
@@ -87,7 +87,7 @@ Of the 28 names that Bowling and `RPUtility` call directly, 27 are covered (13 u
 
 | Part | Size | Notes |
 | --- | --- | --- |
-| Sound: AX, AXFX, AI | 51 | Nothing in Aurora. This is the largest piece: a voice mixer, and the effects chorus, delay and reverb |
+| Sound: AX, AXFX, AI | 51 | Done, `src/port/PortSound*.cpp` and `src/revolution/AXFX`. Nothing in Aurora |
 | Threads, mutexes, messages, alarms, interrupts | 31 | Done, `src/port/PortThread.cpp`. Aurora only declares them. The most used are `OSLockMutex` (27 files) and `OSDisableInterrupts` (22 files) |
 | Save data: NAND, ESP, VF | 30 | Files on the PC. Aurora has only GameCube memory cards |
 | Screen timing: VI | 11 | Done, `src/port/PortVideo.cpp` |
@@ -136,14 +136,14 @@ What was known before:
 
 ## Good news
 
-- KPAD and WPAD exist, although the README of Aurora does not say so. `KPADStatus` and `WPADInfo` have the same layout as ours. Pointer, acceleration and buttons come from the mouse, the keyboard or a gamepad, and the port can set pointer and acceleration itself (`aurora/wpad.h`). The speaker of the remote does not work.
+- KPAD and WPAD exist, although the README of Aurora does not say so. `KPADStatus` and `WPADInfo` have the same layout as ours. Pointer, acceleration and buttons come from the mouse, the keyboard or a gamepad, and the port can set pointer and acceleration itself (`aurora/wpad.h`). The speaker of the remote does not work, and its volume is 0. The game then plays these sounds on the TV.
 - The 10 DVD functions are there, and Aurora reads disc images. The callbacks run on another thread, so they have to go through `PortInterruptPost` (`port/PortInterrupt.h`).
 - 657 of 661 shared constants have the same value. Of the four others, the source uses only `OS_ERROR_MAX`.
 - 180 of the 209 functions with the same name have the same parameters. The other 29 mostly differ in names of types.
 
 ## Recommendation
 
-Use Aurora for GX, DVD, KPAD, WPAD, the matrix functions and the clock. Threads and mutexes are done (`src/port/PortThread.cpp`). Start sound with silent functions.
+Use Aurora for GX, DVD, KPAD, WPAD, the matrix functions and the clock. Threads and mutexes are done (`src/port/PortThread.cpp`).
 
 ## All names
 
