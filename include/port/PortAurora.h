@@ -111,7 +111,8 @@ int PortAuroraPairRemote(int seconds);
 /**
  * @brief Shows the window that pairs Wii Remotes
  * @details It takes its pictures and letters from the disc, so the disc has to be
- * open. The remotes stay connected for the game.
+ * open. The remotes stay connected for the game, and turn off if the player closes
+ * the window.
  *
  * @return 0 if the player closed the window, not 0 to start the game
  */

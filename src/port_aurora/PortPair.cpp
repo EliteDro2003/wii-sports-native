@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <bluetoothapis.h>
+#include <bthioctl.h>
 
 #include <chrono>
 #include <cstdio>
@@ -113,6 +114,15 @@ DWORD Pair(HANDLE radio, BLUETOOTH_DEVICE_INFO& rInfo, const BLUETOOTH_ADDRESS& 
     return BluetoothSetServiceState(radio, &rInfo, &service, BLUETOOTH_SERVICE_ENABLE);
 }
 
+// Ends the program itself. Windows would run destructors while threads still use
+// their objects
+BOOL WINAPI OnConsoleEnd(DWORD) {
+    PortPairDisconnect();
+    std::fflush(nullptr);
+    TerminateProcess(GetCurrentProcess(), static_cast<UINT>(STATUS_CONTROL_C_EXIT));
+    return TRUE;
+}
+
 } // namespace
 
 void PortPairRemotes(const std::function<bool()>& isDone,
@@ -170,6 +180,26 @@ void PortPairRemotes(const std::function<bool()>& isDone,
         });
     }
     CloseHandle(radio);
+}
+
+void PortPairDisconnect() {
+    const HANDLE radio = OpenRadio();
+    if (radio == nullptr) {
+        return;
+    }
+    ForRemotes(radio, false, [&](const BLUETOOTH_DEVICE_INFO& rInfo) {
+        if (rInfo.fConnected) {
+            BLUETOOTH_ADDRESS address = rInfo.Address;
+            DWORD size;
+            DeviceIoControl(radio, IOCTL_BTH_DISCONNECT_DEVICE, &address.ullLong, sizeof(address.ullLong), nullptr, 0,
+                            &size, nullptr);
+        }
+    });
+    CloseHandle(radio);
+}
+
+void PortPairDisconnectAtEnd() {
+    SetConsoleCtrlHandler(OnConsoleEnd, TRUE);
 }
 
 extern "C" {

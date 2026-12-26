@@ -69,6 +69,8 @@ The first lamp of the remote should be on.
 
 ## 3. Play Bowling
 
+The remotes turn off when you close the game, the pairing window or the terminal, or press Ctrl+C. After 1 and 2, pair again next time. After the red button, any button connects the remote. A crash and the Task Manager leave them on: hold the power button of the remote. `--test-remote` leaves them on too, so that the game can follow.
+
 Start the game as usual, with a window. The remote takes the place of mouse and keyboard as long as it is connected.
 
 | Option | Use |
