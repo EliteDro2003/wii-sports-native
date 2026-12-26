@@ -508,3 +508,19 @@ The owner opened Baseball with a real remote. It mostly worked, with two faults.
 **Not explained:** one run stopped in the menus, with a texture but without any texture coordinate ("unhandled tcg src 21"). It did not happen again in later runs. The shader uses zero for it now, and the stored shader of that run no longer stops the game.
 
 **Checks:** 32-bit, 64-bit and Debug compile, and nothing is missing with Aurora. Without Aurora, 226 symbols are missing, one more than before: `PortAuroraCopySmall`. Clang on `src/port`, `src/egg/gfxe` and `src/egg/core`, 64-bit: only the known file `eggShadowTexture.cpp` has errors. The older tests pass. A whole game of Bowling still runs up to the next one.
+
+## Tennis, 2026-12-26
+
+Tennis started and played, but the game stopped at the first replay, after the first point.
+
+| What was wrong | Cause | Fix |
+| --- | --- | --- |
+| The game stopped with `start >= 0.f && start <= 1.f` | The replay sets the sharp area of the picture to 100 units in front of the ball. If the ball is nearer to the camera than that, the depth is below 0. The Wii turns a negative float into 0 when it becomes a `u32`. The PC turns it into a huge number | `ConvertViewZToDepth` in `eggDrawPathDOF.cpp` stops at 0 |
+
+The replay cameras of the other sports use the same function. I looked for the same fault in the rest of the source: the written casts by search, and the silent ones in `src/egg`, `src/nw4r` and `src/Pack` with a Clang warning. No other one looked harmful. Two were not followed to the end: the frame number in `RPBoxBoxer.cpp` (Boxing) and the corner of the picture in `eggScreen.cpp`, which would only matter below 0.
+
+**Tested hidden:** a single game against the CPU, from the choice of places to "Match Point", the replays, "You lose", the skill level and "Play again". The first replay at double size, with a smooth blur. All three training games, with points, and each one opened the next. In the swings of the script, the push turns around the remote, because the game looks for that. A toss is the A Button.
+
+**Not tested:** "Best of 3" and "Best of 5", two or more players, a match that the player wins, and a real remote. Nothing was compared with a Wii. The ball is half red and half yellow. That is the texture on the disc.
+
+**Checks:** 32-bit, 64-bit and Debug compile, with the same number of missing symbols as before. Nothing is missing with Aurora. Clang on `src/egg/gfxe`, 32-bit and 64-bit: only the known file `eggShadowTexture.cpp` has errors. The line-up of Baseball, which uses the same blur, still looks right.

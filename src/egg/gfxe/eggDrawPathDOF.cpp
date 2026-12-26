@@ -3,6 +3,7 @@
 #include <egg/gfxe.h>
 
 #include <nw4r/math.h>
+#include <nw4r/ut.h>
 
 #include <revolution/GX.h>
 #include <revolution/MTX.h>
@@ -88,7 +89,9 @@ static inline f32 ConvertViewZToDepth(const Screen& rScreen, f32 z) {
     f32 depth = 1.0f + (viewZ * -near / (far - near) -
                         far * near / (far - near)) /
                            -viewZ;
-    return static_cast<u32>(16777215.0f * depth) / 16777215.0f;
+    // PORT: The Wii turns a number below 0 into 0 here, the PC into a huge one
+    f32 value = nw4r::ut::Max(16777215.0f * depth, 0.0f);
+    return static_cast<u32>(value) / 16777215.0f;
 }
 
 void DrawPathDOF::internalCalc() {
