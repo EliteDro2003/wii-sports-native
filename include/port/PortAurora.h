@@ -109,6 +109,15 @@ int PortAuroraSetMotor(int player, int on);
 int PortAuroraPairRemote(int seconds);
 
 /**
+ * @brief Shows the window that pairs Wii Remotes
+ * @details It takes its pictures and letters from the disc, so the disc has to be
+ * open. The remotes stay connected for the game.
+ *
+ * @return 0 if the player closed the window, not 0 to start the game
+ */
+int PortAuroraRemoteWindow(int hidden, int barBelow);
+
+/**
  * @brief Prints what real Wii Remotes send, without the game
  *
  * @return 0 if no remote answered

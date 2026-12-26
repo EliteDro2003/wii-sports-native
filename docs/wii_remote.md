@@ -10,6 +10,31 @@ The game can use real Wii Remotes over Bluetooth. A real one pairs, connects and
 
 ## 1. Connect it to Windows
 
+### With the window
+
+```
+build\64-Release\wii-sports.exe --remotes <disc image>
+```
+
+The window "Controller pairing" shows both ways to pair, the state of the pairing, and the four players. Hold 1 and 2 until it says that the player is connected, or press the red button. Up to four remotes can join, one after the other. Each one rumbles when it connects. "Start game" starts the game: click it, press Enter, or point at it and press A. Esc closes the program.
+
+The pictures and the letters come from the disc image. The back of the remote with the battery case is drawn by the program.
+
+**Sounds:** the window plays WAV files from the folder `sounds` next to the program. None come with the port, and it works without them. Never put sounds of a game in git. If the first file is missing, it tries the next.
+
+| When | File |
+| --- | --- |
+| The window opens | `Menu.wav`, `remotes.wav`, `strap_push_ab.wav` |
+| A click, or a button of a connected remote | `Select.wav` |
+| It found a remote | `Found.wav`, `calibration_check_in.wav` |
+| It pairs, every 1.6 seconds | `Choose 4.wav`, `calibration_checking_loop.wav` |
+| A remote connects | `Approved.wav`, `calibration_ok.wav` |
+| The fourth remote connects | `All connected.wav`, `calibration_all_ok.wav`, `Approved.wav`, `calibration_ok.wav` |
+| A remote is gone | `Back.wav` |
+| The game starts | `Load.wav`, `calibration_all_ok.wav` |
+
+### Without the window
+
 Run this, and hold 1 and 2 on the remote until it says "Paired":
 
 ```
@@ -21,7 +46,7 @@ Then it runs the test of step 2. With the path of the disc image behind it, the 
 - **1 and 2:** the remote forgets the PC when it turns off. Use `--pair-remote` again next time.
 - **The red button in the battery case**, in place of 1 and 2: the remote remembers the PC, and any button connects it later. It forgets the Wii that it was paired with.
 
-`--pair-remote` removes Wii Remotes from Windows that were paired without a code. Such an entry looks fine in Windows, but the remote only flashes and never connects. That was the case in the first test on 2026-12-26. Windows cannot send the right code itself: it is a Bluetooth address, as six bytes that nobody can type. The code is in `src/port_aurora/PortPair.cpp`. Holding 1 and 2 has worked with a real remote. The red button was not tried.
+`--pair-remote` removes Wii Remotes from Windows that were paired without a code. Such an entry looks fine in Windows, but the remote only flashes and never connects. That was the case in the first test on 2026-12-26. Windows cannot send the right code itself: it is a Bluetooth address, as six bytes that nobody can type. The window does the same. The code is in `src/port_aurora/PortPair.cpp`, and the window in `PortRemoteWindow.cpp`. Holding 1 and 2 has worked with a real remote. The red button was not tried.
 
 With a DolphinBar, choose mode 4 and press its button and the red button of the remote. Windows needs no pairing then.
 

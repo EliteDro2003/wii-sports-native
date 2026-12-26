@@ -13,7 +13,7 @@ To try it, you need Visual Studio with C++, Python and a disc image of revision 
 
 The mouse is the pointer. Its left button or Space is A, its right button is B. The keys 1 and 2, the arrows, Enter (plus), Tab (minus) and Backspace (Home) are the other buttons. The save data is in the folder `save` next to the program.
 
-For a real Wii Remote, see [Real Wii Remote](docs/wii_remote.md).
+For a real Wii Remote, add `--remotes`. It opens a window that pairs up to four, see [Real Wii Remote](docs/wii_remote.md).
 
 - [Port notes](docs/port_notes.md): what was copied, what is left to do
 - [Map of the game code](docs/code_map.md): where things are

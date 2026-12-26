@@ -29,6 +29,7 @@
  *                     or one of its training games. The game never opens it
  *                     itself. The D-pad chooses a line and changes it, A starts a
  *                     game
+ * --remotes           shows a window that pairs Wii Remotes, before the game
  * --pair-remote       pairs a Wii Remote with Windows while 1 and 2 are held,
  *                     or for good after its red button. Then starts the game,
  *                     or without a disc image the same as --test-remote
@@ -50,5 +51,11 @@ extern bool gPortDebugMenu;
  * @brief Does what the options ask for, before a picture goes to the screen
  */
 void PortOptionsUpdate(void);
+
+/**
+ * @brief Does what the options ask for before the game starts. Needs the disc
+ * @details If the player closes the window for the remotes, the program ends.
+ */
+void PortOptionsBeforeGame();
 
 #endif
