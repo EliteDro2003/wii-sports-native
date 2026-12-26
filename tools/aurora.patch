@@ -50,6 +50,32 @@ index 3c62a6d..ffaf426 100644
    free(detail::sBufferData);
    detail::sBufferData = static_cast<uint8_t*>(malloc(initialCapacity));
    AURORA_ASSERT(detail::sBufferData != nullptr, "fifo::init: failed to allocate {} bytes", initialCapacity);
+diff --git a/lib/gx/gx.cpp b/lib/gx/gx.cpp
+index 490de4c..6c33f06 100644
+--- a/lib/gx/gx.cpp
++++ b/lib/gx/gx.cpp
+@@ -434,12 +434,21 @@ void populate_pipeline_config(PipelineConfig& config, GXPrimitive primitive, GXV
+     config.shaderConfig.lineMode = 0;
+   }
+   config.shaderConfig.tevSwapTable = g_gxState.tevSwapTable;
++  // The console uses texcoord 0 in place of one that no texgen makes
++  const auto existingTexCoord = [](GXTexCoordID id) {
++    return id != GX_TEXCOORD_NULL && g_gxState.numTexGens > 0 && underlying(id) >= g_gxState.numTexGens ? GX_TEXCOORD0
++                                                                                                        : id;
++  };
+   for (u8 i = 0; i < g_gxState.numTevStages; ++i) {
+     config.shaderConfig.tevStages[i] = g_gxState.tevStages[i];
++    auto& texCoord = config.shaderConfig.tevStages[i].texCoordId;
++    texCoord = existingTexCoord(texCoord);
+   }
+   config.shaderConfig.tevStageCount = g_gxState.numTevStages;
+   for (u8 i = 0; i < g_gxState.numIndStages; ++i) {
+     config.shaderConfig.indStages[i] = g_gxState.indStages[i];
++    auto& texCoord = config.shaderConfig.indStages[i].texCoordId;
++    texCoord = existingTexCoord(texCoord);
+   }
+   config.shaderConfig.numIndStages = g_gxState.numIndStages;
+   for (u8 i = 0; i < MaxColorChannels; ++i) {
 diff --git a/lib/gx/gx.hpp b/lib/gx/gx.hpp
 index 257f127..14b1693 100644
 --- a/lib/gx/gx.hpp

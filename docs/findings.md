@@ -428,3 +428,33 @@ Measured in real time from the start to the first throws, hidden, with an empty 
 
 - The owner has to listen again.
 - The light on the hair was not compared with a Wii.
+
+## Training games, four players and the debug menu, 2026-12-26
+
+All runs were scripted and hidden, at three times the speed.
+
+| What | Result |
+| --- | --- |
+| Picking Up Spares | Stages, misses, the result, "Try again" and "Quit" work. It unlocks Power Throws |
+| Power Throws | All ten stages, 10 to 91 pins, 516 points and a silver medal. It unlocks Spin Control |
+| Spin Control | Barriers stop the ball, a ball with spin goes around them. Two stages were cleared with the switch of the debug menu, and one by a real hit |
+| Four players | All ten frames, with a third ball in frame ten, the skill levels of all four, and "Play again" |
+| Debug menu of Bowling | Opens with `--debug-menu`. "Always clear" works, and the demo camera editor plays its first flight |
+
+Four things had to change:
+
+| What stopped | Why | Change |
+| --- | --- | --- |
+| Picking Up Spares crashed while it loaded | A training scene builds two lanes in one work buffer, with room for 91 and for 10 pins. The pins are larger on 64-bit. The `static_assert` counted only one lane | The buffer has 0x18000 bytes, not 0x12000, and the check counts both (`RPBowLane.cpp`) |
+| Power Throws stopped the program | A material of the ball return uses a second texture coordinate that it never makes. Aurora does not allow that | Such a stage uses coordinate 0, see [aurora.md](aurora.md) |
+| `--play` ended early in the game of four players | It had room for 8,192 steps | 65,536 |
+| The debug menu showed wrong letters | Its text is Japanese and the source is UTF-8. The system font of the port had only Western letters | The font reads UTF-8 and has the 191 Japanese characters that the texts in the source use, drawn with MS Gothic of Windows (`PortFont.cpp`) |
+
+**Checks:** 32-bit and 64-bit compile, and nothing is missing with Aurora. Without Aurora, 220 symbols are missing, as before. Bowling alone misses 357, one more than before: the switch for the debug menu. The Debug build compiles. Clang: only the known files have errors. The older tests pass.
+
+**Open:**
+
+- The result of Spin Control after the last stage, and the medals other than silver, were not seen.
+- A game with two or three players was not tried. Four players used one remote. Several remotes were not tried.
+- The scripts for the training games are not in the repository.
+- Nothing was compared with a Wii.

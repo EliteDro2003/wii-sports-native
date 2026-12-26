@@ -406,7 +406,7 @@ struct RPBowPhysicsBuffer {
 };
 
 // Work buffer for the pins of the lanes, and its state
-alignas(PinPhysicsBody) u32 gPhysicsBuffer[0x12000 / 4];
+alignas(PinPhysicsBody) u32 gPhysicsBuffer[0x18000 / 4]; // 0x12000 on the Wii
 RPBowPhysicsBuffer gPhysicsBufferState;
 
 // Gets the size of a block in the work buffer
@@ -414,11 +414,15 @@ static constexpr size_t GetBlockSize(size_t size) {
     return (size / 32 + 1) * 32;
 }
 
-// The lane of Power Throws needs the most. Pins are larger on 64-bit.
-static_assert(RPBowLaneNagitaoshi::PIN_MAX *
-                          GetBlockSize(sizeof(PinPhysicsBody)) +
-                      GetBlockSize(RPBowLaneNagitaoshi::PIN_MAX *
-                                   sizeof(PinPhysicsBody*)) <=
+// Gets the size of the pins of one lane in the work buffer
+static constexpr size_t GetLaneSize(size_t num) {
+    return num * GetBlockSize(sizeof(PinPhysicsBody)) +
+           GetBlockSize(num * sizeof(PinPhysicsBody*));
+}
+
+// The training games need the most: they build the lane of Power Throws and one
+// with ten pins. Pins are larger on 64-bit.
+static_assert(GetLaneSize(RPBowLaneNagitaoshi::PIN_MAX) + GetLaneSize(10) <=
                   sizeof(gPhysicsBuffer),
               "The pins do not fit into the work buffer");
 

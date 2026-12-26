@@ -38,13 +38,16 @@ A small program with our headers and `PortThread.cpp` ran with the libraries. Th
 
 ## Our fixes
 
-`tools/aurora_build.py` applies `tools/aurora.patch` to the source of Aurora. It has three changes. The first two were found because the Miis had wrong colors, the third because the sound had gaps:
+`tools/aurora_build.py` applies `tools/aurora.patch` to the source of Aurora. It has four changes. The first two were found because the Miis had wrong colors, the third because the sound had gaps, the fourth because Power Throws stopped:
 
 - `GXSetTevOrder` with `GX_TEXCOORD_NULL` changed the texture size of coordinate 0. Files: `__gx.h`, `GXTev.cpp`, `GXManage.cpp`. The SDK remembers which stages have a coordinate, and the patch does the same.
 - A TEV stage that writes only the color of a register was taken for one that writes the alpha too. Files: `gx.hpp`, `shader_info.cpp`.
 - The buffer for the commands of the graphics chip starts with 4 MB, not 64 KB. File: `fifo.cpp`. Growing waits for the drawing thread, and that one can be busy with a new shader for a second.
+- A stage can use a texture coordinate that nothing makes. Aurora stopped the program. The console uses coordinate 0 then, says the source of the Dolphin emulator. The material `ball_conveyer_alpha_mat` of Power Throws does this. File: `gx.cpp`.
 
 None was reported to Aurora yet.
+
+**A shader that stops the program does so again at every start.** Aurora stores the settings of a shader before it makes it, and makes all stored ones at the start. Delete the folder `cache` next to the program then. To find the cause, call `validate_shader_config` in `command_processor.cpp` in Release too: it stops earlier and prints the settings.
 
 To change the patch, edit the files in `build/aurora-src`, then write `git -C build/aurora-src diff` to `tools/aurora.patch`, with LF line ends. If the source has other changes than the patch, the script puts them into `git stash` there.
 

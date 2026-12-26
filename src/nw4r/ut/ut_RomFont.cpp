@@ -64,6 +64,7 @@ bool RomFont::Load(void* pBuffer) {
 u32 RomFont::GetRequireBufferSize() {
     // TODO(kiwi) How are these calculated?
     switch (OSGetFontEncode()) {
+    case OS_FONT_ENCODE_UTF8: // The font of the port
     case OS_FONT_ENCODE_ANSI: {
         return 0x00020120;
     }
@@ -200,6 +201,10 @@ FontEncoding RomFont::GetEncoding() const {
     case OS_FONT_ENCODE_SJIS: {
         return FONT_ENCODING_SJIS;
     }
+
+    case OS_FONT_ENCODE_UTF8: {
+        return FONT_ENCODING_UTF8;
+    }
     }
 
     return FONT_ENCODING_CP1252;
@@ -207,6 +212,18 @@ FontEncoding RomFont::GetEncoding() const {
 
 void RomFont::MakeCharPtr(char* pBuffer, u16 ch) const {
     ch = HandleUndefinedChar(ch);
+
+    if (mFontEncode == OS_FONT_ENCODE_UTF8 && ch >= 0x80) {
+        if (ch < 0x800) {
+            *pBuffer++ = static_cast<char>(0xC0 | ch >> 6);
+        } else {
+            *pBuffer++ = static_cast<char>(0xE0 | ch >> 12);
+            *pBuffer++ = static_cast<char>(0x80 | (ch >> 6 & 0x3F));
+        }
+        *pBuffer++ = static_cast<char>(0x80 | (ch & 0x3F));
+        *pBuffer = '\0';
+        return;
+    }
 
     if (BitExtract<u16>(ch, 8, 8) == 0) {
         pBuffer[0] = ch & 0x00FF;
@@ -229,6 +246,11 @@ u16 RomFont::HandleUndefinedChar(u16 ch) const {
 
     case OS_FONT_ENCODE_SJIS: {
         valid = IsSJISHalfWidthChar(ch) || IsSJISFullWidthChar(ch);
+        break;
+    }
+
+    default: { // OS_FONT_ENCODE_UTF8. The font knows which ones it has
+        valid = ch >= 0x20;
         break;
     }
     }
