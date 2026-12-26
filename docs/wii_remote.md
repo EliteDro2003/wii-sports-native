@@ -1,6 +1,6 @@
 # Real Wii Remote
 
-The game can use real Wii Remotes over Bluetooth. A real one pairs, connects and sends good motion data (2026-12-26). Pointing with a sensor bar, and playing, were only tested with a program that acts like a remote.
+The game can use real Wii Remotes over Bluetooth. The owner played with a real one on 2026-12-26 and said that it seems to work well. There are no separate results for the pointer, rumble or a whole game.
 
 ## What you need
 
@@ -32,6 +32,8 @@ The pictures and the letters come from the disc image. The back of the remote wi
 | The fourth remote connects | `All connected.wav`, `calibration_all_ok.wav`, `Approved.wav`, `calibration_ok.wav` |
 | A remote is gone | `Back.wav` |
 | The game starts | `Load.wav`, `calibration_all_ok.wav` |
+
+**Deferred (2026-12-26):** the owner finds some of the sounds and some parts of the look still off. Which ones is not written down yet. No files named `Menu`, `Select`, `Choose 4`, `Approved`, `Back` or `Load` were there when the window was made, so other sounds took their place, and `Select` and `Back` are silent.
 
 ### Without the window
 

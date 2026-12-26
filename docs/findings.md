@@ -479,7 +479,7 @@ The game rumbles with its own pattern when a remote connects, and on the buttons
 
 **Error found and fixed:** the first pairing hung. Windows does one thing at a time with a Bluetooth handle, and the code was sent with the handle that was still pairing. It has its own now (`PortPair.cpp`). Before that, the remote was in Windows without a code. It looked fine there, but the remote only flashed.
 
-**The window for pairing** (`--remotes`, `PortRemoteWindow.cpp`) takes its pictures and letters from the disc: the remotes from `rimoconEntry.arc` and `homeBtn_ENG.arc`, the letters from `US/Font/font.carc`. The font of the HOME menu cannot be used, because it lacks digits and many capital letters. A test ran it hidden, with programs that act like remotes and like the Bluetooth of Windows: one remote with 1 and 2, one with the red button, a lost remote, a PC without Bluetooth, "Start game" with the hand of a remote, and Esc. One picture takes 10 to 20 ms at 1280 x 720, 30 times per second. The order of the sounds was read from a list, not heard. The owner has not seen the window yet.
+**The window for pairing** (`--remotes`, `PortRemoteWindow.cpp`) takes its pictures and letters from the disc: the remotes from `rimoconEntry.arc` and `homeBtn_ENG.arc`, the letters from `US/Font/font.carc`. The font of the HOME menu cannot be used, because it lacks digits and many capital letters. A test ran it hidden, with programs that act like remotes and like the Bluetooth of Windows: one remote with 1 and 2, one with the red button, a lost remote, a PC without Bluetooth, "Start game" with the hand of a remote, and Esc. One picture takes 10 to 20 ms at 1280 x 720, 30 times per second. The order of the sounds was read from a list, not heard. The owner has used it with a real remote. Some sounds and parts of its look are still off, which is deferred.
 
 The disc of Wii Sports has no sound for the screen with the strap in its lists of names.
 
@@ -487,6 +487,7 @@ The disc of Wii Sports has no sound for the screen with the strap in its lists o
 
 **Open:**
 
-- A real remote in the game: the pointer with a sensor bar, rumble, and how the swing feels with 15 ms of delay. Pairing with the red button.
+- The owner says that a real remote seems to work well in the game. The pointer with a sensor bar, rumble and the delay of 15 ms have no results of their own. Pairing with the red button was not tried.
+- The sounds and the look of the pairing window, deferred by the owner.
 - The "-TR" model, a DolphinBar, and more than one remote in the game.
 - Nunchuk, for Boxing. The other sports do not need it.
