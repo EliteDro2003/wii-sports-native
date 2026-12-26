@@ -29,6 +29,10 @@
  *                     or one of its training games. The game never opens it
  *                     itself. The D-pad chooses a line and changes it, A starts a
  *                     game
+ * --test-remote       prints what a real Wii Remote sends, for a minute, and does
+ *                     not start the game
+ * --no-remote         does not look for real Wii Remotes
+ * --bar-below         the sensor bar is below the screen, not above it
  * --sound FILE        writes the sound to a WAV file, also with the two options
  *                     that turn the sound off
  *

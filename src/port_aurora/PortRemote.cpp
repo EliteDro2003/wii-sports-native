@@ -1,0 +1,874 @@
+#include "PortRemote.hpp"
+
+#include <port/PortAurora.h>
+
+#include <aurora/wpad.hpp>
+
+#include "window.hpp"
+
+#include <SDL3/SDL_hidapi.h>
+#include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_timer.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <condition_variable>
+#include <cstdio>
+#include <cstring>
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+/**
+ * One thread looks for remotes, and one more reads each remote. They only fill
+ * a list of reports. Aurora asks for 200 samples per second of the game, on the
+ * thread of the game, and gets them from that list.
+ *
+ * A PC gets about 100 reports per second, and not at even times. The Wii gets 200.
+ * So the samples are a little late, and the values between two reports are filled
+ * in. Otherwise all samples of one picture would be the same.
+ */
+
+namespace aurora::wpad::detail {
+// In a header that is not public
+AuroraWpadPointer map_window_pointer(SDL_FPoint position, const AuroraWindowSize& size);
+} // namespace aurora::wpad::detail
+
+namespace {
+
+using Clock = std::chrono::steady_clock;
+
+const unsigned short VENDOR = 0x057E;
+const unsigned short PRODUCTS[] = {0x0306, 0x0330}; // The second one: "-TR", from 2011
+const int REMOTE_MAX = 4;
+
+const uint64_t MS = 1'000'000; // In nanoseconds
+const uint64_t DELAY = 15 * MS;
+const uint64_t SILENCE_MAX = 3000 * MS;
+const uint64_t STATUS_INTERVAL = 30'000 * MS;
+
+const float UNIT = 106.0f; // 1 G in the numbers of WPAD
+const float ACC_MAX = 3.4f; // KPAD cuts off the rest
+
+/******************************************************************************
+ * Reports
+ ******************************************************************************/
+struct Dot {
+    bool valid;
+    float x; // In the coordinates of KPAD: 2 wide, 1.5 high, 0 in the middle
+    float y;
+};
+
+struct Report {
+    uint64_t time;
+    unsigned int buttons;
+    float acc[3]; // In G, in the axes of the sensor
+    std::array<Dot, 4> dots;
+};
+
+struct Calibration {
+    int zero[3] = {530, 530, 530}; // The same as WPAD, if the remote has none
+    int one[3] = {636, 636, 636};
+};
+
+// From the memory of the remote: two copies with 10 bytes
+bool ReadCalibration(const uint8_t* pData, Calibration* pResult) {
+    for (int copy = 0; copy < 2; copy++, pData += 10) {
+        int sum = 0x55;
+        for (int i = 0; i < 9; i++) {
+            sum += pData[i];
+        }
+        if ((sum & 0xFF) != pData[9]) {
+            continue;
+        }
+
+        Calibration result;
+        bool good = true;
+        for (int i = 0; i < 3; i++) {
+            const int shift = 4 - i * 2;
+            result.zero[i] = pData[i] << 2 | (pData[3] >> shift & 3);
+            result.one[i] = pData[4 + i] << 2 | (pData[7] >> shift & 3);
+            good = good && result.one[i] - result.zero[i] > 20;
+        }
+        if (good) {
+            *pResult = result;
+            return true;
+        }
+    }
+    return false;
+}
+
+// Report 0x33: buttons, acceleration and four dots with 3 bytes
+Report ReadReport(const uint8_t* pData, const Calibration& rCalibration, uint64_t time) {
+    Report report = {};
+    report.time = time;
+    report.buttons = (pData[1] | pData[2] << 8) & 0x9F1F;
+
+    const int raw[3] = {pData[3] << 2 | (pData[1] >> 5 & 3), pData[4] << 2 | (pData[2] >> 4 & 2),
+                        pData[5] << 2 | (pData[2] >> 5 & 2)};
+    for (int i = 0; i < 3; i++) {
+        report.acc[i] = static_cast<float>(raw[i] - rCalibration.zero[i]) /
+                        static_cast<float>(rCalibration.one[i] - rCalibration.zero[i]);
+    }
+
+    for (int i = 0; i < 4; i++) {
+        const uint8_t* pDot = pData + 6 + i * 3;
+        const int x = pDot[0] | (pDot[2] & 0x30) << 4;
+        const int y = 767 - (pDot[1] | (pDot[2] & 0xC0) << 2);
+        Dot& rDot = report.dots[i];
+        rDot.valid = (pDot[2] & 0xF) != 0 && x != 1023 && y >= 0 && y != 767;
+        rDot.x = static_cast<float>(x) / 512.0f - 1023.0f / 1024.0f;
+        rDot.y = static_cast<float>(y) / 512.0f - 767.0f / 1024.0f;
+    }
+    return report;
+}
+
+/******************************************************************************
+ * Pointer
+ ******************************************************************************/
+struct Vec2f {
+    float x;
+    float y;
+};
+
+float Dot2(Vec2f a, Vec2f b) {
+    return a.x * b.x + a.y * b.y;
+}
+
+float Length(Vec2f v) {
+    return std::sqrt(Dot2(v, v));
+}
+
+/**
+ * Finds the two ends of the sensor bar among the dots, and from them the place on
+ * the screen, as KPAD does. One end is enough if the other one was there before,
+ * or must be outside of what the camera sees. Then the length and the direction
+ * come from before and from gravity. Runs once per sample, 200 times per second.
+ */
+class Pointer {
+public:
+    // acc is in the axes of KPAD
+    bool Update(const float acc[3], const std::array<Dot, 4>& rDots, Vec2f* pPos, float* pDistance) {
+        UpdateGravity(acc);
+
+        std::vector<Vec2f>& rSeen = mSeen;
+        rSeen.clear();
+        for (const Dot& rDot : rDots) {
+            const Vec2f dot = {rDot.x, rDot.y};
+            if (rDot.valid && IsInside(dot) && std::none_of(rSeen.begin(), rSeen.end(), [&](Vec2f other) {
+                    return other.x == dot.x && other.y == dot.y;
+                })) {
+                rSeen.push_back(dot);
+            }
+        }
+
+        int found = 0;
+        if (mVertical.x > 0.7f) { // Not if it points far up or down
+            if (rSeen.size() >= 2) {
+                found = std::abs(mFound) == 2 ? FindTwoAgain() : FindTwo();
+            }
+            if (found == 0 && mFound != 0 && !rSeen.empty()) {
+                found = FindOneAgain();
+            }
+            if (found == 0 && mFound == 0 && rSeen.size() == 1) {
+                found = FindOne();
+            }
+        }
+
+        if (found != 0) {
+            const Vec2f bar = {mEnds[1].x - mEnds[0].x, mEnds[1].y - mEnds[0].y};
+            mLength = Length(bar);
+            mDirection = {bar.x / mLength, bar.y / mLength};
+            // Lamps and windows are dots too. The bar has to fit to gravity
+            if (mSteady >= STEADY_MIN && Dot2(Rolled(mDirection), mHorizon) <= 0.9f) {
+                found = 0;
+            }
+        }
+        if (mFound == 2 && found == 2) {
+            if (++mSame >= 200) {
+                mLengthFar = mLength;
+            }
+        } else {
+            mSame = 0;
+        }
+        mFound = found;
+        if (found == 0) {
+            return false;
+        }
+
+        // Turns the picture of the camera back by the roll of the remote
+        const Vec2f middle = {0.5f * (mEnds[0].x + mEnds[1].x), 0.5f * (mEnds[0].y + mEnds[1].y)};
+        const Vec2f level = {mDirection.x * middle.x + mDirection.y * middle.y,
+                             -mDirection.y * middle.x + mDirection.x * middle.y};
+        const float height = sBarBelow ? -0.35f : 0.15f; // As the game sets it
+        const float scale = 1.25f / (0.75f - std::abs(height));
+        *pPos = {scale * -level.x, scale * (-height - level.y)};
+        *pDistance = BAR / mLength;
+        return true;
+    }
+
+    static inline bool sBarBelow = false;
+
+private:
+    static constexpr float BAR = 0.2f / 0.383864f; // Length of the bar at 1 m
+    static constexpr float DISTANCE_MAX = 4.0f;
+    static constexpr int STEADY_MIN = 100;
+
+    static bool IsInside(Vec2f dot) {
+        return std::abs(dot.x) < 0.95f && std::abs(dot.y) < 0.70f;
+    }
+
+    static Vec2f Rolled(Vec2f direction) {
+        return {direction.x, -direction.y};
+    }
+
+    void UpdateGravity(const float acc[3]) {
+        // The less it is like gravity alone, the less it counts
+        const auto blend = [](Vec2f* pOld, Vec2f now, float length) {
+            const float weight = length > 1.0f ? 2.0f - length : length;
+            const float part = weight * weight * 0.05f;
+            const Vec2f next = {pOld->x + part * (now.x - pOld->x), pOld->y + part * (now.y - pOld->y)};
+            const float size = Length(next);
+            if (size > 0.0f) {
+                *pOld = {next.x / size, next.y / size};
+            }
+        };
+
+        const float side = Length({acc[0], acc[1]});
+        if (side > 0.0f && side < 2.0f) {
+            blend(&mHorizon, {-acc[1] / side, -acc[0] / side}, side);
+            mAverage.x += 0.06f * (mHorizon.x - mAverage.x);
+            mAverage.y += 0.06f * (mHorizon.y - mAverage.y);
+            const float off = Length({mHorizon.x - mAverage.x, mHorizon.y - mAverage.y});
+            mSteady = off <= 0.07f ? std::min(mSteady + 1, STEADY_MIN) : 0;
+        }
+        const float all = Length({side, acc[2]});
+        if (all > 0.0f && all < 2.0f) {
+            blend(&mVertical, {side / all, -acc[2] / all}, all);
+        }
+    }
+
+    int FindTwo() {
+        float best = 0.9f;
+        int found = 0;
+        ForPairs([&](Vec2f a, Vec2f b, Vec2f direction, float) {
+            const float fit = Dot2(mHorizon, Rolled(direction));
+            if (std::abs(fit) > best) {
+                best = std::abs(fit);
+                mEnds = fit < 0.0f ? std::array{b, a} : std::array{a, b};
+                found = 2;
+            }
+        });
+        return found;
+    }
+
+    int FindTwoAgain() {
+        float best = 2.0f;
+        int found = 0;
+        const float oldDistance = BAR / mLength;
+        ForPairs([&](Vec2f a, Vec2f b, Vec2f direction, float distance) {
+            const float moved = std::abs(distance - oldDistance) / 0.04f;
+            const float fit = Dot2(mDirection, direction);
+            if (moved >= 1.0f || std::abs(fit) <= 0.9f) {
+                return;
+            }
+            const float error = moved + (1.0f - std::abs(fit)) / 0.1f;
+            if (error < best) {
+                best = error;
+                mEnds = fit < 0.0f ? std::array{b, a} : std::array{a, b};
+                found = 2;
+            }
+        });
+        return found;
+    }
+
+    template <typename Func> void ForPairs(Func func) {
+        for (size_t i = 0; i < mSeen.size(); i++) {
+            for (size_t j = i + 1; j < mSeen.size(); j++) {
+                const Vec2f bar = {mSeen[j].x - mSeen[i].x, mSeen[j].y - mSeen[i].y};
+                const float length = Length(bar);
+                const float distance = BAR / length;
+                if (distance > BAR && distance < DISTANCE_MAX) {
+                    func(mSeen[i], mSeen[j], Vec2f{bar.x / length, bar.y / length}, distance);
+                }
+            }
+        }
+    }
+
+    int FindOne() {
+        const Vec2f bar = {mLengthFar * mHorizon.x, -mLengthFar * mHorizon.y};
+        const Vec2f dot = mSeen[0];
+        const Vec2f left = {dot.x - bar.x, dot.y - bar.y};
+        const Vec2f right = {dot.x + bar.x, dot.y + bar.y};
+        if (IsInside(left) == IsInside(right)) {
+            return 0; // Nobody can tell which end it is
+        }
+        mEnds = IsInside(right) ? std::array{left, dot} : std::array{dot, right};
+        mReal = IsInside(right) ? std::array{false, true} : std::array{true, false};
+        return -1;
+    }
+
+    int FindOneAgain() {
+        float best = 0.1f;
+        int end = -1;
+        Vec2f place = {};
+        for (int i = 0; i < 2; i++) {
+            if (std::abs(mFound) != 2 && !mReal[i]) {
+                continue;
+            }
+            for (const Vec2f dot : mSeen) {
+                const float moved = Length({mEnds[i].x - dot.x, mEnds[i].y - dot.y});
+                if (moved < best) {
+                    best = moved;
+                    end = i;
+                    place = dot;
+                }
+            }
+        }
+        if (end < 0) {
+            return 0;
+        }
+        const float sign = end == 0 ? 1.0f : -1.0f;
+        mEnds[end] = place;
+        mEnds[1 - end] = {place.x + sign * mLength * mHorizon.x, place.y - sign * mLength * mHorizon.y};
+        mReal = {end == 0, end == 1};
+        return mFound < 0 ? -1 : 1;
+    }
+
+    std::vector<Vec2f> mSeen;
+    std::array<Vec2f, 2> mEnds = {}; // Of the bar, left and right
+    std::array<bool, 2> mReal = {true, true};
+    int mFound = 0; // How many ends the camera sees. Below 0 it began with one
+    int mSame = 0;
+    int mSteady = 0;
+    float mLength = BAR;
+    float mLengthFar = BAR;
+    Vec2f mDirection = {1.0f, 0.0f};
+    Vec2f mHorizon = {1.0f, 0.0f};
+    Vec2f mAverage = {1.0f, 0.0f};
+    Vec2f mVertical = {1.0f, 0.0f};
+};
+
+/******************************************************************************
+ * Remote
+ ******************************************************************************/
+class Remote final : public aurora::wpad::ChannelProvider {
+public:
+    Remote(std::string path) : mPath(std::move(path)), mThread([this] { Run(); }) {}
+
+    ~Remote() override {
+        mStop = true;
+        mThread.join();
+    }
+
+    const std::string& GetPath() const {
+        return mPath;
+    }
+
+    bool IsConnected() const {
+        return mConnected;
+    }
+
+    bool IsDone() const {
+        return mDone;
+    }
+
+    // Lights the lamp of a player
+    void SetPlayer(int player) {
+        mPlayer = player;
+    }
+
+    void SetMotor(bool on) {
+        mMotor = on;
+    }
+
+    // Where the mouse is, for a PC without a sensor bar
+    void SetMouse(const AuroraWpadPointer& rMouse, uint64_t moved) {
+        const std::lock_guard lock(mMutex);
+        mMouse = rMouse;
+        mMouseTime = moved;
+    }
+
+    aurora::wpad::ChannelSample sample(uint32_t, uint64_t now) override {
+        const std::lock_guard lock(mMutex);
+        aurora::wpad::ChannelSample result;
+        result.core.err = WPAD_ERR_NO_CONTROLLER;
+        result.core.dev = WPAD_DEV_NOT_FOUND;
+        if (!mConnected || mReports.empty()) {
+            return result;
+        }
+
+        // The newest report before this time, and the one after it
+        const uint64_t time = now > DELAY ? now - DELAY : 0;
+        while (mReports.size() > 1 && mReports[1].time <= time) {
+            mReports.pop_front();
+        }
+        const Report& rOld = mReports[0];
+        const Report& rNew = mReports[mReports.size() > 1 ? 1 : 0];
+        float part = 0.0f;
+        if (rNew.time > rOld.time && time > rOld.time) {
+            part = static_cast<float>(time - rOld.time) / static_cast<float>(rNew.time - rOld.time);
+        }
+
+        s16 raw[3];
+        float acc[3];
+        for (int i = 0; i < 3; i++) {
+            acc[i] = std::clamp(rOld.acc[i] + part * (rNew.acc[i] - rOld.acc[i]), -ACC_MAX, ACC_MAX);
+            raw[i] = static_cast<s16>(std::lround(acc[i] * UNIT));
+        }
+
+        result.core.err = WPAD_ERR_NONE;
+        result.core.dev = WPAD_DEV_CORE;
+        result.core.button = static_cast<u16>(rOld.buttons);
+        result.core.accX = raw[0];
+        result.core.accY = raw[1];
+        result.core.accZ = raw[2];
+
+        // Aurora would mix up left and right, and does not know the roll
+        result.synthesizedPointer = true;
+        const float axes[3] = {-acc[0], -acc[2], acc[1]};
+        Vec2f pos;
+        if (mPointer.Update(axes, rOld.dots, &pos, &result.distance)) {
+            mBarTime = now;
+            result.pointer = {pos.x, pos.y, TRUE};
+        } else if (mBarTime == 0 || mMouseTime > mBarTime) {
+            result.pointer = mMouse;
+            result.precisePointer = true;
+        }
+        return result;
+    }
+
+    // For the test on the console
+    bool GetNewest(Report* pReport, Calibration* pCalibration, int* pBattery, int* pNum) {
+        const std::lock_guard lock(mMutex);
+        *pNum = mNum;
+        *pBattery = mBattery;
+        *pCalibration = mCalibration;
+        if (mReports.empty()) {
+            return false;
+        }
+        *pReport = mReports.back();
+        return true;
+    }
+
+private:
+    bool Write(std::vector<uint8_t> data) {
+        // Every report to the remote switches the motor
+        if (mMotorSent) {
+            data[1] |= 1;
+        }
+        return SDL_hid_write(mpDevice, data.data(), data.size()) >= 0;
+    }
+
+    // Reads one report. false if the remote is gone
+    bool Read(int wait) {
+        mSize = SDL_hid_read_timeout(mpDevice, mData, sizeof(mData), wait);
+        if (mSize <= 0) {
+            mSize = std::min(mSize, 0);
+            return mSize == 0;
+        }
+        const uint64_t now = SDL_GetTicksNS();
+        mHeard = now;
+        if (mData[0] == 0x33 && mSize >= 18) {
+            const std::lock_guard lock(mMutex);
+            // Two reports at once were not made at the same time
+            const uint64_t time = mReports.empty() ? now : std::max(now, mReports.back().time + MS);
+            mReports.push_back(ReadReport(mData, mCalibration, time));
+            if (mReports.size() > 64) {
+                mReports.pop_front();
+            }
+            mNum++;
+        } else if (mData[0] == 0x20 && mSize >= 7) {
+            const std::lock_guard lock(mMutex);
+            mBattery = mData[6];
+        }
+        return true;
+    }
+
+    // Waits for a report of a kind
+    template <typename Func> bool Wait(int id, Func isRight) {
+        const Clock::time_point end = Clock::now() + std::chrono::milliseconds(500);
+        while (!mStop && Clock::now() < end) {
+            if (!Read(50)) {
+                return false;
+            }
+            if (mSize > 0 && mData[0] == id && isRight()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Sends something that the remote confirms
+    bool Command(const std::vector<uint8_t>& rData) {
+        for (int i = 0; i < 3 && !mStop; i++) {
+            if (Write(rData) && Wait(0x22, [&] { return mSize >= 5 && mData[3] == rData[0]; })) {
+                return mData[4] == 0;
+            }
+        }
+        return false;
+    }
+
+    bool WriteRegister(uint32_t address, const std::vector<uint8_t>& rValues) {
+        std::vector<uint8_t> data(22);
+        data[0] = 0x16;
+        data[1] = 0x04;
+        data[2] = static_cast<uint8_t>(address >> 16);
+        data[3] = static_cast<uint8_t>(address >> 8);
+        data[4] = static_cast<uint8_t>(address);
+        data[5] = static_cast<uint8_t>(rValues.size());
+        std::copy(rValues.begin(), rValues.end(), data.begin() + 6);
+        return Command(data);
+    }
+
+    bool LoadCalibration() {
+        const int ADDRESS = 0x16;
+        const int SIZE = 20;
+        for (int i = 0; i < 3 && !mStop; i++) {
+            if (!Write({0x17, 0x00, 0x00, 0x00, ADDRESS, 0x00, SIZE})) {
+                continue;
+            }
+            // It comes in parts of 16 bytes
+            uint8_t values[SIZE] = {};
+            int got = 0;
+            while (got < SIZE && Wait(0x21, [&] {
+                       return mSize >= 22 && (mData[3] & 0xF) == 0 && (mData[4] << 8 | mData[5]) == ADDRESS + got;
+                   })) {
+                const int num = std::min((mData[3] >> 4) + 1, SIZE - got);
+                std::memcpy(values + got, mData + 6, num);
+                got += num;
+            }
+            Calibration calibration;
+            if (got == SIZE) {
+                const bool good = ReadCalibration(values, &calibration);
+                const std::lock_guard lock(mMutex);
+                mCalibration = calibration;
+                return good;
+            }
+        }
+        return false;
+    }
+
+    // The camera, with the settings of the Wii for the middle sensitivity
+    bool StartCamera() {
+        return Command({0x13, 0x06}) && Command({0x1A, 0x06}) && WriteRegister(0xB00030, {0x01}) &&
+               WriteRegister(0xB00000, {0x02, 0x00, 0x00, 0x71, 0x01, 0x00, 0xAA, 0x00, 0x64}) &&
+               WriteRegister(0xB0001A, {0x63, 0x03}) && WriteRegister(0xB00033, {0x03}) &&
+               WriteRegister(0xB00030, {0x08});
+    }
+
+    bool Start() {
+        // An adapter such as the DolphinBar shows four remotes that may not exist.
+        // Only a real one answers
+        if (!Write({0x15, 0x00}) || !Wait(0x20, [] { return true; })) {
+            return false;
+        }
+        if (!LoadCalibration()) {
+            std::fprintf(stderr, "Wii Remote: no calibration, it uses the usual values\n");
+        }
+        if (!StartCamera()) {
+            std::fprintf(stderr, "Wii Remote: the camera does not start, use the mouse to point\n");
+        }
+        // Reports without a pause, with buttons, acceleration and camera
+        return Write({0x12, 0x04, 0x33}) && Wait(0x33, [] { return true; });
+    }
+
+    void Run() {
+        mpDevice = SDL_hid_open_path(mPath.c_str());
+        if (mpDevice != nullptr) {
+            if (Start()) {
+                mConnected = true;
+                Listen();
+                mConnected = false;
+                mMotorSent = false;
+                Write({0x11, 0x00});
+            }
+            SDL_hid_close(mpDevice);
+        }
+        mDone = true;
+    }
+
+    void Listen() {
+        uint64_t asked = SDL_GetTicksNS();
+        int lamp = -1;
+        while (!mStop) {
+            if (!Read(20)) {
+                return;
+            }
+            // After a status the remote waits for this again
+            if (mSize > 0 && mData[0] == 0x20 && !Write({0x12, 0x04, 0x33})) {
+                return;
+            }
+
+            const uint64_t now = SDL_GetTicksNS();
+            if (now - mHeard > SILENCE_MAX) {
+                return;
+            }
+            // Also asks a remote that went quiet
+            if (now - asked > (now - mHeard > 500 * MS ? 500 * MS : STATUS_INTERVAL)) {
+                asked = now;
+                if (!Write({0x15, 0x00})) {
+                    return;
+                }
+            }
+            const int player = mPlayer;
+            const bool motor = mMotor;
+            if (player != lamp || motor != mMotorSent) {
+                lamp = player;
+                mMotorSent = motor;
+                if (!Write({0x11, static_cast<uint8_t>(player >= 0 ? 0x10 << player : 0)})) {
+                    return;
+                }
+            }
+        }
+    }
+
+    const std::string mPath;
+    std::atomic<bool> mStop = false;
+    std::atomic<bool> mDone = false;
+    std::atomic<bool> mConnected = false;
+    std::atomic<bool> mMotor = false;
+    std::atomic<int> mPlayer = -1;
+
+    // Only for the thread
+    SDL_hid_device* mpDevice = nullptr;
+    uint8_t mData[64];
+    int mSize = 0;
+    bool mMotorSent = false;
+    uint64_t mHeard = 0;
+
+    std::mutex mMutex;
+    Calibration mCalibration;
+    std::deque<Report> mReports;
+    int mBattery = 0;
+    int mNum = 0;
+    Pointer mPointer;
+    AuroraWpadPointer mMouse = {};
+    uint64_t mMouseTime = 0;
+    uint64_t mBarTime = 0; // When the camera saw the sensor bar
+
+    std::thread mThread; // The last one, because it starts at once
+};
+
+/******************************************************************************
+ * All remotes
+ ******************************************************************************/
+class Finder {
+public:
+    Finder() : mThread([this] { Run(); }) {}
+
+    ~Finder() {
+        {
+            const std::lock_guard lock(mMutex);
+            mStop = true;
+        }
+        mWake.notify_all();
+        mThread.join();
+    }
+
+    std::vector<std::shared_ptr<Remote>> GetRemotes() {
+        const std::lock_guard lock(mMutex);
+        return mRemotes;
+    }
+
+private:
+    void Run() {
+        std::unique_lock lock(mMutex);
+        while (!mStop) {
+            lock.unlock();
+            std::vector<std::string> paths;
+            for (const unsigned short product : PRODUCTS) {
+                SDL_hid_device_info* pAll = SDL_hid_enumerate(VENDOR, product);
+                for (const SDL_hid_device_info* pInfo = pAll; pInfo != nullptr; pInfo = pInfo->next) {
+                    paths.emplace_back(pInfo->path);
+                }
+                SDL_hid_free_enumeration(pAll);
+            }
+
+            // Their threads end outside of the lock
+            std::vector<std::shared_ptr<Remote>> done;
+            lock.lock();
+            std::erase_if(mRemotes, [&](const std::shared_ptr<Remote>& rRemote) {
+                if (rRemote->IsDone()) {
+                    done.push_back(rRemote);
+                }
+                return rRemote->IsDone();
+            });
+            for (const std::string& rPath : paths) {
+                if (std::none_of(mRemotes.begin(), mRemotes.end(),
+                                 [&](const auto& rRemote) { return rRemote->GetPath() == rPath; })) {
+                    mRemotes.push_back(std::make_shared<Remote>(rPath));
+                }
+            }
+            lock.unlock();
+            done.clear();
+            lock.lock();
+            mWake.wait_for(lock, std::chrono::seconds(2), [this] { return mStop; });
+        }
+    }
+
+    std::mutex mMutex;
+    std::condition_variable mWake;
+    bool mStop = false;
+    std::vector<std::shared_ptr<Remote>> mRemotes;
+    std::thread mThread; // The last one, because it starts at once
+};
+
+std::unique_ptr<Finder> spFinder;
+std::array<std::shared_ptr<Remote>, REMOTE_MAX> sPlayers;
+
+// The first free place is for a new remote
+void AssignPlayers() {
+    for (int i = 0; i < REMOTE_MAX; i++) {
+        if (sPlayers[i] != nullptr && !sPlayers[i]->IsConnected()) {
+            std::fprintf(stderr, "Wii Remote %d is gone\n", i + 1);
+            sPlayers[i].reset();
+            aurora::wpad::set_channel_provider(i, nullptr);
+        }
+    }
+    for (const std::shared_ptr<Remote>& rRemote : spFinder->GetRemotes()) {
+        if (!rRemote->IsConnected() || std::find(sPlayers.begin(), sPlayers.end(), rRemote) != sPlayers.end()) {
+            continue;
+        }
+        const auto place = std::find(sPlayers.begin(), sPlayers.end(), nullptr);
+        if (place != sPlayers.end()) {
+            const int player = static_cast<int>(place - sPlayers.begin());
+            *place = rRemote;
+            rRemote->SetPlayer(player);
+            aurora::wpad::set_channel_provider(player, rRemote);
+            std::fprintf(stderr, "Wii Remote %d is connected\n", player + 1);
+        }
+    }
+}
+
+const char* GetButtonNames(unsigned int buttons, char* pText) {
+    static const struct {
+        unsigned int bit;
+        const char* pName;
+    } NAMES[] = {{0x0800, "A"},     {0x0400, "B"},    {0x0200, "1"},     {0x0100, "2"},
+                 {0x0010, "+"},     {0x1000, "-"},    {0x8000, "Home"},  {0x0008, "Up"},
+                 {0x0004, "Down"},  {0x0001, "Left"}, {0x0002, "Right"}};
+    pText[0] = '\0';
+    for (const auto& rName : NAMES) {
+        if (buttons & rName.bit) {
+            std::strcat(pText, rName.pName);
+            std::strcat(pText, " ");
+        }
+    }
+    return pText;
+}
+
+} // namespace
+
+void PortRemoteUpdate() {
+    if (spFinder == nullptr) {
+        return;
+    }
+    AssignPlayers();
+
+    if (sPlayers[0] != nullptr) {
+        static SDL_FPoint old = {-1.0f, -1.0f};
+        static uint64_t moved = 0;
+        SDL_FPoint mouse;
+        SDL_GetMouseState(&mouse.x, &mouse.y);
+        AuroraWpadPointer pointer = {};
+        if (SDL_GetMouseFocus() != nullptr) {
+            pointer = aurora::wpad::detail::map_window_pointer(mouse, aurora::window::get_window_size());
+            if (mouse.x != old.x || mouse.y != old.y) {
+                old = mouse;
+                moved = SDL_GetTicksNS();
+            }
+        }
+        sPlayers[0]->SetMouse(pointer, moved);
+    }
+}
+
+void PortRemoteStop() {
+    for (int i = 0; i < REMOTE_MAX; i++) {
+        if (sPlayers[i] != nullptr) {
+            aurora::wpad::set_channel_provider(i, nullptr);
+            sPlayers[i].reset();
+        }
+    }
+    spFinder.reset();
+}
+
+extern "C" {
+
+void PortAuroraOpenRemotes(int barBelow) {
+    Pointer::sBarBelow = barBelow != 0;
+    if (spFinder == nullptr) {
+        spFinder = std::make_unique<Finder>();
+    }
+}
+
+int PortAuroraSetMotor(int player, int on) {
+    if (player < 0 || player >= REMOTE_MAX || sPlayers[player] == nullptr) {
+        return 0;
+    }
+    sPlayers[player]->SetMotor(on != 0);
+    return 1;
+}
+
+int PortAuroraTestRemote(int seconds, int barBelow) {
+    std::printf("Looking for Wii Remotes for %d seconds. Press a button on the remote.\n", seconds);
+    PortAuroraOpenRemotes(barBelow);
+
+    bool found = false;
+    std::array<int, REMOTE_MAX> nums = {};
+    const Clock::time_point start = Clock::now();
+    for (int tick = 0; Clock::now() - start < std::chrono::seconds(seconds); tick++) {
+        SDL_Delay(5);
+        AssignPlayers();
+        for (int i = 0; i < REMOTE_MAX; i++) {
+            Report report;
+            Calibration calibration;
+            int battery;
+            int num;
+            if (sPlayers[i] == nullptr || !sPlayers[i]->GetNewest(&report, &calibration, &battery, &num)) {
+                continue;
+            }
+            // As often as Aurora asks, because the pointer counts on it
+            const aurora::wpad::ChannelSample sample = sPlayers[i]->sample(i, SDL_GetTicksNS());
+            if (!found) {
+                found = true;
+                std::printf("0 G: %d %d %d, 1 G: %d %d %d, battery %d of 200\n", calibration.zero[0],
+                            calibration.zero[1], calibration.zero[2], calibration.one[0], calibration.one[1],
+                            calibration.one[2], battery);
+                std::printf("B rumbles. On a table with the buttons up, y is -1.00 and the others are 0.\n");
+            }
+            sPlayers[i]->SetMotor((report.buttons & 0x0400) != 0);
+
+            if (tick % 50 == 0) {
+                char text[64];
+                int dots = 0;
+                for (const Dot& rDot : report.dots) {
+                    dots += rDot.valid;
+                }
+                std::printf("%d: %3d reports, x %5.2f y %5.2f z %5.2f G, %d dots, ", i + 1, num - nums[i],
+                            -sample.core.accX / UNIT, -sample.core.accZ / UNIT, sample.core.accY / UNIT, dots);
+                if (sample.pointer.valid) {
+                    std::printf("pointer %5.2f %5.2f, ", sample.pointer.x, sample.pointer.y);
+                } else {
+                    std::printf("no pointer,          ");
+                }
+                std::printf("%s\n", GetButtonNames(report.buttons, text));
+                std::fflush(stdout);
+                nums[i] = num;
+            }
+        }
+    }
+    PortRemoteStop();
+    if (!found) {
+        std::printf("No Wii Remote answered.\n");
+    }
+    return found;
+}
+
+} // extern "C"

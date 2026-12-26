@@ -1,3 +1,4 @@
+#include <port/PortAurora.h>
 #include <port/PortInterrupt.h>
 
 #include <revolution/ESP.h>
@@ -59,6 +60,7 @@ extern "C" {
 // Aurora's own functions, see tools/aurora_build.py
 void AuroraKPADEnableDPD(s32 chan);
 void AuroraKPADDisableDPD(s32 chan);
+void AuroraWPADControlMotor(s32 chan, u32 command);
 
 /******************************************************************************
  * WPAD
@@ -101,6 +103,14 @@ BOOL WPADStartClearDevice(void) {
 void WPADGetAddress(s32 chan, BD_ADDR_PTR pAddr) {
     const u8 address[6] = {0x02, 0, 0, 0, 0, u8(chan + 1)};
     std::memcpy(pAddr, address, 6);
+}
+
+// Aurora only knows the motors of gamepads
+void WPADControlMotor(s32 chan, u32 command) {
+    const BOOL on = command != WPAD_MOTOR_STOP && WPADIsMotorEnabled();
+    if (!PortAuroraSetMotor(chan, on)) {
+        AuroraWPADControlMotor(chan, command);
+    }
 }
 
 BOOL WPADSetSensorBarPower(BOOL) {

@@ -2,13 +2,13 @@
 
 Written by `tools/sdk_list.py`. Do not edit it by hand.
 
-The linker asks for 195 functions and variables of the SDK when it links the whole source. The number behind a name says how many files use it. Names in bold are used by Bowling or `RPUtility` directly: 16 of them.
+The linker asks for 194 functions and variables of the SDK when it links the whole source. The number behind a name says how many files use it. Names in bold are used by Bowling or `RPUtility` directly: 16 of them.
 
 | Library | Names |
 | --- | --- |
 | GX | 131 |
 | OS | 18 |
-| WPAD | 18 |
+| WPAD | 17 |
 | MTX | 13 |
 | KPAD | 8 |
 | DVD | 6 |
@@ -172,7 +172,6 @@ The linker asks for 195 functions and variables of the SDK when it links the who
 ## WPAD
 
 - `WPADCanSendStreamData` 2
-- `WPADControlMotor` 4
 - `WPADControlSpeaker` 3
 - `WPADDisconnect` 1
 - `WPADEnableMotor` 1
@@ -181,7 +180,7 @@ The linker asks for 195 functions and variables of the SDK when it links the who
 - `WPADGetSpeakerVolume` 2
 - `WPADGetWorkMemorySize` 1
 - `WPADIsDpdEnabled` 1
-- `WPADIsMotorEnabled` 1
+- `WPADIsMotorEnabled` 2
 - `WPADIsSpeakerEnabled` 3
 - `WPADProbe` 6
 - `WPADRegisterAllocator` 1
