@@ -1,3 +1,5 @@
+#include <port/PortAurora.h>
+
 #include <egg/gfxe.h>
 #include <egg/gfxe/eggLightManager.h>
 #include <egg/gfxe/eggLightObject.h>
@@ -156,12 +158,14 @@ void LightTextureManager::drawAndCaptureTexture(LightManager* /* pManager */,
         return;
     }
 
-    // Use the lines of the frame buffer below the visible picture
+    // The Wii uses the lines of the frame buffer below the visible picture.
+    // Aurora has none, so a buffer of the same size takes their place
     if (mFlags & cFlag_6) {
         x = 0.0f;
-        y = StateGX::getEfbHeight();
+        y = 0.0f;
         width = StateGX::getEfbWidth();
         height = 528 - StateGX::getEfbHeight();
+        GXCreateFrameBuffer(width, height);
     }
 
     mDrawFlags |= viewFlag;
@@ -199,6 +203,10 @@ void LightTextureManager::drawAndCaptureTexture(LightManager* /* pManager */,
     if (setPixelFormat) {
         StateGX::setPixelFormatGX(StateGX::getDefaultPixelFormat(),
                                   StateGX::getDefaultZFmt16());
+    }
+
+    if (mFlags & cFlag_6) {
+        GXRestoreFrameBuffer();
     }
 
     if (!(mFlags & cFlag_6)) {

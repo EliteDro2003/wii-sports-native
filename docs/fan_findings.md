@@ -39,6 +39,7 @@ Things in Wii Sports that a player was never meant to see, or would not notice: 
 | Boxers have states that they never reach: "tired" with hanging arms, and a block with both arms crossed | [RPBoxBoxer.h](../include/Pack/RPSports/RPBoxScene/RPBoxBoxer.h) | Code |
 | One of the Baseball training games creates a result screen and never shows it | [RPBsbSequenceUchiwake.h](../include/Pack/RPSports/RPBsbScene/RPBsbSequenceUchiwake.h) | Code |
 | Baseball training counts a best distance and a longest series, and shows neither | RPBsbSequenceHomerun.h, RPBsbSequenceRenzoku.h | Code |
+| **Under the picture there is a hidden strip where the game paints the light for the Miis.** It draws small shaded balls there and reads the light of faces, clothes and hands from them. The TV never shows these lines | [eggLightTextureManager.cpp](../src/egg/gfxe/eggLightTextureManager.cpp) | Seen, in a test of the native version |
 | Tennis has a text above two player icons that never appears | [RPTnsLytText.h](../include/Pack/RPSports/RPTnsScene/RPTnsLytText.h) | Code |
 | The CPU boxers have a step out of the way that they never use | [RPBoxCtrlCpu.cpp](../src/Pack/RPSports/RPBoxScene/RPBoxCtrlCpu.cpp) | Code |
 

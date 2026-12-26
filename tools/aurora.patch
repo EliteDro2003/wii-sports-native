@@ -1,0 +1,139 @@
+diff --git a/lib/dolphin/gx/GXManage.cpp b/lib/dolphin/gx/GXManage.cpp
+index 895ba49..d5e2d57 100644
+--- a/lib/dolphin/gx/GXManage.cpp
++++ b/lib/dolphin/gx/GXManage.cpp
+@@ -472,7 +472,8 @@ void __GXSetSUTexRegs() {
+     } else {
+       coord = GET_REG_FIELD(*ptref, 3, 3);
+     }
+-    if (tmap != 0xFF && !(__gx->tcsManEnab & (1 << coord))) {
++    // A stage without a coordinate must not change the size for coordinate 0, an indirect stage may use it
++    if (tmap != 0xFF && !(__gx->tcsManEnab & (1 << coord)) && (__gx->tevTcEnab & (1 << i))) {
+       __SetSURegs(tmap, coord);
+     }
+   }
+diff --git a/lib/dolphin/gx/GXTev.cpp b/lib/dolphin/gx/GXTev.cpp
+index 5b88284..d304819 100644
+--- a/lib/dolphin/gx/GXTev.cpp
++++ b/lib/dolphin/gx/GXTev.cpp
+@@ -150,6 +150,7 @@ void GXSetTevOrder(GXTevStageID id, GXTexCoordID tcid, GXTexMapID tmid, GXChanne
+   tmap = (tmap >= GX_MAX_TEXMAP) ? GX_TEXMAP0 : tmap;
+   u32 tcoord = (tcid >= GX_MAX_TEXCOORD) ? GX_TEXCOORD0 : tcid;
+   u32 chanHw = (cid == GX_COLOR_NULL) ? 7 : c2r[cid];
++  __gx->tevTcEnab = (__gx->tevTcEnab & ~(1u << id)) | (tcid < GX_MAX_TEXCOORD ? 1u << id : 0);
+ 
+   if (id & 1) {
+     SET_REG_FIELD(0, *ptref, 3, 12, tmap);
+diff --git a/lib/dolphin/gx/__gx.h b/lib/dolphin/gx/__gx.h
+index 736d314..ea92b69 100644
+--- a/lib/dolphin/gx/__gx.h
++++ b/lib/dolphin/gx/__gx.h
+@@ -107,6 +107,7 @@ struct __GXData_struct {
+ 
+   u32 suTs0[8];     // SU texture S0 registers
+   u32 suTs1[8];     // SU texture S1 registers
++  u32 tevTcEnab;    // bitmask: stage has a texture coordinate
+   u8 tcsManEnab;    // bitmask: manual tex coord scale enabled per coord
+   u32 suScis0;      // scissor top-left
+   u32 suScis1;      // scissor bottom-right
+diff --git a/lib/gx/gx.hpp b/lib/gx/gx.hpp
+index 257f127..14b1693 100644
+--- a/lib/gx/gx.hpp
++++ b/lib/gx/gx.hpp
+@@ -534,6 +534,7 @@ struct ShaderInfo {
+   std::bitset<MaxColorChannels / 2> sampledColorChannels;
+   std::bitset<MaxTevRegs> loadsTevReg;
+   std::bitset<MaxTevRegs> writesTevReg;
++  std::bitset<MaxTevRegs> writesTevAlpha; // A color pass leaves the alpha of its register as it was
+   std::bitset<MaxPTTexMtx> usesPTTexMtx;
+   std::bitset<MaxVtxAttr> indexAttr;
+   std::bitset<MaxIndStages> usedIndStages;
+diff --git a/lib/gx/shader_info.cpp b/lib/gx/shader_info.cpp
+index bccde64..93b4bb3 100644
+--- a/lib/gx/shader_info.cpp
++++ b/lib/gx/shader_info.cpp
+@@ -43,29 +43,45 @@ Vec4<float> texture_size_bias(const gfx::TextureBind& tex) {
+ void color_arg_reg_info(GXTevColorArg arg, const TevStage& stage, ShaderInfo& info) {
+   switch (arg) {
+   case GX_CC_CPREV:
+-  case GX_CC_APREV:
+     if (!info.writesTevReg.test(GX_TEVPREV)) {
+       info.loadsTevReg.set(GX_TEVPREV);
+     }
+     break;
++  case GX_CC_APREV:
++    if (!info.writesTevAlpha.test(GX_TEVPREV)) {
++      info.loadsTevReg.set(GX_TEVPREV);
++    }
++    break;
+   case GX_CC_C0:
+-  case GX_CC_A0:
+     if (!info.writesTevReg.test(GX_TEVREG0)) {
+       info.loadsTevReg.set(GX_TEVREG0);
+     }
+     break;
++  case GX_CC_A0:
++    if (!info.writesTevAlpha.test(GX_TEVREG0)) {
++      info.loadsTevReg.set(GX_TEVREG0);
++    }
++    break;
+   case GX_CC_C1:
+-  case GX_CC_A1:
+     if (!info.writesTevReg.test(GX_TEVREG1)) {
+       info.loadsTevReg.set(GX_TEVREG1);
+     }
+     break;
++  case GX_CC_A1:
++    if (!info.writesTevAlpha.test(GX_TEVREG1)) {
++      info.loadsTevReg.set(GX_TEVREG1);
++    }
++    break;
+   case GX_CC_C2:
+-  case GX_CC_A2:
+     if (!info.writesTevReg.test(GX_TEVREG2)) {
+       info.loadsTevReg.set(GX_TEVREG2);
+     }
+     break;
++  case GX_CC_A2:
++    if (!info.writesTevAlpha.test(GX_TEVREG2)) {
++      info.loadsTevReg.set(GX_TEVREG2);
++    }
++    break;
+   case GX_CC_TEXC:
+   case GX_CC_TEXA:
+     if (stage.texMapId != GX_TEXMAP_NULL) {
+@@ -123,22 +139,22 @@ void color_arg_reg_info(GXTevColorArg arg, const TevStage& stage, ShaderInfo& in
+ void alpha_arg_reg_info(GXTevAlphaArg arg, const TevStage& stage, ShaderInfo& info) {
+   switch (arg) {
+   case GX_CA_APREV:
+-    if (!info.writesTevReg.test(GX_TEVPREV)) {
++    if (!info.writesTevAlpha.test(GX_TEVPREV)) {
+       info.loadsTevReg.set(GX_TEVPREV);
+     }
+     break;
+   case GX_CA_A0:
+-    if (!info.writesTevReg.test(GX_TEVREG0)) {
++    if (!info.writesTevAlpha.test(GX_TEVREG0)) {
+       info.loadsTevReg.set(GX_TEVREG0);
+     }
+     break;
+   case GX_CA_A1:
+-    if (!info.writesTevReg.test(GX_TEVREG1)) {
++    if (!info.writesTevAlpha.test(GX_TEVREG1)) {
+       info.loadsTevReg.set(GX_TEVREG1);
+     }
+     break;
+   case GX_CA_A2:
+-    if (!info.writesTevReg.test(GX_TEVREG2)) {
++    if (!info.writesTevAlpha.test(GX_TEVREG2)) {
+       info.loadsTevReg.set(GX_TEVREG2);
+     }
+     break;
+@@ -274,6 +290,7 @@ ShaderInfo build_shader_info(const ShaderConfig& config) noexcept {
+       info.loadsTevReg.set(stage.alphaOp.outReg);
+       info.writesTevReg.set(stage.alphaOp.outReg);
+     }
++    info.writesTevAlpha.set(stage.alphaOp.outReg);
+   }
+   for (int i = 0; i < config.tevStageCount; ++i) {
+     const auto& stage = config.tevStages[i];

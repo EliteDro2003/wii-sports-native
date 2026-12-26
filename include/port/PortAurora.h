@@ -51,6 +51,19 @@ PortAuroraResult PortAuroraUpdate(void);
 void PortAuroraClearBlack(void);
 
 /**
+ * @brief Draws into a new buffer from here on, instead of the picture
+ * @details These two are functions of Aurora itself. GXCopyTex copies from the
+ * buffer too. Its frame buffer ends with the picture. The one of the Wii has 528
+ * lines, and the game draws small things into the lines below the picture.
+ */
+void GXCreateFrameBuffer(unsigned int width, unsigned int height);
+
+/**
+ * @brief Goes back to the picture, with its old viewport and scissor box
+ */
+void GXRestoreFrameBuffer(void);
+
+/**
  * @brief Writes bytes to the graphics pipe, or to the display list that the
  * game records at the moment
  */

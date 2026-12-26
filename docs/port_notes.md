@@ -28,7 +28,7 @@ Two files that the source includes hold game data, so they are not in the reposi
 
 [SportsRecomp](https://github.com/Hottuck71/SportsRecomp) is a static recompilation of the same game. It is GPL-3.0: use facts from it, not code, unless this project accepts the GPL.
 
-- The game draws Mii light maps into the frame buffer lines below the 456-line picture, so the buffer must stay 640×528.
-- A TEV alpha-read bug in Aurora made Mii bodies black. EFB copies need stamps written on the CPU thread.
+- The game draws Mii light maps into the frame buffer lines below the 456-line picture, so the buffer must stay 640×528. This port draws them into a buffer of their own.
+- A TEV alpha-read bug in Aurora made Mii bodies black. It was the same here, and `tools/aurora.patch` fixes it. EFB copies need stamps written on the CPU thread.
 - The 2006 SDK's WPAD never reads a remote's own accelerometer calibration. KPAD status is 0x84 bytes.
 - The tennis swing detector (`0x8024BE00`) starts at 1.075 g along the remote. A serve toss is about 2 g out of its face.
