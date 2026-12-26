@@ -532,9 +532,25 @@ The replay cameras of the other sports use the same function. I looked for the s
 
 **Tested hidden:** a single game against the CPU, from the choice of places to "Match Point", the replays, "You lose", the skill level and "Play again". The first replay at double size, with a smooth blur. All three training games, with points, and each one opened the next. In the swings of the script, the push turns around the remote, because the game looks for that. A toss is the A Button.
 
-**Not tested:** "Best of 3" and "Best of 5", two or more players, a match that the player wins, and a real remote. Nothing was compared with a Wii. The ball is half red and half yellow. That is the texture on the disc.
+**Tested hidden later that day.** Each match ran to its results, the skill level and the next choice of places. Nothing had to be fixed.
+
+| Match | What was seen |
+| --- | --- |
+| Best of 3, one player, swings from the script | Deuce, "Break Point", a second game with the other side serving, "Match Point", lost 0 to 2 |
+| Best of 5, one player | Won 3 to 0, "You win", skill level 138 |
+| Single game, two players | The split screen, deuce several times, "Match Point", "You lose" and "You win" side by side |
+| Best of 3, three players | The split screen. The first player has both characters of a side. Won 2 to 1 by the other side |
+| Single game, four players | The split screen, a remote and a color for each player, deuce, "You win" and "You lose" side by side |
+
+- Each player needs a remote. `--two-remotes` is now `--play-remotes N`, for up to four.
+- In all but the first match, a test copy of the players hit the ball by itself and let every eighth one go. That copy is not in the repository. The serves came from the script.
+- **Not a fault of the port:** light faces are nearly white at the forehead in the small pictures of the score. The game adds a second light map (`lm_1.bti`) to the color of the skin. With the numbers from the disc, the result is the color in the picture.
+
+**Not tested:** a real remote. Nothing was compared with a Wii. The ball is half red and half yellow. That is the texture on the disc.
 
 **Checks:** 32-bit, 64-bit and Debug compile, with the same number of missing symbols as before. Nothing is missing with Aurora. Clang on `src/egg/gfxe`, 32-bit and 64-bit: only the known file `eggShadowTexture.cpp` has errors. The line-up of Baseball, which uses the same blur, still looks right.
+
+After the change of the option: the whole source compiles for 32-bit, 64-bit and Debug, with 226, 226 and 358 missing symbols as before. Nothing is missing with Aurora. Clang on `src/port`: no errors.
 
 ## Golf, 2026-12-26
 
@@ -567,7 +583,7 @@ Boxing loaded and ran at the first try. One fault was in the source.
 
 This was found in the code, before the first match ran. So nobody has seen what the fault looked like.
 
-**Boxing needs a Nunchuk.** `--play` moves one now, with three more numbers in each line. `--two-remotes` lets a second remote do the same steps, because each boxer needs one. The game checks this itself: it asks for the Nunchuk before Boxing, and wants it unplugged before Tennis. `PortRemote.cpp` reads a real Nunchuk too, see [wii_remote.md](wii_remote.md).
+**Boxing needs a Nunchuk.** `--play` moves one now, with three more numbers in each line. `--play-remotes 2` lets a second remote do the same steps, because each boxer needs one. The game checks this itself: it asks for the Nunchuk before Boxing, and wants it unplugged before Tennis. `PortRemote.cpp` reads a real Nunchuk too, see [wii_remote.md](wii_remote.md).
 
 **Tested hidden:** a match against the CPU up to the knockout, the replay and the skill level, a match of two players in the split screen up to its results, and the three training games up to theirs. The first minutes of a match also ran with `--scale 2`.
 
