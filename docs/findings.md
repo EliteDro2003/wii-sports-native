@@ -503,7 +503,18 @@ The owner opened Baseball with a real remote. It mostly worked, with two faults.
 
 **Tested hidden:** the VS screen, the explanation, the line-up at normal and double size, "Play ball", and a whole game against the CPU. The script swings and throws every two seconds. Three innings, strikes, outs, hits of the CPU, a run, the change of sides, "You lose", the skill level, and "Play again" up to the next game. No stop and no error message of Aurora.
 
-**Not tested:** a hit by the player was not seen in the pictures. No run was compared with a Wii. The three training games of Baseball and a game for two were not run. Other effects with four samples, such as the glow of bright places, still copy at the size of the window.
+**Two players and training, tested hidden later that day:** no stop and no visible fault, so no code changed.
+
+- **Two players**, one pitches while the other bats: three innings with singles, runners on the bases, fouls, a diving catch and the change of sides, up to "Tie", the scoreboard, both skill levels and the next game. In a second game with strong swings, home runs count, with their fireworks.
+- **Hitting Home Runs:** ten balls, 2 home runs of 485 and 587 feet. The result says 1,072 feet, which adds up. Weak swings with the same timing gave none.
+- **Swing Control:** all three zones, the marks of the balls, the points, and "Try again" up to the next game. The record shows there.
+- **Batting Practice:** all 30 balls, 18 hits, the counter of hits in a row, a bronze medal.
+
+A script cannot time a swing by the ball. For these runs, a test copy of `RPBsbBatter.cpp` started the swing at the right moment. It is not in the repository. The power of the swing still came from the motion of the remote. One run with the real batter reached the result of Hitting Home Runs too, without a hit.
+
+**Not a fault of the port:** in Hitting Home Runs, the camera can end up nearly inside the batter. The original places it behind the home plate, opposite to the ball (`RPBsbCamera::CalcBehind`). For a ball far to the right, a right-handed batter stands there.
+
+**Not tested:** a hit with a real remote, and a left-handed batter. No run was compared with a Wii. Other effects with four samples, such as the glow of bright places, still copy at the size of the window.
 
 **Not explained:** one run stopped in the menus, with a texture but without any texture coordinate ("unhandled tcg src 21"). It did not happen again in later runs. The shader uses zero for it now, and the stored shader of that run no longer stops the game.
 
