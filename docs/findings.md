@@ -596,3 +596,24 @@ This was found in the code, before the first match ran. So nobody has seen what 
 **Not tested:** a real Nunchuk, and a left-handed boxer. Nothing was compared with a Wii.
 
 **Checks:** 866 files compile as 32-bit and 64-bit, 226 symbols are missing without Aurora and 358 in Debug as before, and nothing is missing with it. Clang on `src/port` and `src/Pack/RPSports/RPBoxScene`: no errors in 68 files, 32-bit and 64-bit. The older tests pass. One of them plays sound in real time. It failed once while the PC was busy, and passed twice after that.
+
+## Fitness test, 2026-12-26
+
+Scripted runs with a guest Mii, hidden. Nothing had to be fixed.
+
+| What | Result |
+| --- | --- |
+| Way through the menu | Mii, hand, safety notice, A and B, the first explanation, the page with the graph |
+| A first test, played to the end | Hitting Home Runs, Returning Balls and Picking Up Spares in a random order, then the results: age 79 |
+| A test with only Boxing | Asks for the Nunchuk first. All three events run, then the results: age 58 |
+| "No" to the Nunchuk | The game picks other events and goes on with Golf. The first one, Putting, was only opened |
+| Back on the page for the Nunchuk | Asks before it quits, then goes to the main menu |
+| A second test on the same day | The button is gray, and a window says that there is one test a day |
+| Graph | One, two and three months, with 60 made-up tests and the new one in another color |
+| The wrong age (one result in ten) | 20 falls off the screen, and the true age follows |
+
+The scores were checked by hand for the Boxing test. 18 points at the bags give 405, 10 points in Dodging give 0, because its scale starts at 30, and 8 points at the mitts give 133. With the factors of the events this is age 58, as shown.
+
+The batter and the Tennis player of the first test swung by themselves. Boxing, "No", the graph and the wrong age were forced. All of this was in test copies of the program that are not in the repository.
+
+Not seen: a test of a Mii that is saved, because the port has only guests, and how the graph looks after a new start.

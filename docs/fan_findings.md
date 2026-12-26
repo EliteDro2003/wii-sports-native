@@ -36,6 +36,14 @@ Things in Wii Sports that a player was never meant to see, or would not notice: 
 
 [code_map.md](code_map.md#hidden-features) links the source file of each one.
 
+## Easy to miss
+
+| What | Where | Known from |
+| --- | --- | --- |
+| **One fitness result in ten fools you.** The screen first shows a wrong age, usually 10 to 15 years too low or too high. Then the number tips over and falls off the screen, and your true age drops into its place | [RPSportsPhysicalGraph.cpp](../src/Pack/RPSports/RPSportsCommon/RPSportsPhysicalGraph.cpp) | Seen, when forced |
+| **Dodging counts for nothing below 31 points.** In the fitness test its scale runs from 30 to 80 points. A round of 36 good and 26 bad points gave a score of 0 | [RPBoxMain.cpp](../src/Pack/RPSports/RPBoxScene/RPBoxMain.cpp) | Seen |
+| **The first fitness test always has the same three events:** Hitting Home Runs, Picking Up Spares and Returning Balls. Only their order is random. Later tests pick from the training games that you have played, but not the ones of the last test. If nothing fits, the first three come back | [RPSportsPhysicalMgr.cpp](../src/Pack/RPSports/RPSportsCommon/RPSportsPhysicalMgr.cpp) | First test seen, the rest is code |
+
 ## Never shown
 
 | What | Where | Known from |
