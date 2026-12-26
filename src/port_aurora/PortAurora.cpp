@@ -2,6 +2,7 @@
 
 #include <aurora/aurora.h>
 #include <aurora/event.h>
+#include <aurora/time.hpp>
 #include <aurora/wpad.hpp>
 #include <dolphin/gx.h>
 #include <dolphin/gx/GXAurora.h>
@@ -20,6 +21,10 @@
  * frame. So one frame is always open here: PortAuroraPresent ends it and opens
  * the next one.
  */
+
+namespace aurora::wpad::detail {
+void set_clock(uint64_t (*clock)()); // In a header that is not public
+}
 
 namespace {
 
@@ -181,6 +186,14 @@ void PortAuroraSetRemote(unsigned int buttons, float x, float y,
     if (first) {
         aurora::wpad::set_channel_provider(0, sRemote);
     }
+}
+
+void PortAuroraSetSpeed(int speed) {
+    aurora::time::set_scale(static_cast<float>(speed));
+    // The remotes use the clock of the PC otherwise
+    aurora::wpad::detail::set_clock([]() -> uint64_t {
+        return aurora::time::game_clock::now().time_since_epoch().count();
+    });
 }
 
 } // extern "C"

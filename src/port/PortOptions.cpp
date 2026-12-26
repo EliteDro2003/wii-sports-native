@@ -1,4 +1,5 @@
 #include <port/PortAurora.h>
+#include <port/PortInterrupt.h>
 #include <port/PortOptions.h>
 #include <port/PortVideo.h>
 
@@ -81,7 +82,7 @@ struct Step {
     f32 acc[3]; // What the sensor feels, in G
 };
 
-const int STEP_MAX = 1024;
+const int STEP_MAX = 8192;
 Step sSteps[STEP_MAX];
 int sStepNum;
 int sStepNext;
@@ -170,6 +171,10 @@ const char* PortOptionsRead(int argc, char** argv) {
             gPortVideoHidden = TRUE;
         } else if (std::strcmp(argv[i], "--pictures") == 0 && i + 1 < argc) {
             sInterval = static_cast<OSTime>(std::atof(argv[++i]) * OS_TIME_SPEED);
+        } else if (std::strcmp(argv[i], "--speed") == 0 && i + 1 < argc) {
+            const int speed = std::atoi(argv[++i]);
+            gPortSpeed = speed < 1 ? 1 : speed > 16 ? 16 : speed;
+            PortAuroraSetSpeed(gPortSpeed);
         } else if (std::strcmp(argv[i], "--play") == 0 && i + 1 < argc) {
             ReadSteps(argv[++i]);
         } else if (pPath == NULL) {

@@ -18,6 +18,9 @@
  *                     Without them the remote lies flat, "0 -1 0". The values
  *                     change evenly from one line to the next.
  *                     tools/bowling_steps.py writes such a file with a swing.
+ * --speed N           lets the clock of the game run N times faster, up to 16.
+ *                     The times above are those of this clock. If the PC is
+ *                     too slow for it, the game misses frames.
  *
  * @return Path of the disc image, or NULL if there is none
  */

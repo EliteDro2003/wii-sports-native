@@ -72,6 +72,14 @@ void PortAuroraPublish(void);
 void PortAuroraSetRemote(unsigned int buttons, float x, float y,
                          const float acc[3]);
 
+/**
+ * @brief Lets the clock of the game run faster, for tests
+ * @details The Wii Remotes get as many samples per second of the game as before.
+ *
+ * @param speed 1 is normal, 16 the most
+ */
+void PortAuroraSetSpeed(int speed);
+
 #ifdef __cplusplus
 }
 #endif
