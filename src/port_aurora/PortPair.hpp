@@ -20,4 +20,15 @@ enum class PortPairStep {
 void PortPairRemotes(const std::function<bool()>& isDone,
                      const std::function<void(PortPairStep step, unsigned long error)>& report);
 
+/**
+ * @brief Ends the Bluetooth connection of all Wii Remotes, which turns them off
+ * @details Windows still knows them afterwards. Works on every thread.
+ */
+void PortPairDisconnect();
+
+/**
+ * @brief Does that also on Ctrl+C, and when the player closes the terminal
+ */
+void PortPairDisconnectAtEnd();
+
 #endif

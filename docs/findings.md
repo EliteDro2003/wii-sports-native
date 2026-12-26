@@ -483,6 +483,8 @@ The game rumbles with its own pattern when a remote connects, and on the buttons
 
 The disc of Wii Sports has no sound for the screen with the strap in its lists of names.
 
+**The end of the program** turns the remotes off (`PortPairDisconnect`). Without that they stay connected to Windows. Tested with two simulated remotes: Esc in the window, the close button of the game, and Ctrl+Break. The owner's real remote was disconnected once with the same request to Windows, from a script.
+
 **Open:**
 
 - A real remote in the game: the pointer with a sensor bar, rumble, and how the swing feels with 15 ms of delay. Pairing with the red button.

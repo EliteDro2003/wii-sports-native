@@ -506,7 +506,13 @@ public:
                 PortAuroraSetMotor(i, 0);
             }
             DestroyWindow(mWindow);
+            if (!mStart) {
+                PortRemoteEnd(); // Before the wait, so that the remotes turn off at once
+            }
             pairing.join(); // Up to 4 seconds, if it searches
+            if (!mStart) {
+                PortPairDisconnect(); // One that was paired at the last moment
+            }
         }
         if (!mStart) {
             PlaySoundW(nullptr, nullptr, 0); // The last sound may go on while the game loads

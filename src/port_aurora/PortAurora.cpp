@@ -161,7 +161,7 @@ void PortAuroraStop(void) {
         return;
     }
     sStarted = false;
-    PortRemoteStop();
+    PortRemoteEnd();
 
     if (sFrame) {
         aurora_end_frame();

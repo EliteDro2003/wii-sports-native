@@ -37,4 +37,10 @@ PortRemoteState PortRemoteGet(int player);
  */
 void PortRemoteStop();
 
+/**
+ * @brief Stops, and turns the remotes off. For the end of the program
+ * @details Does nothing if this program never looked for remotes.
+ */
+void PortRemoteEnd();
+
 #endif

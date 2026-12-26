@@ -1,3 +1,4 @@
+#include "PortPair.hpp"
 #include "PortRemote.hpp"
 
 #include <port/PortAurora.h>
@@ -821,12 +822,20 @@ void PortRemoteStop() {
     spFinder.reset();
 }
 
+void PortRemoteEnd() {
+    if (spFinder != nullptr) {
+        PortRemoteStop();
+        PortPairDisconnect();
+    }
+}
+
 extern "C" {
 
 void PortAuroraOpenRemotes(int barBelow) {
     Pointer::sBarBelow = barBelow != 0;
     if (spFinder == nullptr) {
         spFinder = std::make_unique<Finder>();
+        PortPairDisconnectAtEnd();
     }
 }
 
