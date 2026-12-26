@@ -1,11 +1,59 @@
 # Wii Sports Native
 
-A planned native Windows version of **Wii Sports** (US Revision 1).
+A native Windows version of **Wii Sports** (US Revision 1), in progress.
 It builds on the matching decompilation in [wii-sports-decompilation](https://github.com/EliteDro2003/wii-sports-decompilation), which started from [doldecomp/ogws](https://github.com/doldecomp/ogws).
 
-**Status: early.** The game starts from your disc image, shows the title and the menus, and creates its save file. A test has played whole games of Bowling with one and with four players, and its three training games, a whole game of Baseball, and Tennis with its three training games. It plays the music and the sounds. A real Wii Remote works. Nobody has compared the sound with a Wii.
+**Status: playable in parts.** The game starts from your disc image, with its menus, music, sounds and save data. Bowling and Golf run in all their modes, Tennis and Baseball in some. Boxing and the fitness test are not tested yet. A real Wii Remote works.
 
-To try it, you need Visual Studio with C++, Python and a disc image of revision 1 (`RSPE01`):
+## Progress
+
+_As of 2026-12-26._
+
+### 56% seen working
+
+Each bar counts the parts of the game that ran and looked right, out of all its parts. It does not say how much work is left.
+
+| Part | Progress | | Seen |
+| --- | --- | --- | --- |
+| **All** | `██████████████░░░░░░░░░░░` | **56%** | 29 of 52 |
+| Menus and save data | `██████████████░░░░░░░░░░░` | **56%** | 5 of 9 |
+| Bowling | `█████████████████████████` | **100%** | 5 of 5 |
+| Golf | `█████████████████████████` | **100%** | 8 of 8 |
+| Tennis | `██████████████░░░░░░░░░░░` | **57%** | 4 of 7 |
+| Baseball | `█████░░░░░░░░░░░░░░░░░░░░` | **20%** | 1 of 5 |
+| Boxing | `░░░░░░░░░░░░░░░░░░░░░░░░░` | **0%** | 0 of 5 |
+| Fitness test | `░░░░░░░░░░░░░░░░░░░░░░░░░` | **0%** | 0 of 2 |
+| Sound | `███████████████████░░░░░░` | **75%** | 3 of 4 |
+| Controls | `███████████░░░░░░░░░░░░░░` | **43%** | 3 of 7 |
+
+| Part | Works | Not seen yet |
+| --- | --- | --- |
+| Menus and save data | Title, save data, main menu, choice of players and Miis, skill level | Pause menu, Home Menu, your own Miis, message board |
+| Bowling | A game alone and with four players, all three training games | - |
+| Golf | Beginner, Intermediate, Expert, all nine holes, two players, all three training games | - |
+| Tennis | A single game, all three training games | Best of 3, best of 5, several players |
+| Baseball | A game alone | Two players, all three training games |
+| Boxing | - | A match alone and with two players, all three training games |
+| Fitness test | - | The test, the graph of your results |
+| Sound | Music, effects, reverb | The speaker of the remote. The TV plays its sounds |
+| Controls | Mouse and keyboard, buttons and motion of a real Wii Remote | Pointer with a sensor bar, rumble, several real remotes, Nunchuk |
+
+What these numbers do not say:
+
+- Nothing was compared with a Wii, neither the picture nor the sound.
+- Most of it was seen in pictures of scripted tests. A person has played Bowling with a real Wii Remote and has looked into Baseball.
+- "Works" means that it ran to its end without a stop and without a visible fault. Rare cases can still fail.
+
+The code itself is further than that:
+
+| Code | Progress | | |
+| --- | --- | --- | --- |
+| Compiles, as 32-bit and 64-bit | `█████████████████████████` | **100%** | 866 of 866 files |
+| Links, as 64-bit | `█████████████████████████` | **100%** | nothing is missing |
+
+## Try it
+
+You need Visual Studio with C++, Python and a disc image of revision 1 (`RSPE01`):
 
 1. `python tools/aurora_build.py` downloads and builds [Aurora](https://github.com/encounter/aurora), the graphics library. This is needed once.
 2. `python tools/link_check.py --aurora` builds `build/64-Release/wii-sports.exe`.
@@ -15,8 +63,14 @@ The mouse is the pointer. Its left button or Space is A, its right button is B. 
 
 For a real Wii Remote, add `--remotes`. It opens a window that pairs up to four, see [Real Wii Remote](docs/wii_remote.md).
 
+## More
+
+- [What works, with the evidence](docs/findings.md)
+- [Things that fans may enjoy](docs/fan_findings.md): leftovers, hidden inputs, bugs of the original
 - [Port notes](docs/port_notes.md): what was copied, what is left to do
 - [Map of the game code](docs/code_map.md): where things are
+
+## License
 
 The copied code is [CC0](licenses/wii-sports-decompilation-CC0.txt), except the headers in `include/revolution/BTE`, which are under the [Apache License 2.0](include/revolution/BTE/MODULE_LICENSE_APACHE2).
 

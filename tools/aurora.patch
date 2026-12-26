@@ -553,3 +553,20 @@ index 33a8c99..a9c561c 100644
        total += div_ceil(static_cast<u32>(mipWidth), 4) * div_ceil(static_cast<u32>(mipHeight), 4) * 64;
        break;
      default:
+diff --git a/lib/webgpu/gpu.cpp b/lib/webgpu/gpu.cpp
+index 97f886f..06fa376 100644
+--- a/lib/webgpu/gpu.cpp
++++ b/lib/webgpu/gpu.cpp
+@@ -896,6 +896,12 @@ bool initialize(AuroraBackend auroraBackend, bool allowCpu) {
+         }
+         requiredFeatures.push_back(feature);
+       }
++#ifdef WEBGPU_DAWN
++      // The worker threads use the device at the same time. Dawn only locks it with this
++      if (feature == wgpu::FeatureName::ImplicitDeviceSynchronization) {
++        requiredFeatures.push_back(feature);
++      }
++#endif
+ #ifdef TRACY_ENABLE
+       if (feature == wgpu::FeatureName::TimestampQuery) {
+         requiredFeatures.push_back(feature);

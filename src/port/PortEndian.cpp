@@ -335,6 +335,25 @@ void PortEndianBowlingStages(void* pFile) {
     file.Words(0x28, (stages - 0x28) / 4 + count * 0x150 / 4);
 }
 
+void PortEndianMap(void* pFile) {
+    // The objects start right after the header, so this offset is small
+    const u32 objects = PortEndian::ReadWord(pFile, 0x40);
+    if (objects > 0xFFFF) {
+        return;
+    }
+    const u32 count = PortEndian::ReadHalf(pFile, 0x10);
+    PortEndian file(pFile, objects + count * 0x58);
+    file.Halves(0x8, 1);     // Flags
+    file.Halves(0x10, 3);    // Numbers of objects, paths and points
+    file.Words(0x40, 3);     // Offsets
+    for (u32 i = 0; i < count; i++) {
+        const u32 object = objects + i * 0x58;
+        file.Word(object);             // Kind. The group after it is a byte
+        file.Words(object + 0x8, 16);  // Place, size, directions and path
+        file.Halves(object + 0x48, 2); // Parameters
+    }
+}
+
 void PortEndianSmallWords(void* pData, u32 count) {
     u32* pWords = static_cast<u32*>(pData);
     for (u32 i = 0; i < count; i++) {

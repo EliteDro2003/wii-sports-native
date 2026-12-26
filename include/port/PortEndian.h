@@ -33,6 +33,7 @@ void PortEndianTextureImage(void* pFile);   // BTI
 void PortEndianModels(void* pFile);         // BRRES
 void PortEndianLights(void* pFile);         // PLIGHT, PLMAP, PBLM
 void PortEndianCollision(void* pFile);      // KCL
+void PortEndianMap(void* pFile);            // PMP, the objects of a Golf course
 void PortEndianBowlingValues(void* pFile, u32 size); // BowExcelGlobal.bin
 void PortEndianBowlingStages(void* pFile);  // BWCH
 void PortEndianSmallWords(void* pData, u32 count); // A table of small numbers
