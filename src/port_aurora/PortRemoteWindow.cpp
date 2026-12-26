@@ -561,15 +561,21 @@ private:
         }
     }
 
+    // Windows can connect a remote before it says that the pairing is done
+    bool IsPairedConnected() const {
+        return mConnectTime > mPairTime;
+    }
+
     // The sounds are files of the player, next to the program. None are needed
     void UpdateSound(bool connected, bool lost) {
         const ULONGLONG now = GetTickCount64();
         const PortPairStep step = mStep;
         const bool newStep = mStepTime != mSoundStepTime;
         mSoundStepTime = mStepTime;
+        if (newStep && step == PortPairStep::Found) {
+            mPairTime = now;
+        }
 
-        const bool waits = (step == PortPairStep::Once || step == PortPairStep::Forever) &&
-                           mConnectTime < mStepTime && now - mStepTime < 15000;
         if (connected || lost) {
             mNextLoop = now + LOOP_TIME;
         }
@@ -585,7 +591,9 @@ private:
             Play({L"Found", L"calibration_check_in"});
             mFoundTime = now;
             mNextLoop = now + LOOP_TIME;
-        } else if ((step == PortPairStep::Found || waits) && now >= mNextLoop) {
+        } else if (newStep && (step == PortPairStep::Once || step == PortPairStep::Forever) && !IsPairedConnected()) {
+            PlaySoundW(nullptr, nullptr, 0); // Paired, so the loop ends in the middle
+        } else if (step == PortPairStep::Found && !IsPairedConnected() && now >= mNextLoop) {
             Play({L"Choose 4", L"calibration_checking_loop"});
             mNextLoop = now + LOOP_TIME;
         }
@@ -739,7 +747,7 @@ private:
         const bool recentConnect = mConnectTime != 0 && now - mConnectTime < 6000;
         const bool recentLost = mLostTime != 0 && now - mLostTime < 6000;
 
-        if (step == PortPairStep::Found) {
+        if (step == PortPairStep::Found && !IsPairedConnected()) {
             *pMood = MOOD_WORK;
             return "Found a Wii Remote. Pairing... Keep holding 1 and 2.";
         }
@@ -755,7 +763,7 @@ private:
             return "Player " + std::to_string(mLostPlayer + 1) + " lost the connection.";
         }
         if ((step == PortPairStep::Once || step == PortPairStep::Forever) && stepAge < 15000 &&
-            mConnectTime < mStepTime) {
+            !IsPairedConnected()) {
             *pMood = MOOD_WORK;
             return "Paired. Waiting for the Wii Remote to connect...";
         }
@@ -1027,6 +1035,7 @@ private:
     ULONGLONG mSoundStepTime = 0;
     ULONGLONG mNextLoop = 0;
     ULONGLONG mFoundTime = 0;
+    ULONGLONG mPairTime = 0;
     std::array<ULONGLONG, PLAYER_MAX> mReadyTime = {};
 
     // From the thread that pairs
