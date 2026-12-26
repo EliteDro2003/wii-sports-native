@@ -42,6 +42,10 @@ void OnDrawDone() {
     PortInterruptPost(RunDrawDone, NULL);
 }
 
+void WaitForDrawDone(void*) {
+    AuroraGXDrawDone();
+}
+
 void RunDrawSync(void* pArg) {
     if (spDrawSyncCallback != NULL) {
         spDrawSyncCallback(
@@ -94,7 +98,7 @@ GXDrawDoneCallback GXSetDrawDoneCallback(GXDrawDoneCallback callback) {
 }
 
 void GXDrawDone(void) {
-    AuroraGXDrawDone();
+    PortInterruptWait(WaitForDrawDone, NULL);
     // The Wii calls the callback before the wait ends
     RunInterrupts();
 }

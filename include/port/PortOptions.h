@@ -22,6 +22,9 @@
  *                     The times above are those of this clock. If the PC is
  *                     too slow for it, the game misses frames. There is no
  *                     sound above 1.
+ * --scale N           draws the picture N times as large as the Wii in both
+ *                     directions. Without it, a window has the size of the
+ *                     window, and a hidden game that of the Wii
  * --sound FILE        writes the sound to a WAV file, also with the two options
  *                     that turn the sound off
  *

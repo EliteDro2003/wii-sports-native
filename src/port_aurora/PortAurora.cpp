@@ -9,9 +9,11 @@
 
 #include "gx/fifo.hpp"
 
+#include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_timer.h>
 
 #include <mutex>
+#include <string>
 
 /**
  * This file is part of aurora.dll, see tools/aurora_build.py. The game cannot
@@ -125,6 +127,14 @@ void PortAuroraStart(int hidden) {
     if (hidden) {
         config.surface.type = AURORA_SURFACE_HEADLESS;
         config.allowCpuAdapter = true;
+    }
+
+    // Shaders that are ready from the start do not stop the game later. Next to the
+    // program, like the save data
+    const char* pBase = SDL_GetBasePath();
+    const std::string cache = std::string(pBase != nullptr ? pBase : "") + "cache";
+    if (SDL_CreateDirectory(cache.c_str())) {
+        config.cachePath = cache.c_str();
     }
 
     aurora_initialize(0, nullptr, &config);

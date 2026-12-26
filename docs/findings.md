@@ -149,7 +149,7 @@ The linker finds only names. It does not find code that reads the Wii's hardware
 
 - Every `OSThread` has a thread of Windows, but only one runs at a time. The most important one that is ready runs, as on the Wii. The game shares data between threads without a lock, so it needs this.
 - Threads change only inside of the OS functions. Alarms and posted interrupts also run only there, or while all threads wait. The Wii can interrupt a thread at any place.
-- A thread that works long without an OS call therefore delays the sound thread. This has not been measured with the game.
+- A thread that works long without an OS call therefore delays the sound thread. Waiting for Aurora was such a case, see [Gaps in the sound](#gaps-in-the-sound-and-eyes-of-the-miis-2026-12-25).
 - Five loops waited for an interrupt without an OS call: `SoundSystem` (two), `GraphicsFifo`, `db_mapFile.cpp` and `RFLWaitAsync`. They call `OSYieldThread` now. The search went through the loops with an empty body and the ones that ask for a status.
 - `OSThread::val`, the result of a thread, was a `u32`. It is a `void*` now.
 
@@ -363,7 +363,7 @@ A scripted game of ten frames went through with the new code and into a second g
 
 ## Sound, 2026-12-25
 
-The game plays its music, its sounds and the reverb. Only programs have checked this. Nobody has listened to it yet, and nothing was compared with a Wii.
+The game plays its music, its sounds and the reverb. The owner has listened to it once, see the next section. Nothing was compared with a Wii.
 
 | File | What it does |
 | --- | --- |
@@ -397,6 +397,34 @@ The game plays its music, its sounds and the reverb. Only programs have checked 
 
 **Open:**
 
-- Listen to it, and compare it with a Wii.
+- Compare it with a Wii.
 - Only Bowling and the menus were tried. The other sports were not.
 - Surround sound and changing the device while the game runs were not tried with the game.
+
+## Gaps in the sound and eyes of the Miis, 2026-12-25
+
+The owner played the game and reported three things: a crack when the intro starts, short stops of game and sound in Bowling, above all at the pins, and Miis with dots in the eyes and jagged parts behind the head.
+
+**Gaps in the sound.** Aurora makes a shader when the game first needs it. That takes from a few milliseconds up to about a second, and the game waited for it. The game makes its sound 3 ms at a time, with alarms that only run between OS calls. The output has 40 ms in store, so each longer wait was a gap. After a while all shaders were in the cache, and the gaps were gone.
+
+| Change | File |
+| --- | --- |
+| `PortInterruptWait` runs a function that waits. Alarms and more important threads of the game go on in the meantime | `PortThread.cpp` |
+| Showing the picture and `GXDrawDone` use it | `PortVideo.cpp`, `PortGraphics.cpp` |
+| The command buffer of Aurora starts with 4 MB. With 64 KB it had to grow in Bowling, and growing waits for the drawing thread | `tools/aurora.patch` |
+| The shader cache is in the folder `cache` next to the program. It was in the user's `AppData` folder | `PortAurora.cpp` |
+
+Measured in real time from the start to the first throws, hidden, with an empty shader cache: 10 gaps before, 1 with the first two changes, and none with all of them, in two runs at the same time. The crack at the start was such a gap: the recorded sound has no click there. The picture can still stop for a moment at a new shader.
+
+**Eyes.** `RFLiMakeTexture` draws eyes, mouth and other parts into the face, and then frees their pictures. On the Wii the chip has read them by then. Aurora reads them later, on its own thread, and found other data. A `GXDrawDone` before the memory is freed fixes it. The noise showed in a run with `--scale 2` before the change, and in none of three runs after it, with about 40 Miis each.
+
+**Hair of Guest A.** The jagged edge behind the head is the hairstyle. Drawn directly from the disc's data, without Aurora, the head has the same outline. In all six guest hairstyles, the surfaces fit their normals (96 to 100 percent), and the models are closed or nearly closed.
+
+**`--scale N`** draws with N times the lines and columns of the Wii. Do not use it together with `--speed 3` for a script: the game got too slow, and the buttons of the script came at the wrong time.
+
+**Checks:** 866 files compile as 32-bit and 64-bit, and nothing is missing with Aurora. Without Aurora, 220 symbols are missing, one more than before: `VISetFrameBufferScale`, which is part of `aurora.dll`. The Debug build compiles. Clang: only the known files have errors. The test for threads has new checks for `PortInterruptWait` (about 6,400 in all, 0 failed), and the older tests pass. A whole scripted game at three times the speed ran through: ten frames, skill level 145, then back to the menu.
+
+**Open:**
+
+- The owner has to listen again.
+- The light on the hair was not compared with a Wii.

@@ -19,6 +19,9 @@
 // interrupts. So every OSThread has a thread of Windows, but only one of them
 // runs at a time, and all others wait for their event.
 //
+// While a thread waits for the graphics card, a thread of the port keeps its place, so
+// that alarms still come in time. See PortInterruptWait.
+//
 // Difference from the Wii: threads change only inside of the functions below.
 // Alarms and other interrupts also run only there, or while all threads wait. A
 // loop that waits for an interrupt has to call OSYieldThread.
@@ -75,6 +78,13 @@ Post* spFirstPost;
 Post* spLastPost;
 HANDLE sPostEvent;
 std::atomic<bool> sHasPost;
+
+// Keeps the place of the thread that is in PortInterruptWait
+OSThread sKeeper;
+OSThreadQueue sKeeperQueue;
+u32 sKeeperStack[4]; // Only for the mark at its end
+OSThread* spOutside;
+OSThreadQueue sOutsideQueue;
 
 void Fail(const char* pMsg) {
     std::fprintf(stderr, "PortThread: %s\n", pMsg);
@@ -514,6 +524,32 @@ void EndThread(OSThread* pThread) {
     WakeAll(&pThread->joinQueue);
 }
 
+/******************************************************************************
+ * Waiting for something outside
+ ******************************************************************************/
+void ComeBack(void*) {
+    spOutside = NULL;
+    WakeAll(&sOutsideQueue);
+}
+
+void* KeeperMain(void*) {
+    sInterruptsEnabled = false;
+    for (;;) {
+        if (spOutside == NULL) {
+            SleepOn(&sKeeperQueue);
+        } else if (IsInterruptDue()) {
+            // The interrupt sees the thread that it would have interrupted. It can
+            // own a mutex, for example
+            spCurrent = spOutside;
+            RunInterrupts();
+            spCurrent = &sKeeper;
+            Reschedule();
+        } else {
+            WaitForInterrupt();
+        }
+    }
+}
+
 unsigned __stdcall ThreadMain(void* pArg) {
     Host* pSelf = static_cast<Host*>(pArg);
     tpSelf = pSelf;
@@ -550,6 +586,46 @@ void PortInterruptPost(PortInterruptFunc pFunc, void* pArg) {
         SetEvent(sPostEvent);
     }
     ReleaseSRWLockExclusive(&sPostLock);
+}
+
+void PortInterruptWait(PortInterruptFunc pFunc, void* pArg) {
+    Enter();
+    if (!sInterruptsEnabled || sInHandler || sSchedulerLock > 0 ||
+        spOutside != NULL) {
+        pFunc(pArg);
+        return;
+    }
+
+    if (sKeeper.state == 0 &&
+        !OSCreateThread(&sKeeper, KeeperMain, NULL,
+                        sKeeperStack + ARRAY_SIZE(sKeeperStack),
+                        sizeof(sKeeperStack), OS_PRIORITY_MAX,
+                        OS_THREAD_DETACHED)) {
+        Fail("cannot create a thread");
+    }
+
+    sInterruptsEnabled = false;
+    Host* pSelf = tpSelf;
+    spOutside = spCurrent;
+    spOutside->state = OS_THREAD_STATE_SLEEPING;
+    Enqueue(&sOutsideQueue, spOutside);
+
+    // Less important threads have to wait, as if this one was still running
+    sKeeper.priority = spOutside->priority;
+    sKeeper.base = spOutside->priority;
+    sKeeper.suspend = 0;
+    sKeeper.state = OS_THREAD_STATE_RUNNING;
+    Dequeue(&sKeeper);
+    Host* pKeeper = FindHost(&sKeeper);
+    SetCurrent(&sKeeper);
+    SetEvent(pKeeper->event);
+
+    // From here on, the variables above belong to other threads
+    pFunc(pArg);
+
+    PortInterruptPost(ComeBack, NULL);
+    WaitForTurn(pSelf);
+    EnableInterrupts();
 }
 
 /******************************************************************************
