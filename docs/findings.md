@@ -220,7 +220,7 @@ The older tests for threads, platform parts, effects, materials and sound classe
 | Strap screen, title screen | Shown, with the moving background |
 | "Create a save file for Wii Sports?" | Yes creates `RPSports.dat` and `banner.bin`. The next start loads the file and does not ask again |
 | Main menu, number of players, choice of Mii, hand, safety notice | Shown, with text, pointer and buttons |
-| Faces of the Miis | **White.** Not looked into |
+| Faces of the Miis | They were white. Fixed, see "The colors of the Miis" |
 | Bowling | Crashed while it loaded. Fixed, see the next section |
 | The other sports, training, fitness | Not tried. For Boxing and Tennis only the number of players was opened |
 
@@ -260,7 +260,7 @@ Bowling with one guest Mii loads and shows the lane. One hidden run stood at "St
 | --- | --- |
 | Lane, pins, ball racks, seats, people in the background, reflections, shadows | Shown |
 | Score sheet, pin display, aiming line, help texts | Shown |
-| Miis in the scene | **Much too dark.** Clothes and skin are nearly black. Not looked into |
+| Miis in the scene | They were much too dark. Fixed, see "The colors of the Miis" |
 | Throwing a ball | Works since the next section |
 | Two to four players, Pro balls, the three training games | Not tried |
 
@@ -330,3 +330,33 @@ A step for `--play` can have three more numbers now: the acceleration that the r
 - A strike or a spare in the last frame, which gives a third ball. The perfect game. "Play again".
 - The save file was not looked at after a game. Guests have no records.
 - The steps go by the clock and not by what the game shows. A long replay can swallow a swing, so the script has four throws more than a game needs.
+
+## The colors of the Miis, 2026-12-25
+
+The faces were white in the menus, and in Bowling the clothes and the skin were nearly black. Both came from the same light. The game does not light a Mii with the lights of the scene directly. It draws two small pictures of a shaded ball first, the light maps, and looks up the light in them.
+
+There were four faults, two in Aurora and two in our source:
+
+| Where | What was wrong | What it looked like |
+| --- | --- | --- |
+| Light maps (`eggLightTextureManager.cpp`) | The game draws them below the picture, in lines 456 to 528 of the Wii's frame buffer. The one of Aurora ends with the picture. They are drawn into a separate buffer now | No usable light map |
+| `GXSetTevOrder` in Aurora | A TEV stage without a texture coordinate still changed the texture size of coordinate 0. The light maps use that one to bend the picture of the ball | Wrong patterns in the light maps |
+| TEV registers in Aurora | A stage that wrote only the color of a register counted as writing its alpha too. The alpha that the game had set was lost, and it holds the strength of the light | Black bodies and hands |
+| `RFLSetCoordinate` (`RFL_Model.c`) | It took the axes apart in the byte order of the Wii, and one byte was never set. On the PC, that byte decided the shape of the head | Heads that were flat or turned inside out, different in each run |
+
+The fixes for Aurora are in `tools/aurora.patch`, see [aurora.md](aurora.md).
+
+| Tested | Result |
+| --- | --- |
+| Six guest Miis in the menu | Right colors, faces and hair in four runs out of four. Before the last fix, it was right only now and then |
+| The player and the people in the background of Bowling | Skin, clothes, hands and shoes have their colors |
+
+A scripted game of ten frames went through with the new code and into a second game, without a crash.
+
+**Checks:** 855 files compile as 32-bit and 64-bit, and nothing is missing with Aurora. Without Aurora, 219 symbols are missing, two more than before: `GXCreateFrameBuffer` and `GXRestoreFrameBuffer`, which are functions of Aurora itself. The Debug build compiles. Clang: only the known files have errors. The older tests pass. The patch was tried on a clean copy of Aurora's source.
+
+**Open:**
+
+- The colors look right, but they were not compared with a Wii.
+- All runs were hidden, with guest Miis only. A Mii with a beard or a mirrored haircut was not looked at. One person in the background has glasses, and they look right.
+- Miis in the other sports were not looked at.

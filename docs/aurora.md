@@ -6,7 +6,7 @@ This is a comparison of source code. The headers of both sides were compiled wit
 
 ## Built and linked, 2026-12-25
 
-`python tools/aurora_build.py` downloads this commit and builds it with MSVC as 64-bit Release, with Aurora's option for the Wii (`AURORA_RVL`). It took about 3 minutes and needed no change in Aurora. Then it makes one DLL of it, `build/aurora-dll/aurora.dll`, because the game replaces `operator new`, see [findings.md](findings.md). The result is in `build/aurora-64`, outside of git. CMake downloads finished programs of Dawn, SDL3 and nod. There is no such Dawn for 32-bit, so the port runs as 64-bit when it uses Aurora.
+`python tools/aurora_build.py` downloads this commit and builds it with MSVC as 64-bit Release, with Aurora's option for the Wii (`AURORA_RVL`). It took about 3 minutes and needed no change in Aurora to build. Two fixes came later, see "Our fixes". Then it makes one DLL of it, `build/aurora-dll/aurora.dll`, because the game replaces `operator new`, see [findings.md](findings.md). The result is in `build/aurora-64`, outside of git. CMake downloads finished programs of Dawn, SDL3 and nod. There is no such Dawn for 32-bit, so the port runs as 64-bit when it uses Aurora.
 
 `python tools/link_check.py --aurora` links the whole source with it. The list is in `build/64-Release/missing_aurora.txt`.
 
@@ -35,6 +35,19 @@ Aurora gives 210 names, and all of them come from its own libraries. Nothing is 
 | Processor: BASE | 4 | Done, `PortSystem.cpp` |
 
 A small program with our headers and `PortThread.cpp` ran with the libraries. The clock of Aurora has the speed that `OS_TIME_SPEED` expects, the date is right, 20 alarms of 10 ms took 200 ms, and a `GXTexObj` gave back what was put in. No window was opened and nothing was drawn.
+
+## Our fixes
+
+`tools/aurora_build.py` applies `tools/aurora.patch` to the source of Aurora. It has two fixes, both found because the Miis had wrong colors:
+
+- `GXSetTevOrder` with `GX_TEXCOORD_NULL` changed the texture size of coordinate 0. Files: `__gx.h`, `GXTev.cpp`, `GXManage.cpp`. The SDK remembers which stages have a coordinate, and the patch does the same.
+- A TEV stage that writes only the color of a register was taken for one that writes the alpha too. Files: `gx.hpp`, `shader_info.cpp`.
+
+Neither was reported to Aurora yet.
+
+To change the patch, edit the files in `build/aurora-src`, then write `git -C build/aurora-src diff` to `tools/aurora.patch`, with LF line ends. If the source has other changes than the patch, the script puts them into `git stash` there.
+
+The frame buffer of Aurora ends with the picture. The Wii's has 528 lines, and the game draws the light maps of the Miis below the picture. `eggLightTextureManager.cpp` uses `GXCreateFrameBuffer` and `GXRestoreFrameBuffer` of Aurora for them.
 
 ## Result of the comparison
 

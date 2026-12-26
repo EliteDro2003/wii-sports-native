@@ -102,27 +102,17 @@ static const GXColor cWhite = {255, 255, 255, 255};
 void RFLSetCoordinate(RFLCoordinateType u, RFLCoordinateType f) {
     RFLCoordinateType r;
 
-    union {
-        RFLCoordinateType c;
-        u8 b[4];
-    } uu;
-    union {
-        RFLCoordinateType c;
-        u8 b[4];
-    } uf;
-    union {
-        RFLCoordinateType c;
-        u8 b[4];
-    } ur;
+    // The three axes, one byte each. The Wii code reads the bytes through a
+    // union, which only works in big-endian order.
+    const u8 ux = (u8)(u >> 24), uy = (u8)(u >> 16), uz = (u8)(u >> 8);
+    const u8 fx = (u8)(f >> 24), fy = (u8)(f >> 16), fz = (u8)(f >> 8);
 
-    uu.c = u;
-    uf.c = f;
+    // R is the cross product of U and F
+    const u8 rx = (u8)((uy * fz) - (uz * fy));
+    const u8 ry = (u8)((uz * fx) - (ux * fz));
+    const u8 rz = (u8)((ux * fy) - (uy * fx));
 
-    ur.b[0] = (uu.b[1] * uf.b[2]) - (uu.b[2] * uf.b[1]);
-    ur.b[1] = (uu.b[2] * uf.b[0]) - (uu.b[0] * uf.b[2]);
-    ur.b[2] = (uu.b[0] * uf.b[1]) - (uu.b[1] * uf.b[0]);
-
-    r = ur.c;
+    r = (RFLCoordinateType)(((u32)rx << 24) | ((u32)ry << 16) | ((u32)rz << 8));
 
     if (u & RFLCoordinateType_X) {
         coordinateData.uOff = 0; // U -> X

@@ -23,6 +23,8 @@ URL = "https://github.com/encounter/aurora.git"
 # docs/aurora.md compares this one with the game. Compare again after a change.
 COMMIT = "f77492f74b0a81895511220bafa6bdc7e8bb9734"
 SOURCE = os.path.join(ROOT, "build", "aurora-src")
+# Our fixes for Aurora. docs/aurora.md says what they do
+PATCH = os.path.join(ROOT, "tools", "aurora.patch")
 BUILD = os.path.join(ROOT, "build", "aurora-64")
 GLUE = os.path.join(ROOT, "src", "port_aurora", "PortAurora.cpp")
 
@@ -108,6 +110,17 @@ def make_dll(env):
     print(f"aurora.dll has {len(names) - len(variables)} functions and {len(variables)} variables")
 
 
+def apply_patch():
+    git = ["git", "-C", SOURCE]
+    if subprocess.run([*git, "apply", "--reverse", "--check", PATCH], capture_output=True).returncode == 0:
+        return  # Already there. The files keep their dates, so Ninja builds nothing twice
+    if subprocess.run([*git, "diff", "--quiet", "HEAD"]).returncode:
+        # An older patch, or changes made by hand. "git stash list" shows them
+        print("Aurora's source has other changes. They go to git stash")
+        subprocess.run([*git, "-c", "user.name=aurora_build", "-c", "user.email=", "stash", "-q"], check=True)
+    subprocess.run([*git, "apply", PATCH], check=True)
+
+
 def main():
     env = vs_environment(64)
 
@@ -118,6 +131,7 @@ def main():
     if head.stdout.strip() != COMMIT:
         subprocess.run(["git", "-C", SOURCE, "fetch", "-q", "--depth", "1", "origin", COMMIT], check=True)
         subprocess.run(["git", "-C", SOURCE, "-c", "advice.detachedHead=false", "checkout", "-q", COMMIT], check=True)
+    apply_patch()
 
     os.makedirs(BUILD, exist_ok=True)
     for name, args in (
