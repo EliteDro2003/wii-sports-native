@@ -156,6 +156,10 @@ void PortAuroraSetup(void) {
     AuroraSetDrawsBlocking(true);
 }
 
+void PortAuroraCopySmall(int on) {
+    AuroraSetCopyUnscaled(on != 0);
+}
+
 void PortAuroraStop(void) {
     if (!sStarted) {
         return;

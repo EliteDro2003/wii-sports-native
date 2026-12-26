@@ -38,12 +38,15 @@ A small program with our headers and `PortThread.cpp` ran with the libraries. Th
 
 ## Our fixes
 
-`tools/aurora_build.py` applies `tools/aurora.patch` to the source of Aurora. It has four changes. The first two were found because the Miis had wrong colors, the third because the sound had gaps, the fourth because Power Throws stopped:
+`tools/aurora_build.py` applies `tools/aurora.patch` to the source of Aurora. The first two changes were found because the Miis had wrong colors, the third because the sound had gaps, the fourth because Power Throws stopped, the others in Baseball:
 
 - `GXSetTevOrder` with `GX_TEXCOORD_NULL` changed the texture size of coordinate 0. Files: `__gx.h`, `GXTev.cpp`, `GXManage.cpp`. The SDK remembers which stages have a coordinate, and the patch does the same.
 - A TEV stage that writes only the color of a register was taken for one that writes the alpha too. Files: `gx.hpp`, `shader_info.cpp`.
 - The buffer for the commands of the graphics chip starts with 4 MB, not 64 KB. File: `fifo.cpp`. Growing waits for the drawing thread, and that one can be busy with a new shader for a second.
-- A stage can use a texture coordinate that nothing makes. Aurora stopped the program. The console uses coordinate 0 then, says the source of the Dolphin emulator. The material `ball_conveyer_alpha_mat` of Power Throws does this. File: `gx.cpp`.
+- A stage can use a texture coordinate that nothing makes. Aurora stopped the program. The console uses coordinate 0 then, says the source of the Dolphin emulator. The material `ball_conveyer_alpha_mat` of Power Throws does this. File: `gx.cpp`. If there are no coordinates at all, the shader uses zero. File: `shader.cpp`.
+- `GXSetZTexture` did nothing. It lets a texture set the depth of each dot. The game clears the depth of a part of the picture with it, so the VS screen of Baseball stayed black. Files: `GXTev.cpp`, `regs.cpp`, `gx.hpp`, `gx.cpp`, `shader_info.cpp`, `shader.cpp`, and `texture.cpp` and `texture_convert.cpp` for the depth formats.
+- A TEV stage can add the texture coordinate of the stage before it. Aurora skipped that coordinate if the first stage had no indirect texture of its own. The blur of Baseball then covered the whole picture. Files: `gx.hpp`, `shader_info.cpp`, `shader.cpp`.
+- New: `AuroraSetCopyUnscaled`. `GXCopyTex` then copies at the size of the Wii, also in a larger window. `PortAuroraCopySmall` calls it. Files: `GXAurora.h`, `GXAurora.cpp`, `command_processor.cpp`, `gx.hpp`, `GXFrameBuffer.cpp`, `tex_copy_conv.cpp`.
 
 None was reported to Aurora yet.
 
