@@ -9,37 +9,8 @@
 
 // NOTE: No official symbols exist for these types. Every name is a guess.
 
-/**
- * @brief View of an RPBoxPunch for the target that it hits
- * @details RPBoxPunch::ApplyHit casts the punch to this type, so the layout has
- * to be the same. The members have the names of that class. The gaps are
- * members that no target reads.
- */
-struct RPBoxPunchHit {
-    char unk0[0x28];
-    f32 mPower;            // at 0x28
-    nw4r::math::VEC3 mDir; // at 0x2C
-    char unk38[0x78 - 0x38];
-    u16 mCombo; // at 0x78
-    char unk7A[0xD0 - 0x7A];
-    f32 mDamageRate; // at 0xD0
-    char unkD4[0xE0 - 0xD4];
-    f32 mDamageBase; // at 0xE0
-    char unkE4[0xF0 - 0xE4];
-    f32 mHitPower; // at 0xF0
-    char unkF4[0x110 - 0xF4];
-    int mResult; // at 0x110, see RPBoxPunch::EResult
-    char unk114[0x118 - 0x114];
-    nw4r::math::VEC3 mPos;   // at 0x118
-    nw4r::math::VEC3 mForce; // at 0x124
-
-    /**
-     * @brief Gets the damage, see RPBoxPunch::GetDamage
-     */
-    f32 GetDamage() const {
-        return mDamageRate * (mPower * mHitPower) + mDamageBase;
-    }
-};
+// PORT: The targets of a punch read the RPBoxPunch itself. The original casts it
+// to a second struct, whose places are only right on the Wii
 
 /**
  * @brief Tells what a collider belongs to, see RPUtlCollider::mpUserData

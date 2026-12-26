@@ -172,7 +172,7 @@ public:
 
         virtual void EditWorldMtx(RPGrpModel* pModel); // at 0x14
 
-        virtual BOOL Hit(const RPBoxPunchHit* pPunch, f32 linRate, f32 angRate);
+        virtual BOOL Hit(const RPBoxPunch* pPunch, f32 linRate, f32 angRate);
         virtual void GetTarget(nw4r::math::VEC3* pOffset,
                                const nw4r::math::VEC3& rPos,
                                const nw4r::math::VEC3& rDir);

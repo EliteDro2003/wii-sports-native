@@ -82,15 +82,18 @@ void PortAuroraWrite(const void* data, unsigned int size);
 void PortAuroraPublish(void);
 
 /**
- * @brief Takes the place of the first Wii Remote, for tests
+ * @brief Takes the place of a Wii Remote, for tests
  * @details Keyboard, mouse and gamepad have no effect on it after that.
  *
+ * @param channel Wii Remote, 0 to 3
  * @param buttons WPAD_BUTTON_...
  * @param x Pointer, from -1 (left) to 1. Anything else is outside of the screen
  * @param y Pointer, from -1 (top) to 1
+ * @param acc What the sensor feels, in G
+ * @param nunchuk The same for the Nunchuk, or NULL if there is none
  */
-void PortAuroraSetRemote(unsigned int buttons, float x, float y,
-                         const float acc[3]);
+void PortAuroraSetRemote(int channel, unsigned int buttons, float x, float y,
+                         const float acc[3], const float nunchuk[3]);
 
 /**
  * @brief Looks for real Wii Remotes from now on, on threads of its own
