@@ -56,6 +56,8 @@ const uint64_t STATUS_INTERVAL = 30'000 * MS;
 
 const float UNIT = 106.0f; // 1 G in the numbers of WPAD
 const float ACC_MAX = 3.4f; // KPAD cuts off the rest
+const float NUNCHUK_UNIT = 204.0f;
+const float NUNCHUK_ACC_MAX = 2.1f;
 
 /******************************************************************************
  * Reports
@@ -71,6 +73,9 @@ struct Report {
     unsigned int buttons;
     float acc[3]; // In G, in the axes of the sensor
     std::array<Dot, 4> dots;
+    bool nunchuk; // Whether there is one. Its buttons are with the others
+    float nunchukAcc[3];
+    int stick[2]; // From -128 to 127, 0 in the middle
 };
 
 struct Calibration {
@@ -78,14 +83,17 @@ struct Calibration {
     int one[3] = {636, 636, 636};
 };
 
-// From the memory of the remote: two copies with 10 bytes
-bool ReadCalibration(const uint8_t* pData, Calibration* pResult) {
-    for (int copy = 0; copy < 2; copy++, pData += 10) {
+const Calibration NUNCHUK_USUAL = {{512, 512, 512}, {716, 716, 716}};
+
+// From the memory of the remote or the Nunchuk: two copies. The sum follows after
+// the values that it adds
+bool ReadCalibration(const uint8_t* pData, int copySize, int sumPlace, Calibration* pResult) {
+    for (int copy = 0; copy < 2; copy++, pData += copySize) {
         int sum = 0x55;
-        for (int i = 0; i < 9; i++) {
+        for (int i = 0; i < sumPlace; i++) {
             sum += pData[i];
         }
-        if ((sum & 0xFF) != pData[9]) {
+        if ((sum & 0xFF) != pData[sumPlace]) {
             continue;
         }
 
@@ -105,7 +113,23 @@ bool ReadCalibration(const uint8_t* pData, Calibration* pResult) {
     return false;
 }
 
+// x and y as the camera sends them, with 10 bits
+Dot MakeDot(bool valid, int x, int y) {
+    y = 767 - y;
+    return {valid && x != 1023 && y >= 0 && y != 767, static_cast<float>(x) / 512.0f - 1023.0f / 1024.0f,
+            static_cast<float>(y) / 512.0f - 767.0f / 1024.0f};
+}
+
+void ToG(const int raw[3], const Calibration& rCalibration, float acc[3]) {
+    for (int i = 0; i < 3; i++) {
+        acc[i] = static_cast<float>(raw[i] - rCalibration.zero[i]) /
+                 static_cast<float>(rCalibration.one[i] - rCalibration.zero[i]);
+    }
+}
+
 // Report 0x33: buttons, acceleration and four dots with 3 bytes
+// Report 0x37: buttons, acceleration, two pairs of dots with 5 bytes, 6 bytes of the
+// Nunchuk
 Report ReadReport(const uint8_t* pData, const Calibration& rCalibration, uint64_t time) {
     Report report = {};
     report.time = time;
@@ -113,21 +137,39 @@ Report ReadReport(const uint8_t* pData, const Calibration& rCalibration, uint64_
 
     const int raw[3] = {pData[3] << 2 | (pData[1] >> 5 & 3), pData[4] << 2 | (pData[2] >> 4 & 2),
                         pData[5] << 2 | (pData[2] >> 5 & 2)};
-    for (int i = 0; i < 3; i++) {
-        report.acc[i] = static_cast<float>(raw[i] - rCalibration.zero[i]) /
-                        static_cast<float>(rCalibration.one[i] - rCalibration.zero[i]);
-    }
+    ToG(raw, rCalibration, report.acc);
 
-    for (int i = 0; i < 4; i++) {
-        const uint8_t* pDot = pData + 6 + i * 3;
-        const int x = pDot[0] | (pDot[2] & 0x30) << 4;
-        const int y = 767 - (pDot[1] | (pDot[2] & 0xC0) << 2);
-        Dot& rDot = report.dots[i];
-        rDot.valid = (pDot[2] & 0xF) != 0 && x != 1023 && y >= 0 && y != 767;
-        rDot.x = static_cast<float>(x) / 512.0f - 1023.0f / 1024.0f;
-        rDot.y = static_cast<float>(y) / 512.0f - 767.0f / 1024.0f;
+    if (pData[0] == 0x33) {
+        for (int i = 0; i < 4; i++) {
+            const uint8_t* pDot = pData + 6 + i * 3;
+            report.dots[i] = MakeDot((pDot[2] & 0xF) != 0, pDot[0] | (pDot[2] & 0x30) << 4,
+                                     pDot[1] | (pDot[2] & 0xC0) << 2);
+        }
+    } else {
+        for (int i = 0; i < 2; i++) {
+            const uint8_t* pPair = pData + 6 + i * 5;
+            const int high = pPair[2];
+            report.dots[i * 2] = MakeDot(true, pPair[0] | (high & 0x30) << 4, pPair[1] | (high & 0xC0) << 2);
+            report.dots[i * 2 + 1] = MakeDot(true, pPair[3] | (high & 0x03) << 8, pPair[4] | (high & 0x0C) << 6);
+        }
     }
     return report;
+}
+
+// The 6 bytes of the Nunchuk. The buttons are 0 while they are pressed
+void ReadNunchuk(const uint8_t* pData, const Calibration& rCalibration, const int center[2], Report* pReport) {
+    // Without a Nunchuk, all of them are the same
+    if (std::all_of(pData, pData + 6, [](uint8_t value) { return value == 0xFF; })) {
+        return;
+    }
+    pReport->nunchuk = true;
+    pReport->buttons |= (~pData[5] & 3) << 13;
+    for (int i = 0; i < 2; i++) {
+        pReport->stick[i] = std::clamp(pData[i] - center[i], -128, 127);
+    }
+    const int raw[3] = {pData[2] << 2 | (pData[5] >> 2 & 3), pData[3] << 2 | (pData[5] >> 4 & 3),
+                        pData[4] << 2 | (pData[5] >> 6 & 3)};
+    ToG(raw, rCalibration, pReport->nunchukAcc);
 }
 
 /******************************************************************************
@@ -431,6 +473,22 @@ public:
         result.core.accY = raw[1];
         result.core.accZ = raw[2];
 
+        if (rOld.nunchuk) {
+            s16 nunchuk[3];
+            for (int i = 0; i < 3; i++) {
+                const float next = rNew.nunchuk ? rNew.nunchukAcc[i] : rOld.nunchukAcc[i];
+                const float value = rOld.nunchukAcc[i] + part * (next - rOld.nunchukAcc[i]);
+                nunchuk[i] = static_cast<s16>(
+                    std::lround(std::clamp(value, -NUNCHUK_ACC_MAX, NUNCHUK_ACC_MAX) * NUNCHUK_UNIT));
+            }
+            result.core.dev = WPAD_DEV_FREESTYLE;
+            result.fs.fsAccX = nunchuk[0];
+            result.fs.fsAccY = nunchuk[1];
+            result.fs.fsAccZ = nunchuk[2];
+            result.fs.fsStickX = static_cast<s8>(rOld.stick[0]);
+            result.fs.fsStickY = static_cast<s8>(rOld.stick[1]);
+        }
+
         // Aurora would mix up left and right, and does not know the roll
         result.synthesizedPointer = true;
         const float axes[3] = {-acc[0], -acc[2], acc[1]};
@@ -476,11 +534,20 @@ private:
         }
         const uint64_t now = SDL_GetTicksNS();
         mHeard = now;
-        if (mData[0] == 0x33 && mSize >= 18) {
+        if ((mData[0] == 0x33 && mSize >= 18) || (mData[0] == 0x37 && mSize >= 22)) {
             const std::lock_guard lock(mMutex);
             // Two reports at once were not made at the same time
             const uint64_t time = mReports.empty() ? now : std::max(now, mReports.back().time + MS);
-            mReports.push_back(ReadReport(mData, mCalibration, time));
+            Report report = ReadReport(mData, mCalibration, time);
+            if (mData[0] == 0x37) {
+                if (!mCentered) { // As on the Wii: where the stick is at first is the middle
+                    mCentered = true;
+                    mCenter[0] = mData[16];
+                    mCenter[1] = mData[17];
+                }
+                ReadNunchuk(mData + 16, mNunchukCalibration, mCenter, &report);
+            }
+            mReports.push_back(report);
             if (mReports.size() > 64) {
                 mReports.pop_front();
             }
@@ -488,6 +555,8 @@ private:
         } else if (mData[0] == 0x20 && mSize >= 7) {
             const std::lock_guard lock(mMutex);
             mBattery = mData[6];
+            mExtension = (mData[3] & 2) != 0;
+            mStatus = true;
         }
         return true;
     }
@@ -528,32 +597,92 @@ private:
         return Command(data);
     }
 
-    bool LoadCalibration() {
-        const int ADDRESS = 0x16;
-        const int SIZE = 20;
+    // space: 0 for the memory of the remote, 4 for the registers. The Nunchuk is there
+    bool ReadMemory(uint8_t space, int address, int size, uint8_t* pValues) {
+        const uint8_t block = space != 0 ? 0xA4 : 0x00;
         for (int i = 0; i < 3 && !mStop; i++) {
-            if (!Write({0x17, 0x00, 0x00, 0x00, ADDRESS, 0x00, SIZE})) {
+            if (!Write({0x17, space, block, static_cast<uint8_t>(address >> 8), static_cast<uint8_t>(address), 0x00,
+                        static_cast<uint8_t>(size)})) {
                 continue;
             }
             // It comes in parts of 16 bytes
-            uint8_t values[SIZE] = {};
             int got = 0;
-            while (got < SIZE && Wait(0x21, [&] {
-                       return mSize >= 22 && (mData[3] & 0xF) == 0 && (mData[4] << 8 | mData[5]) == ADDRESS + got;
-                   })) {
-                const int num = std::min((mData[3] >> 4) + 1, SIZE - got);
-                std::memcpy(values + got, mData + 6, num);
+            while (got < size &&
+                   Wait(0x21, [&] { return mSize >= 22 && (mData[4] << 8 | mData[5]) == address + got; })) {
+                if ((mData[3] & 0xF) != 0) {
+                    return false;
+                }
+                const int num = std::min((mData[3] >> 4) + 1, size - got);
+                std::memcpy(pValues + got, mData + 6, num);
                 got += num;
             }
-            Calibration calibration;
-            if (got == SIZE) {
-                const bool good = ReadCalibration(values, &calibration);
-                const std::lock_guard lock(mMutex);
-                mCalibration = calibration;
-                return good;
+            if (got == size) {
+                return true;
             }
         }
         return false;
+    }
+
+    bool LoadCalibration() {
+        uint8_t values[20] = {};
+        Calibration calibration;
+        const bool good = ReadMemory(0, 0x16, sizeof(values), values) && ReadCalibration(values, 10, 9, &calibration);
+        const std::lock_guard lock(mMutex);
+        mCalibration = calibration;
+        return good;
+    }
+
+    // Lets the Nunchuk send without a code, and finds out whether it is one
+    bool StartNunchuk() {
+        if (!WriteRegister(0xA400F0, {0x55}) || !WriteRegister(0xA400FB, {0x00})) {
+            return false;
+        }
+        const uint8_t NUNCHUK[] = {0xA4, 0x20, 0x00, 0x00}; // The two bytes before are not always 0
+        uint8_t id[6] = {};
+        if (!ReadMemory(4, 0x00FA, sizeof(id), id) || std::memcmp(id + 2, NUNCHUK, sizeof(NUNCHUK)) != 0) {
+            return false;
+        }
+        uint8_t values[32] = {};
+        Calibration calibration = NUNCHUK_USUAL;
+        if (!ReadMemory(4, 0x0020, sizeof(values), values) || !ReadCalibration(values, 16, 14, &calibration)) {
+            std::fprintf(stderr, "Nunchuk: no calibration, it uses the usual values\n");
+        }
+        const std::lock_guard lock(mMutex);
+        mNunchukCalibration = calibration;
+        mCentered = false;
+        return true;
+    }
+
+    // The Nunchuk needs a report where the camera gets fewer bytes. The camera has to
+    // know
+    bool SetCameraMode(uint8_t mode) {
+        return WriteRegister(0xB00030, {0x01}) && WriteRegister(0xB00033, {mode}) && WriteRegister(0xB00030, {0x08});
+    }
+
+    // After a status the remote sends nothing until it gets this again. The status also
+    // comes by itself when a Nunchuk goes in or out
+    bool AnswerStatus() {
+        mStatus = false;
+        const bool plugged = mExtension;
+        if (plugged && !mNunchuk) {
+            // A plug that is not all the way in yet fails at first
+            for (int i = 0; i < 3 && !mStop && mExtension && !mNunchuk; i++) {
+                mNunchuk = StartNunchuk();
+                const Clock::time_point end = Clock::now() + std::chrono::milliseconds(100);
+                while (!mNunchuk && Clock::now() < end) {
+                    if (!Read(10)) {
+                        return false;
+                    }
+                }
+            }
+            if (mNunchuk) {
+                SetCameraMode(1);
+            }
+        } else if (!plugged && mNunchuk) {
+            mNunchuk = false;
+            SetCameraMode(3);
+        }
+        return Write({0x12, 0x04, static_cast<uint8_t>(mNunchuk ? 0x37 : 0x33)});
     }
 
     // The camera, with the settings of the Wii for the middle sensitivity
@@ -577,7 +706,7 @@ private:
             std::fprintf(stderr, "Wii Remote: the camera does not start, use the mouse to point\n");
         }
         // Reports without a pause, with buttons, acceleration and camera
-        return Write({0x12, 0x04, 0x33}) && Wait(0x33, [] { return true; });
+        return AnswerStatus() && Wait(mNunchuk ? 0x37 : 0x33, [] { return true; });
     }
 
     void Run() {
@@ -602,8 +731,7 @@ private:
             if (!Read(20)) {
                 return;
             }
-            // After a status the remote waits for this again
-            if (mSize > 0 && mData[0] == 0x20 && !Write({0x12, 0x04, 0x33})) {
+            if (mStatus && !AnswerStatus()) {
                 return;
             }
 
@@ -643,9 +771,15 @@ private:
     int mSize = 0;
     bool mMotorSent = false;
     uint64_t mHeard = 0;
+    bool mStatus = false;    // Whether one came
+    bool mExtension = false; // Whether something is in the plug
+    bool mNunchuk = false;   // Whether the reports have a Nunchuk
 
     std::mutex mMutex;
     Calibration mCalibration;
+    Calibration mNunchukCalibration;
+    bool mCentered = false;
+    int mCenter[2] = {};
     std::deque<Report> mReports;
     int mBattery = 0;
     int mNum = 0;
@@ -754,7 +888,7 @@ const char* GetButtonNames(unsigned int buttons, char* pText) {
         const char* pName;
     } NAMES[] = {{0x0800, "A"},     {0x0400, "B"},    {0x0200, "1"},     {0x0100, "2"},
                  {0x0010, "+"},     {0x1000, "-"},    {0x8000, "Home"},  {0x0008, "Up"},
-                 {0x0004, "Down"},  {0x0001, "Left"}, {0x0002, "Right"}};
+                 {0x0004, "Down"},  {0x0001, "Left"}, {0x0002, "Right"}, {0x4000, "C"},     {0x2000, "Z"}};
     pText[0] = '\0';
     for (const auto& rName : NAMES) {
         if (buttons & rName.bit) {
@@ -890,6 +1024,11 @@ int PortAuroraTestRemote(int seconds, int barBelow) {
                     std::printf("no pointer,          ");
                 }
                 std::printf("%s\n", GetButtonNames(report.buttons, text));
+                if (sample.core.dev == WPAD_DEV_FREESTYLE) {
+                    std::printf("   Nunchuk:     x %5.2f y %5.2f z %5.2f G, stick %4d %4d\n",
+                                -sample.fs.fsAccX / NUNCHUK_UNIT, -sample.fs.fsAccZ / NUNCHUK_UNIT,
+                                sample.fs.fsAccY / NUNCHUK_UNIT, sample.fs.fsStickX, sample.fs.fsStickY);
+                }
                 std::fflush(stdout);
                 nums[i] = num;
             }

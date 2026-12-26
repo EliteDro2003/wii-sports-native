@@ -65,6 +65,8 @@ build\64-Release\wii-sports.exe --test-remote
 | Lay it on a table with the buttons up | y near -1.00, x and z near 0 |
 | Press each button | The name of the button. B also rumbles |
 | Point at the screen | 2 dots and a pointer. The middle is 0 0, left and up are negative |
+| Plug in a Nunchuk, and hold it level with the stick up | A second line, "Nunchuk", with y near -1.00, x and z near 0, and stick 0 0 |
+| Press C and Z, move the stick | The names C and Z. Left and down are negative |
 | Look at the number of reports | About 25 for each line. Fewer means a bad connection |
 
 The first lamp of the remote should be on.
@@ -80,6 +82,8 @@ Start the game as usual, with a window. The remote takes the place of mouse and 
 | `--bar-below` | The sensor bar is below the screen |
 | `--no-remote` | Ignore real remotes |
 
+**Boxing needs a Nunchuk for each player.** The game asks for it before Boxing, and wants it unplugged before the other sports. So far only a simulated Nunchuk was tested.
+
 Things to look at: the pointer in the menus, the swing and the release of B, spin, rumble on the buttons, and what happens when the battery is taken out.
 
 ## How it works
@@ -91,9 +95,10 @@ Things to look at: the pointer in the menus, the swing and the release of B, spi
 - The remote sends buttons, acceleration and four dots of its camera, about 100 times per second. The Wii takes 200 samples per second. So the game gets values that are 15 ms late, and those between two reports are filled in.
 - The acceleration uses the calibration in the memory of the remote. The original game never reads it and uses fixed numbers. They are used here if the remote has none.
 - The pointer is computed the way KPAD does it, with roll, with one visible end of the bar, and with gravity as a check. Aurora's own way mixes up left and right and ignores roll.
+- A Nunchuk can go in and out at any time. The remote says so by itself and then stops its reports. The program lets the Nunchuk send without its code, reads its calibration, and asks for report 0x37. That one has less room for the dots of the camera, so the camera gets another mode too. Where the stick is at first counts as its middle, as on the Wii.
 - `WPADControlMotor` goes to the real remote first, and else to Aurora.
 - The search is off with `--hidden`, `--play` and `--speed`.
 
 The facts about the reports come from the decompiled WPAD and KPAD and from public documentation. No code of an emulator was used.
 
-**Not supported:** Nunchuk, the speaker of the remote (the TV plays its sounds), the battery level in the HOME menu, and Mii data on the remote.
+**Not supported:** the Classic Controller, the speaker of the remote (the TV plays its sounds), the battery level in the HOME menu, and Mii data on the remote.

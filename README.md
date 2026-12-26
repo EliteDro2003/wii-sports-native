@@ -3,7 +3,7 @@
 A native Windows version of **Wii Sports** (US Revision 1), in progress.
 It builds on the matching decompilation in [wii-sports-decompilation](https://github.com/EliteDro2003/wii-sports-decompilation), which started from [doldecomp/ogws](https://github.com/doldecomp/ogws).
 
-**Status: playable in parts.** The game starts from your disc image, with its menus, music, sounds and save data. Bowling, Golf and Boxing run in all their modes, Tennis and Baseball in some. The fitness test is not tested yet. A real Wii Remote works, but not its Nunchuk, which Boxing needs.
+**Status: playable in parts.** The game starts from your disc image, with its menus, music, sounds and save data. Bowling, Golf and Boxing run in all their modes, Tennis and Baseball in some. The fitness test is not tested yet. A real Wii Remote works. Its Nunchuk, which Boxing needs, is ready but was not tried with a real one yet.
 
 ## Progress
 
