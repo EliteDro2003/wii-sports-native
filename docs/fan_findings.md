@@ -53,6 +53,7 @@ Things in Wii Sports that a player was never meant to see, or would not notice: 
 | What happens | Where |
 | --- | --- |
 | **Curveballs and screwballs in Baseball do not curve as much as intended.** The extra curve only starts after a time that is set to "never" | [RPBsbCtrl.cpp](../src/Pack/RPSports/RPBsbScene/RPBsbCtrl.cpp) |
+| **Baseball, Hitting Home Runs: hit a ball far to the right with a right-handed batter, and the camera flies through your Mii.** It goes behind the home plate, opposite to the ball, and nobody checks that the batter stands there. You see the back of the head and the bat from very close | [RPBsbCamera.cpp](../src/Pack/RPSports/RPBsbScene/RPBsbCamera.cpp), seen in the native version |
 | The CPU batter looks at the wrong statistics when it guesses your pitch. It nearly never expects a screwball | RPBsbCtrl.cpp |
 | Uppercuts and hooks in Boxing arrive about one frame too early, because they start with the speed of a jab | [RPBoxPunch.cpp](../src/Pack/RPSports/RPBoxScene/RPBoxPunch.cpp) |
 | Boxing: if the motion of one controller cannot be used for a moment, that hand of a left-handed player takes the tilt of the other hand | [RPBoxCtrl.cpp](../src/Pack/RPSports/RPBoxScene/RPBoxCtrl.cpp) |
