@@ -3,25 +3,25 @@
 A native Windows version of **Wii Sports** (US Revision 1), in progress.
 It builds on the matching decompilation in [wii-sports-decompilation](https://github.com/EliteDro2003/wii-sports-decompilation), which started from [doldecomp/ogws](https://github.com/doldecomp/ogws).
 
-**Status: playable in parts.** The game starts from your disc image, with its menus, music, sounds and save data. Bowling and Golf run in all their modes, Tennis and Baseball in some. Boxing and the fitness test are not tested yet. A real Wii Remote works.
+**Status: playable in parts.** The game starts from your disc image, with its menus, music, sounds and save data. Bowling, Golf and Boxing run in all their modes, Tennis and Baseball in some. The fitness test is not tested yet. A real Wii Remote works, but not its Nunchuk, which Boxing needs.
 
 ## Progress
 
 _As of 2026-12-26._
 
-### 56% seen working
+### 65% seen working
 
 Each bar counts the parts of the game that ran and looked right, out of all its parts. It does not say how much work is left.
 
 | Part | Progress | | Seen |
 | --- | --- | --- | --- |
-| **All** | `██████████████░░░░░░░░░░░` | **56%** | 29 of 52 |
+| **All** | `████████████████░░░░░░░░░` | **65%** | 34 of 52 |
 | Menus and save data | `██████████████░░░░░░░░░░░` | **56%** | 5 of 9 |
 | Bowling | `█████████████████████████` | **100%** | 5 of 5 |
 | Golf | `█████████████████████████` | **100%** | 8 of 8 |
 | Tennis | `██████████████░░░░░░░░░░░` | **57%** | 4 of 7 |
 | Baseball | `█████░░░░░░░░░░░░░░░░░░░░` | **20%** | 1 of 5 |
-| Boxing | `░░░░░░░░░░░░░░░░░░░░░░░░░` | **0%** | 0 of 5 |
+| Boxing | `█████████████████████████` | **100%** | 5 of 5 |
 | Fitness test | `░░░░░░░░░░░░░░░░░░░░░░░░░` | **0%** | 0 of 2 |
 | Sound | `███████████████████░░░░░░` | **75%** | 3 of 4 |
 | Controls | `███████████░░░░░░░░░░░░░░` | **43%** | 3 of 7 |
@@ -33,7 +33,7 @@ Each bar counts the parts of the game that ran and looked right, out of all its 
 | Golf | Beginner, Intermediate, Expert, all nine holes, two players, all three training games | - |
 | Tennis | A single game, all three training games | Best of 3, best of 5, several players |
 | Baseball | A game alone | Two players, all three training games |
-| Boxing | - | A match alone and with two players, all three training games |
+| Boxing | A match alone and with two players, all three training games. Only with a simulated Nunchuk | - |
 | Fitness test | - | The test, the graph of your results |
 | Sound | Music, effects, reverb | The speaker of the remote. The TV plays its sounds |
 | Controls | Mouse and keyboard, buttons and motion of a real Wii Remote | Pointer with a sensor bar, rumble, several real remotes, Nunchuk |
