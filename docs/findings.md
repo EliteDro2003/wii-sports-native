@@ -139,7 +139,8 @@ The linker finds only names. It does not find code that reads the Wii's hardware
 
 ## Not tried yet
 
-- Playing a whole game of a sport
+- A sport other than Bowling
+- Playing with a real Wii Remote
 - A Mii from a Wii. The database of the port has the byte order of the PC, so a `RFL_DB.dat` from a Wii cannot be read
 
 ## Threads and interrupts, 2026-12-25
@@ -295,7 +296,8 @@ A step for `--play` can have three more numbers now: the acceleration that the r
 | Straight throw (`--turn 0`) | The ball rolls straight. 9 pins fell in one run and 8 in another |
 | Throw with a push to the side (`--turn 0.4`) | The game measured a twist of 0.18 and gave the ball a spin. As the second throw it passed the pin that was left |
 | Fallen pins, sweeper, replay, "9 pins", score sheet, pin display, second throw | Shown |
-| A whole game, strikes and spares, left hand, two to four players, training games | Not tried |
+| A whole game | Works since the next section |
+| Left hand, two to four players, training games | Not tried |
 
 **Error found and fixed:** a straight ball curved into the gutter by itself. `RPSportsUtlModelRigid::CalcContact` returns early when the push is zero, and the original does not set its results then. The callers add them to the speed and the spin of the ball, so the ball got what was on the stack. The results are zero now. It only happens when the push is exactly zero. The scripted swing does that, a real remote hardly ever. What a Wii gets in this case is not known.
 
@@ -306,3 +308,25 @@ A step for `--play` can have three more numbers now: the acceleration that the r
 - The number of fallen pins was not compared with a Wii.
 - The same steps gave 9 and 8 pins. The steps go by the clock and not by the frame, so the swing is a little different in each run. This is the likely reason, but it was not proven.
 - The swing is computed. No real remote was used, and all runs were hidden.
+
+## A whole game of Bowling, 2026-12-25
+
+`tools/bowling_steps.py --game` writes the swings for ten frames. No game code had to change, and no run crashed. The pictures were looked at, one for every 6 seconds of the game.
+
+| Run | Result |
+| --- | --- |
+| Straight throws | Ten frames, 82 points, then the scorecard. The script had no more input there |
+| Aim moved with the D-pad | A spare in the second frame, counted correctly (25 after the next ball). A swing came too early, so the last ball was missing |
+| Harder throws with spin | A strike in the second frame, counted correctly (25 after two more balls). Then "Game Finished", the skill level, "Quit", and the menu for a new game |
+
+**Compared with the rules in the code:** the pins of the last run give 82 points and a skill level of 116.9. The game shows 116.
+
+**`--speed N`** runs the clock of the game faster: the screen, the alarms and the samples of the remote. At 3, this PC keeps about 60 frames per second of the game, and 48 at the lowest. At 6 it fell to 24, and swings were lost.
+
+**Checks:** 855 files compile as 32-bit and 64-bit, and nothing is missing with Aurora. Without Aurora, 217 symbols are missing, one more than before: `PortAuroraSetSpeed`, which is part of `aurora.dll`. The Debug build compiles. Clang: only the known files have errors. The older tests pass.
+
+**Open:**
+
+- A strike or a spare in the last frame, which gives a third ball. The perfect game. "Play again".
+- The save file was not looked at after a game. Guests have no records.
+- The steps go by the clock and not by what the game shows. A long replay can swallow a swing, so the script has four throws more than a game needs.

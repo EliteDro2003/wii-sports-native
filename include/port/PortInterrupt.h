@@ -21,4 +21,10 @@ typedef void (*PortInterruptFunc)(void* pArg);
  */
 void PortInterruptPost(PortInterruptFunc pFunc, void* pArg);
 
+/**
+ * @brief How many times faster than the PC the clock of the game runs, for tests
+ * @details Without this number, a wait for an alarm would take too long.
+ */
+extern int gPortSpeed;
+
 #endif

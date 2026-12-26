@@ -27,6 +27,8 @@
 // list of posted interrupts is the exception. Nothing here may use operator new,
 // because the game replaces it.
 
+int gPortSpeed = 1;
+
 namespace {
 
 // What Windows needs for an OSThread. Not part of it, because the game frees the
@@ -327,8 +329,10 @@ void WaitForInterrupt() {
         const s64 perSecond = OS_TIME_SPEED;
         const s64 seconds = ticks / perSecond;
         LARGE_INTEGER due;
-        due.QuadPart = -(seconds * 10000000 +
-                         (ticks % perSecond) * 10000000 / perSecond + 1);
+        due.QuadPart = -((seconds * 10000000 +
+                          (ticks % perSecond) * 10000000 / perSecond) /
+                             gPortSpeed +
+                         1);
 
         if (!SetWaitableTimer(sAlarmTimer, &due, 0, NULL, NULL, FALSE)) {
             Fail("cannot set the timer");
