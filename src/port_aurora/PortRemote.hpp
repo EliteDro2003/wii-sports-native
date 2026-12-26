@@ -13,6 +13,25 @@
  */
 void PortRemoteUpdate();
 
+struct PortRemoteState {
+    bool connected;
+    unsigned int buttons; // Of WPAD
+    int battery;          // Up to 200
+    bool pointer;         // Whether it sees the sensor bar
+    float x;              // On the screen, from -1 to 1
+    float y;
+};
+
+/**
+ * @brief Gives connected remotes to the players, without Aurora running
+ */
+void PortRemoteAssign();
+
+/**
+ * @brief Reads one remote. Call it often, the pointer counts on it
+ */
+PortRemoteState PortRemoteGet(int player);
+
 /**
  * @brief Stops rumble and closes all remotes
  */

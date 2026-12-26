@@ -1,3 +1,5 @@
+#include "PortPair.hpp"
+
 #include <port/PortAurora.h>
 
 #include <windows.h>
@@ -28,7 +30,6 @@ struct Request {
     // the code would wait for the pairing, and the pairing for the code
     HANDLE radio;
     BLUETOOTH_ADDRESS code;
-    bool asked;
 };
 
 HANDLE OpenRadio() {
@@ -47,8 +48,7 @@ bool IsRemote(const BLUETOOTH_DEVICE_INFO& rInfo) {
 
 // Windows calls this on a thread of its own
 BOOL CALLBACK SendCode(LPVOID pParam, PBLUETOOTH_AUTHENTICATION_CALLBACK_PARAMS pParams) {
-    Request& rRequest = *static_cast<Request*>(pParam);
-    rRequest.asked = true;
+    const Request& rRequest = *static_cast<const Request*>(pParam);
 
     BLUETOOTH_AUTHENTICATE_RESPONSE response = {};
     response.bthAddressRemote = pParams->deviceInfo.Address;
@@ -57,10 +57,7 @@ BOOL CALLBACK SendCode(LPVOID pParam, PBLUETOOTH_AUTHENTICATION_CALLBACK_PARAMS 
         std::memcpy(response.pinInfo.pin, rRequest.code.rgBytes, 6);
         response.pinInfo.pinLength = 6;
     }
-    const DWORD error = BluetoothSendAuthenticationResponseEx(rRequest.radio, &response);
-    if (error != ERROR_SUCCESS) {
-        std::printf("Windows did not take the code, error %lu\n", error);
-    }
+    BluetoothSendAuthenticationResponseEx(rRequest.radio, &response);
     return TRUE;
 }
 
@@ -98,43 +95,34 @@ bool IsSeenSince(const BLUETOOTH_DEVICE_INFO& rInfo, const FILETIME& rStart) {
     return SystemTimeToFileTime(&rInfo.stLastSeen, &seen) && CompareFileTime(&seen, &rStart) >= 0;
 }
 
-bool Pair(HANDLE radio, BLUETOOTH_DEVICE_INFO& rInfo, const BLUETOOTH_ADDRESS& rCode) {
-    Request request = {OpenRadio(), rCode, false};
+DWORD Pair(HANDLE radio, BLUETOOTH_DEVICE_INFO& rInfo, const BLUETOOTH_ADDRESS& rCode) {
+    Request request = {OpenRadio(), rCode};
     HBLUETOOTH_AUTHENTICATION_REGISTRATION registration = nullptr;
     DWORD error = BluetoothRegisterForAuthenticationEx(&rInfo, &registration, SendCode, &request);
-    if (error != ERROR_SUCCESS) {
-        CloseHandle(request.radio);
-        std::printf("Windows does not let the game answer, error %lu\n", error);
-        return false;
+    if (error == ERROR_SUCCESS) {
+        error = BluetoothAuthenticateDeviceEx(nullptr, radio, &rInfo, nullptr, MITMProtectionNotRequired);
+        BluetoothUnregisterAuthentication(registration);
     }
-    error = BluetoothAuthenticateDeviceEx(nullptr, radio, &rInfo, nullptr, MITMProtectionNotRequired);
-    BluetoothUnregisterAuthentication(registration);
     CloseHandle(request.radio);
     if (error != ERROR_SUCCESS) {
-        std::printf("Not this way, error %lu%s. Trying again, keep holding.\n", error,
-                    request.asked ? "" : ", and the remote did not ask for a code");
-        return false;
+        return error;
     }
 
     // Turns it into an input device
     const GUID service = HumanInterfaceDeviceServiceClass_UUID;
-    error = BluetoothSetServiceState(radio, &rInfo, &service, BLUETOOTH_SERVICE_ENABLE);
-    if (error != ERROR_SUCCESS) {
-        std::printf("It is paired, but Windows does not use it as an input device, error %lu\n", error);
-        return false;
-    }
-    return true;
+    return BluetoothSetServiceState(radio, &rInfo, &service, BLUETOOTH_SERVICE_ENABLE);
 }
 
 } // namespace
 
-extern "C" {
+void PortPairRemotes(const std::function<bool()>& isDone,
+                     const std::function<void(PortPairStep step, unsigned long error)>& report) {
+    using Clock = std::chrono::steady_clock;
 
-int PortAuroraPairRemote(int seconds) {
     const HANDLE radio = OpenRadio();
     if (radio == nullptr) {
-        std::printf("No Bluetooth, or it is off.\n");
-        return 0;
+        report(PortPairStep::NoBluetooth, 0);
+        return;
     }
     BLUETOOTH_RADIO_INFO host = {};
     host.dwSize = sizeof(host);
@@ -143,24 +131,22 @@ int PortAuroraPairRemote(int seconds) {
     // An entry without a code stands in the way. It could not connect again anyway
     ForRemotes(radio, false, [](const BLUETOOTH_DEVICE_INFO& rInfo) {
         if (!rInfo.fAuthenticated && !rInfo.fConnected) {
-            const DWORD error = BluetoothRemoveDevice(&rInfo.Address);
-            std::printf("Removed the old entry of a Wii Remote from Windows, result %lu\n", error);
+            BluetoothRemoveDevice(&rInfo.Address);
         }
     });
 
-    std::printf("Hold 1 and 2 on the remote now, until it says \"Paired\". Or press the red button in\n"
-                "the battery case, then it also connects by itself later. This waits up to %d seconds.\n",
-                seconds);
-    std::fflush(stdout);
-    enum { WAY_BUTTONS, WAY_RED, WAY_NUM };
-    int way = WAY_BUTTONS;
-    bool done = false;
-    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
-    while (!done && std::chrono::steady_clock::now() < end) {
+    // Windows needs a moment until a new remote counts as connected
+    BLUETOOTH_ADDRESS last = {};
+    Clock::time_point lastTime;
+
+    bool useHost = false;
+    report(PortPairStep::Search, 0);
+    while (!isDone()) {
         FILETIME start;
         GetSystemTimeAsFileTime(&start);
         ForRemotes(radio, true, [&](BLUETOOTH_DEVICE_INFO& rInfo) {
-            if (done || rInfo.fConnected) {
+            if (isDone() || rInfo.fConnected ||
+                (rInfo.Address.ullLong == last.ullLong && Clock::now() - lastTime < std::chrono::seconds(20))) {
                 return;
             }
             if (rInfo.fAuthenticated) {
@@ -168,26 +154,61 @@ int PortAuroraPairRemote(int seconds) {
                 if (IsSeenSince(rInfo, start)) {
                     BluetoothRemoveDevice(&rInfo.Address);
                 }
+                return;
+            }
+            report(PortPairStep::Found, 0);
+            const DWORD error = Pair(radio, rInfo, useHost ? host.address : rInfo.Address);
+            if (error == ERROR_SUCCESS) {
+                last = rInfo.Address;
+                lastTime = Clock::now();
+                report(useHost ? PortPairStep::Forever : PortPairStep::Once, 0);
+                useHost = false;
             } else {
-                std::printf("Found one. Pairing...\n");
-                std::fflush(stdout);
-                done = Pair(radio, rInfo, way == WAY_BUTTONS ? rInfo.Address : host.address);
-                if (!done) {
-                    way = (way + 1) % WAY_NUM;
-                }
-                std::fflush(stdout);
+                useHost = !useHost;
+                report(PortPairStep::Again, error);
             }
         });
     }
     CloseHandle(radio);
+}
+
+extern "C" {
+
+int PortAuroraPairRemote(int seconds) {
+    bool done = false;
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+    PortPairRemotes([&] { return done || std::chrono::steady_clock::now() >= end; },
+                    [&](PortPairStep step, unsigned long error) {
+                        switch (step) {
+                        case PortPairStep::NoBluetooth:
+                            std::printf("No Bluetooth, or it is off.\n");
+                            break;
+                        case PortPairStep::Search:
+                            std::printf("Hold 1 and 2 on the remote now, until it says \"Paired\". Or press the red\n"
+                                        "button in the battery case, then it also connects by itself later. This\n"
+                                        "waits up to %d seconds.\n",
+                                        seconds);
+                            break;
+                        case PortPairStep::Found:
+                            std::printf("Found one. Pairing...\n");
+                            break;
+                        case PortPairStep::Again:
+                            std::printf("Not this way, error %lu. Trying again, keep holding.\n", error);
+                            break;
+                        case PortPairStep::Once:
+                            std::printf("Paired, until the remote turns off. Next time, use --pair-remote again.\n");
+                            done = true;
+                            break;
+                        case PortPairStep::Forever:
+                            std::printf("Paired. From now on, any button connects it.\n");
+                            done = true;
+                            break;
+                        }
+                        std::fflush(stdout);
+                    });
     if (!done) {
         std::printf("No Wii Remote was paired.\n");
-    } else if (way == WAY_BUTTONS) {
-        std::printf("Paired, until the remote turns off. Next time, use --pair-remote again.\n");
-    } else {
-        std::printf("Paired. From now on, any button connects it.\n");
     }
-    std::fflush(stdout);
     return done;
 }
 

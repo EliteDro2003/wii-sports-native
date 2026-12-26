@@ -36,6 +36,9 @@ bool gPortDebugMenu;
 
 namespace {
 
+bool sRemoteWindow;
+bool sBarBelow;
+
 f32 sScale;
 OSTime sInterval;
 OSTime sNext;
@@ -172,7 +175,6 @@ void Play() {
 const char* PortOptionsRead(int argc, char** argv) {
     const char* pPath = NULL;
     bool remotes = true;
-    bool barBelow = false;
     bool test = false;
     bool pair = false;
     for (int i = 1; i < argc; i++) {
@@ -189,7 +191,9 @@ const char* PortOptionsRead(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--no-remote") == 0) {
             remotes = false;
         } else if (std::strcmp(argv[i], "--bar-below") == 0) {
-            barBelow = true;
+            sBarBelow = true;
+        } else if (std::strcmp(argv[i], "--remotes") == 0) {
+            sRemoteWindow = true;
         } else if (std::strcmp(argv[i], "--pair-remote") == 0) {
             pair = true;
         } else if (std::strcmp(argv[i], "--test-remote") == 0) {
@@ -209,11 +213,11 @@ const char* PortOptionsRead(int argc, char** argv) {
         std::_Exit(1);
     }
     if (test || (pair && pPath == NULL)) {
-        std::_Exit(PortAuroraTestRemote(60, barBelow) ? 0 : 1);
+        std::_Exit(PortAuroraTestRemote(60, sBarBelow) ? 0 : 1);
     }
     // The steps of a test take the place of a remote, and a remote cannot be faster
     if (remotes && !gPortVideoHidden && gPortSpeed == 1 && sStepNum == 0) {
-        PortAuroraOpenRemotes(barBelow);
+        PortAuroraOpenRemotes(sBarBelow);
     }
 
     // Tests do not disturb the user, and a fast clock makes more than one can hear
@@ -221,6 +225,13 @@ const char* PortOptionsRead(int argc, char** argv) {
         PortSoundOutputOpen();
     }
     return pPath;
+}
+
+void PortOptionsBeforeGame() {
+    if (sRemoteWindow && !PortAuroraRemoteWindow(gPortVideoHidden, sBarBelow)) {
+        std::fflush(NULL);
+        std::_Exit(0);
+    }
 }
 
 void PortOptionsUpdate(void) {

@@ -475,9 +475,13 @@ In all, 1,039,705 checks, 0 failed. The test programs are not in the repository.
 
 The game rumbles with its own pattern when a remote connects, and on the buttons of the menus.
 
-**Checks:** 32-bit, 64-bit and Debug compile, and nothing is missing with Aurora. Without Aurora, 224 symbols are missing, four more than before: the new functions in `aurora.dll`. Bowling alone misses 357, as before. Clang: only the known files have errors. The older tests pass.
+**Checks:** 32-bit, 64-bit and Debug compile, and nothing is missing with Aurora. Without Aurora, 225 symbols are missing, five more than before: the new functions in `aurora.dll`. Bowling alone misses 357, as before. Clang: only the known files have errors. The older tests pass.
 
 **Error found and fixed:** the first pairing hung. Windows does one thing at a time with a Bluetooth handle, and the code was sent with the handle that was still pairing. It has its own now (`PortPair.cpp`). Before that, the remote was in Windows without a code. It looked fine there, but the remote only flashed.
+
+**The window for pairing** (`--remotes`, `PortRemoteWindow.cpp`) takes its pictures and letters from the disc: the remotes from `rimoconEntry.arc` and `homeBtn_ENG.arc`, the letters from `US/Font/font.carc`. The font of the HOME menu cannot be used, because it lacks digits and many capital letters. A test ran it hidden, with programs that act like remotes and like the Bluetooth of Windows: one remote with 1 and 2, one with the red button, a lost remote, a PC without Bluetooth, "Start game" with the hand of a remote, and Esc. One picture takes 10 to 20 ms at 1280 x 720, 30 times per second. The order of the sounds was read from a list, not heard. The owner has not seen the window yet.
+
+The disc of Wii Sports has no sound for the screen with the strap in its lists of names.
 
 **Open:**
 

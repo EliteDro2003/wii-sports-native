@@ -23,6 +23,7 @@ void main(int /* argc */, char** /* argv */) {
 int main(int argc, char** argv) {
     PortCrashInitialize();
     PortDiscOpen(PortOptionsRead(argc, argv));
+    PortOptionsBeforeGame();
 #endif
     RPSysSystem::initialize();
     RPSysSystem::create();

@@ -766,6 +766,28 @@ const char* GetButtonNames(unsigned int buttons, char* pText) {
 
 } // namespace
 
+void PortRemoteAssign() {
+    if (spFinder != nullptr) {
+        AssignPlayers();
+    }
+}
+
+PortRemoteState PortRemoteGet(int player) {
+    PortRemoteState state = {};
+    Report report;
+    Calibration calibration;
+    int num;
+    if (sPlayers[player] != nullptr && sPlayers[player]->GetNewest(&report, &calibration, &state.battery, &num)) {
+        const aurora::wpad::ChannelSample sample = sPlayers[player]->sample(player, SDL_GetTicksNS());
+        state.connected = true;
+        state.buttons = report.buttons;
+        state.pointer = sample.pointer.valid && !sample.precisePointer;
+        state.x = sample.pointer.x;
+        state.y = sample.pointer.y;
+    }
+    return state;
+}
+
 void PortRemoteUpdate() {
     if (spFinder == nullptr) {
         return;
