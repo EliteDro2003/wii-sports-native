@@ -32,6 +32,8 @@ u8 AuroraReadbackGet(u64 stream, AuroraReadback* pReadback, u32 num);
 
 } // extern "C"
 
+bool gPortDebugMenu;
+
 namespace {
 
 f32 sScale;
@@ -85,7 +87,7 @@ struct Step {
     f32 acc[3]; // What the sensor feels, in G
 };
 
-const int STEP_MAX = 8192;
+const int STEP_MAX = 65536;
 Step sSteps[STEP_MAX];
 int sStepNum;
 int sStepNext;
@@ -178,6 +180,8 @@ const char* PortOptionsRead(int argc, char** argv) {
             const int speed = std::atoi(argv[++i]);
             gPortSpeed = speed < 1 ? 1 : speed > 16 ? 16 : speed;
             PortAuroraSetSpeed(gPortSpeed);
+        } else if (std::strcmp(argv[i], "--debug-menu") == 0) {
+            gPortDebugMenu = true;
         } else if (std::strcmp(argv[i], "--scale") == 0 && i + 1 < argc) {
             sScale = static_cast<f32>(std::atof(argv[++i]));
         } else if (std::strcmp(argv[i], "--play") == 0 && i + 1 < argc) {

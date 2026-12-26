@@ -29,6 +29,8 @@ public:
 #include <Pack/RPSports/RPBowScene/RPBowCamera.h>
 #include <Pack/RPSports/RPBowScene/RPBowObjManager.h>
 
+#include <port/PortOptions.h>
+
 // One frame of a player's score card
 struct RPBowScoreFrame {
     PinStatus throws[3]; // at 0x0
@@ -634,6 +636,12 @@ void RPBowScene::OnReset() {
         if (pPlayer != NULL) {
             mIsRightHand[i] = !pPlayer->GetHandPrimary();
         }
+    }
+
+    // Only a test option opens the debug menu. The original never does
+    if (gPortDebugMenu) {
+        ChangeSequence(ESequence_None);
+        return;
     }
 
     if (RPSportsStaticMem::instance() != NULL) {

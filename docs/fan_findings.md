@@ -8,8 +8,10 @@ Things in Wii Sports that a player was never meant to see, or would not notice: 
 
 | What | Where | Known from |
 | --- | --- | --- |
-| **Bowling has a complete debug menu.** It lists the normal game, all three training games, a "demo camera editor", the stage, the number of players, the hand of each player, "always a split" and "always clear / always strike". The menu is on the disc, but the game itself never opens it | [RPBowScene.cpp](../src/Pack/RPSports/RPBowScene/RPBowScene.cpp) | Code |
-| **The demo camera editor** plays the camera flights of Bowling over the pins of Power Throws, to check them. It never ends. Only the debug menu starts it | [RPBowSequenceEditor.h](../include/Pack/RPSports/RPBowScene/RPBowSequenceEditor.h) | Code |
+| **Bowling has a complete debug menu.** It lists the normal game, all three training games, a "demo camera editor", the stage, the number of players, the hand of each player, "always a split" and "always clear / always strike". The menu is on the disc, but the game itself never opens it. The native version does with `--debug-menu` | [RPBowScene.cpp](../src/Pack/RPSports/RPBowScene/RPBowScene.cpp) | Seen |
+| **The demo camera editor** plays the camera flights of Bowling over the pins of Power Throws, to check them. It never ends, and it has no buttons, so it cannot edit anything by itself. Only the debug menu starts it. In the native version its four lines of text stand in the wrong order, from bottom to top | [RPBowSequenceEditor.h](../include/Pack/RPSports/RPBowScene/RPBowSequenceEditor.h) | Seen |
+| **The debug menu can win for you.** With "always clear / always strike" every throw clears the stage of a training game, also when the ball hits a barrier | RPBowScene.cpp | Seen, in Spin Control |
+| **The debug menu was not made for an American Wii.** Its text is Japanese, and the system font of a US console has only Western letters. It probably shows wrong letters there, as the native version did at first | RPBowScene.cpp, [ut_RomFont.cpp](../src/nw4r/ut/ut_RomFont.cpp) | Code |
 | **The training stages carry the time when somebody saved them.** The file of Spin Control says "Wed Sep 06 09:33:50 2006", the one of Picking Up Spares "Wed Sep 06 09:48:23 2006", 15 minutes later. That is ten weeks before the game came out in North America | `GateChallengeData.bin` and `TrialData.bin` on the disc | Read from the disc |
 | **Working titles.** The debug menu calls Power Throws "Nagitaoshi" (mowing down), Spin Control "Gate Challenge" and Picking Up Spares "Trial" | RPBowScene.cpp | Code |
 | **Four polite players.** A debug text of Bowling greets the players with a different Japanese form of address each: "1P-san, 2P-sama, 3P-kun, 4P-chan" | [RPBowDirector.cpp](../src/Pack/RPSports/RPBowScene/RPBowDirector.cpp) | Code |
@@ -57,6 +59,8 @@ Things in Wii Sports that a player was never meant to see, or would not notice: 
 | Bowling: the push that a spinning ball gives a pin depends on where the ball is on the lane | [RPBowCollisionLane.cpp](../src/Pack/RPSports/RPBowScene/RPBowCollisionLane.cpp) |
 | Bowling: a throw without any twist at all, which a hand hardly manages, adds unset memory to the speed and spin of the ball. In the PC version it curved into the gutter until this was fixed. Not tried on a Wii | [RPUtlModelRigid.cpp](../src/Pack/RPUtility/RPUtlModelRigid.cpp) |
 | **Bowling, Baseball and Tennis ask for a chorus effect and never get it.** The effect needs about 39,000 bytes, and Wii Sports sets 1,024 aside. The game even has an error text for this ("createFxChorus FAILED!!!"), but it goes to a log that no player sees. Only the reverb is there. Wii Play would have had enough. Seen in Bowling, the other two are from the code | [RPBowScene.cpp](../src/Pack/RPSports/RPBowScene/RPBowScene.cpp), RPSndAudioMgr.cpp |
+| Power Throws: one material of the ball return asks for a second texture coordinate that it never makes. The Wii quietly takes the first one. The PC version stopped here until this was handled the same way | `ball_conveyer_alpha_mat` on the disc |
+| Bowling training: between the greeting of the player and the pins, the room is black for a moment. The game switches the room one frame before the camera | Seen in Power Throws |
 | Bowling: the error sound plays when you turn too far to the left, but not to the right | [RPBowCtrl.cpp](../src/Pack/RPSports/RPBowScene/RPBowCtrl.cpp) |
 | Bowling training: the pins on the lanes next to yours are 0.76 units beside their obstacles in every second stage | [RPBowSequenceChallenge.cpp](../src/Pack/RPSports/RPBowScene/RPBowSequenceChallenge.cpp) |
 | Even the hidden debug menu has a bug: turned down far enough, the number of the last stage never comes back | RPBowScene.cpp |
@@ -76,7 +80,7 @@ Looked up on 2026-12-25 with web searches. The Cutting Room Floor blocks automat
 
 ## Ideas to show
 
-- Open the debug menu of Bowling in the native version and take pictures of it
+- Film the debug menu of Bowling and its camera editor. Start the game with `--debug-menu` and open Bowling or one of its training games. The camera editor needs a training game
 - Play the hidden inputs, and film the pins that fall by themselves in Power Throws
 - Turn the test in Boxing around and let the audience boo
 - Look through the messages and pictures on the disc for ones that the game never uses

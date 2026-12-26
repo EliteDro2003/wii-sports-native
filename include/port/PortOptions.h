@@ -25,12 +25,19 @@
  * --scale N           draws the picture N times as large as the Wii in both
  *                     directions. Without it, a window has the size of the
  *                     window, and a hidden game that of the Wii
+ * --debug-menu        shows the debug menu of the developers when Bowling starts,
+ *                     or one of its training games. The game never opens it
+ *                     itself. The D-pad chooses a line and changes it, A starts a
+ *                     game
  * --sound FILE        writes the sound to a WAV file, also with the two options
  *                     that turn the sound off
  *
  * @return Path of the disc image, or NULL if there is none
  */
 const char* PortOptionsRead(int argc, char** argv);
+
+//! Whether Bowling starts with its debug menu, from --debug-menu
+extern bool gPortDebugMenu;
 
 /**
  * @brief Does what the options ask for, before a picture goes to the screen
