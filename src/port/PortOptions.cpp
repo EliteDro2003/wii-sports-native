@@ -174,6 +174,7 @@ const char* PortOptionsRead(int argc, char** argv) {
     bool remotes = true;
     bool barBelow = false;
     bool test = false;
+    bool pair = false;
     for (int i = 1; i < argc; i++) {
         if (std::strcmp(argv[i], "--hidden") == 0) {
             gPortVideoHidden = TRUE;
@@ -189,6 +190,8 @@ const char* PortOptionsRead(int argc, char** argv) {
             remotes = false;
         } else if (std::strcmp(argv[i], "--bar-below") == 0) {
             barBelow = true;
+        } else if (std::strcmp(argv[i], "--pair-remote") == 0) {
+            pair = true;
         } else if (std::strcmp(argv[i], "--test-remote") == 0) {
             test = true;
         } else if (std::strcmp(argv[i], "--scale") == 0 && i + 1 < argc) {
@@ -202,7 +205,10 @@ const char* PortOptionsRead(int argc, char** argv) {
         }
     }
 
-    if (test) {
+    if (pair && !PortAuroraPairRemote(60)) {
+        std::_Exit(1);
+    }
+    if (test || (pair && pPath == NULL)) {
         std::_Exit(PortAuroraTestRemote(60, barBelow) ? 0 : 1);
     }
     // The steps of a test take the place of a remote, and a remote cannot be faster
