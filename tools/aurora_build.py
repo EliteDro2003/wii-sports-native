@@ -26,10 +26,10 @@ SOURCE = os.path.join(ROOT, "build", "aurora-src")
 # Our fixes for Aurora. docs/aurora.md says what they do
 PATCH = os.path.join(ROOT, "tools", "aurora.patch")
 BUILD = os.path.join(ROOT, "build", "aurora-64")
-GLUE = os.path.join(ROOT, "src", "port_aurora", "PortAurora.cpp")
+GLUE = [os.path.join(ROOT, "src", "port_aurora", n) for n in ("PortAurora.cpp", "PortRemote.cpp")]
 
 # The port has its own versions of these. The DLL gives them out as AuroraGX...
-RENAMED = {"GXInit", "GXCopyDisp", "GXDrawDone", "GXSetDrawDoneCallback", "KPADEnableDPD", "KPADDisableDPD",
+RENAMED = {"GXInit", "GXCopyDisp", "GXDrawDone", "GXSetDrawDoneCallback", "KPADEnableDPD", "KPADDisableDPD", "WPADControlMotor",
            "DVDReadAsyncPrio", "DVDCancel", "DVDClose"}
 # The same, but Aurora's do nothing. The game cannot use the variables of a DLL,
 # so the screen modes are in src/port/PortGraphics.cpp
@@ -75,8 +75,10 @@ def make_dll(env):
     names = {n: f for n, f in exports(env).items() if n not in LEFT_OUT}
     if lost := RENAMED - names.keys():
         sys.exit(f"Aurora does not have {sorted(lost)} any more")
-    with open(GLUE, encoding="utf-8") as f:
-        glue = re.findall(r"^\w[\w ]*\b(PortAurora\w+)\(", f.read().split('extern "C" {')[1], re.M)
+    glue = []
+    for path in GLUE:
+        with open(path, encoding="utf-8") as f:
+            glue += re.findall(r"^\w[\w ]*\b(PortAurora\w+)\(", f.read().split('extern "C" {')[1], re.M)
     with open(os.path.join(AURORA_DLL, "aurora.def"), "w", encoding="utf-8") as f:
         # Without DATA, a program could take the address of a jump for the variable
         f.write("LIBRARY aurora\nEXPORTS\n" +
@@ -97,13 +99,16 @@ def make_dll(env):
     if not command:
         sys.exit("Aurora's build has no command for GXVert.cpp")
     command = re.sub(r"/F[od]\S+", "", command.rsplit(" ", 1)[0])
-    command += (f' /I"{ROOT}\\include" /I"{SOURCE}\\lib" /Fo"{AURORA_DLL}\\glue.obj" "{GLUE}"')
-    done = subprocess.run(command, cwd=BUILD, env=env, shell=True, capture_output=True, text=True, errors="replace")
-    if done.returncode:
-        sys.exit(done.stdout[-3000:] + done.stderr[-3000:])
+    objects = []
+    for path in GLUE:
+        objects.append(f"{folder}/{os.path.basename(path)[:-4]}.obj")
+        full = f'{command} /I"{ROOT}\\include" /I"{SOURCE}\\lib" /Fo"{ROOT}/{objects[-1]}" "{path}"'
+        done = subprocess.run(full, cwd=BUILD, env=env, shell=True, capture_output=True, text=True, errors="replace")
+        if done.returncode:
+            sys.exit(done.stdout[-3000:] + done.stderr[-3000:])
     log = os.path.join(AURORA_DLL, "link.log")
     code, text = run(["link", "/nologo", "/dll", "/incremental:no", f"/def:{folder}/aurora.def",
-                      f"/out:{folder}/aurora.dll", f"{folder}/report.obj", f"{folder}/glue.obj", f"@{folder}/aurora.rsp"], env, log)
+                      f"/out:{folder}/aurora.dll", f"{folder}/report.obj", *objects, f"@{folder}/aurora.rsp"], env, log)
     if code:
         sys.exit(text[-3000:] + f"\naurora.dll does not link, see {log}")
     variables = [n for n, is_function in sorted(names.items()) if not is_function]

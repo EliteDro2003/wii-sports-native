@@ -3,7 +3,7 @@
 A planned native Windows version of **Wii Sports** (US Revision 1).
 It builds on the matching decompilation in [wii-sports-decompilation](https://github.com/EliteDro2003/wii-sports-decompilation), which started from [doldecomp/ogws](https://github.com/doldecomp/ogws).
 
-**Status: early.** The game starts from your disc image, shows the title and the menus, and creates its save file. A test has played whole games of Bowling with one and with four players, and its three training games. It plays the music and the sounds. Nobody has played with a real Wii Remote yet, and nobody has compared the sound with a Wii.
+**Status: early.** The game starts from your disc image, shows the title and the menus, and creates its save file. A test has played whole games of Bowling with one and with four players, and its three training games. It plays the music and the sounds. It can use a real Wii Remote, but nobody has tried that yet, and nobody has compared the sound with a Wii.
 
 To try it, you need Visual Studio with C++, Python and a disc image of revision 1 (`RSPE01`):
 
@@ -12,6 +12,8 @@ To try it, you need Visual Studio with C++, Python and a disc image of revision 
 3. `build/64-Release/wii-sports.exe <path of the disc image>`
 
 The mouse is the pointer. Its left button or Space is A, its right button is B. The keys 1 and 2, the arrows, Enter (plus), Tab (minus) and Backspace (Home) are the other buttons. The save data is in the folder `save` next to the program.
+
+For a real Wii Remote, see [Real Wii Remote](docs/wii_remote.md).
 
 - [Port notes](docs/port_notes.md): what was copied, what is left to do
 - [Map of the game code](docs/code_map.md): where things are

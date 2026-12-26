@@ -140,7 +140,7 @@ The linker finds only names. It does not find code that reads the Wii's hardware
 ## Not tried yet
 
 - A sport other than Bowling
-- Playing with a real Wii Remote
+- Playing with a real Wii Remote. The code is there, see [wii_remote.md](wii_remote.md)
 - A Mii from a Wii. The database of the port has the byte order of the PC, so a `RFL_DB.dat` from a Wii cannot be read
 
 ## Threads and interrupts, 2026-12-25
@@ -238,7 +238,7 @@ The older tests for threads, platform parts, effects, materials and sound classe
 **Choices, which can be changed:**
 
 - Save data: there is always enough room. A "safe" write goes to a copy, which replaces the file when it is closed.
-- Pairing always finds nothing. The remotes come from Aurora: mouse, keyboard or gamepad.
+- Pairing always finds nothing. The remotes come from Aurora: mouse, keyboard or gamepad. Since 2026-12-26 also from real ones, see [wii_remote.md](wii_remote.md).
 - The message board always answers with an error, so the game writes no messages.
 - `OSReport` prints to the error output. In the original it does nothing.
 - The game shows guest Miis only, because the Mii database starts empty.
@@ -458,3 +458,27 @@ Four things had to change:
 - A game with two or three players was not tried. Four players used one remote. Several remotes were not tried.
 - The scripts for the training games are not in the repository.
 - Nothing was compared with a Wii.
+
+## Real Wii Remote, 2026-12-26
+
+**No real remote was tried.** One is paired with this PC but was off, and `--test-remote` said "No Wii Remote answered", as it should. [wii_remote.md](wii_remote.md) has the steps for a real test, and how the code works.
+
+| Test with a program that acts like a remote | Result |
+| --- | --- |
+| Pointer: 600,000 random samples with roll, shaking, hidden ends of the bar and lamps, against the KPAD code of the Wii | A pointer at the same samples. The places and distances differ by less than 0.00001 |
+| Start, calibration (first copy, second copy, none), camera settings, lamps | Right |
+| All eleven buttons, acceleration on three axes, rumble | Right |
+| An answer that gets lost, a remote that goes silent or away and comes back, a second one, an empty place of a DolphinBar | Right |
+| The game itself with the fake remote, in real time: menus, player, hand, three throws | It runs. The hand is at the same places as with `--play`. The first throw is a strike in both |
+
+In all, 1,039,705 checks, 0 failed. The test programs are not in the repository. They contain code of the decompilation's KPAD.
+
+The game rumbles with its own pattern when a remote connects, and on the buttons of the menus.
+
+**Checks:** 32-bit, 64-bit and Debug compile, and nothing is missing with Aurora. Without Aurora, 223 symbols are missing, three more than before: the new functions in `aurora.dll`. Bowling alone misses 357, as before. Clang: only the known files have errors. The older tests pass.
+
+**Open:**
+
+- A real remote: whether Windows lets it through, how many reports arrive, and how the swing feels with 15 ms of delay.
+- The "-TR" model, a DolphinBar, and more than one remote in the game.
+- Nunchuk, for Boxing. The other sports do not need it.

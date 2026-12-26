@@ -21,7 +21,7 @@ Two files that the source includes hold game data, so they are not in the reposi
 - [ ] Replace the RVL SDK functions that the game calls: OS, VI, AX audio, WPAD/KPAD
 - [ ] Endianness: byte-swap assets and files on load (big-endian to little-endian)
 - [ ] 64-bit: fix assumptions about 4-byte pointers in structs and file formats
-- [ ] Boot to the title screen, then make Bowling playable with mouse or gamepad
+- [ ] Boot to the title screen, then make Bowling playable with a real Wii Remote, a mouse or a gamepad
 - [ ] Compare the behavior with Dolphin
 
 ## Facts from SportsRecomp

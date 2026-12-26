@@ -140,7 +140,7 @@ What was known before:
 
 ## Good news
 
-- KPAD and WPAD exist, although the README of Aurora does not say so. `KPADStatus` and `WPADInfo` have the same layout as ours. Pointer, acceleration and buttons come from the mouse, the keyboard or a gamepad, and the port can set pointer and acceleration itself (`aurora/wpad.h`). The speaker of the remote does not work, and its volume is 0. The game then plays these sounds on the TV.
+- KPAD and WPAD exist, although the README of Aurora does not say so. `KPADStatus` and `WPADInfo` have the same layout as ours. Pointer, acceleration and buttons come from the mouse, the keyboard or a gamepad, and the port can set pointer and acceleration itself (`aurora/wpad.h`). There is no support for real remotes, so the port has its own, see [wii_remote.md](wii_remote.md). The speaker of the remote does not work, and its volume is 0. The game then plays these sounds on the TV.
 - The 10 DVD functions are there, and Aurora reads disc images. The callbacks run on another thread, so they have to go through `PortInterruptPost` (`port/PortInterrupt.h`).
 - 657 of 661 shared constants have the same value. Of the four others, the source uses only `OS_ERROR_MAX`.
 - 180 of the 209 functions with the same name have the same parameters. The other 29 mostly differ in names of types.

@@ -1,3 +1,5 @@
+#include "PortRemote.hpp"
+
 #include <port/PortAurora.h>
 
 #include <aurora/aurora.h>
@@ -10,6 +12,7 @@
 #include "gx/fifo.hpp"
 
 #include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_timer.h>
 
 #include <mutex>
@@ -72,6 +75,7 @@ std::shared_ptr<TestRemote> sRemote;
 
 PortAuroraResult HandleEvents() {
     PortAuroraResult result = PORT_AURORA_OK;
+    PortRemoteUpdate();
 
     const AuroraEvent* pEvent = aurora_update();
     while (pEvent != nullptr && pEvent->type != AURORA_NONE) {
@@ -137,6 +141,10 @@ void PortAuroraStart(int hidden) {
         config.cachePath = cache.c_str();
     }
 
+    // Real Wii Remotes belong to PortRemote.cpp. SDL must not take one as a gamepad
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_WII, "0");
+    SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES, "0x057e/0x0306,0x057e/0x0330");
+
     aurora_initialize(0, nullptr, &config);
     OpenFrame();
 }
@@ -153,6 +161,7 @@ void PortAuroraStop(void) {
         return;
     }
     sStarted = false;
+    PortRemoteStop();
 
     if (sFrame) {
         aurora_end_frame();

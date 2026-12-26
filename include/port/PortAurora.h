@@ -86,6 +86,28 @@ void PortAuroraSetRemote(unsigned int buttons, float x, float y,
                          const float acc[3]);
 
 /**
+ * @brief Looks for real Wii Remotes from now on, on threads of its own
+ * @details The first one takes the place of mouse and keyboard until it is gone.
+ *
+ * @param barBelow Whether the sensor bar is below the screen
+ */
+void PortAuroraOpenRemotes(int barBelow);
+
+/**
+ * @brief Switches the rumble of a real Wii Remote
+ *
+ * @return 0 if this player has no real remote
+ */
+int PortAuroraSetMotor(int player, int on);
+
+/**
+ * @brief Prints what real Wii Remotes send, without the game
+ *
+ * @return 0 if no remote answered
+ */
+int PortAuroraTestRemote(int seconds, int barBelow);
+
+/**
  * @brief Lets the clock of the game run faster, for tests
  * @details The Wii Remotes get as many samples per second of the game as before.
  *
