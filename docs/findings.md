@@ -164,7 +164,7 @@ The first game code ran, in a 64-bit test program with Aurora: `EGG::Heap` and `
 | `PortMath.cpp` | 19 matrix, vector and quaternion functions | Our own instead of calls to Aurora, so the 32-bit build has them. The Wii rounds once where the PC rounds twice, so the last bits can differ |
 | `PortSystem.cpp` | Memory areas, settings, reports, reset, power, processor | 48 MB for MEM1 and 128 MB for MEM2. The Wii has 24 and 64, but pointers are larger here. Settings: widescreen, English, stereo, progressive. Shutdown and return to the menu end the program |
 | `PortFont.cpp` | The font of the Wii's system | The original belongs to the console. This one is drawn with Arial of Windows, in cells of 24x24 pixels. The size of the letters was not compared with a Wii |
-| `PortSound.cpp` | AI, AX and AXFX without a mixer | Voices move through their samples, loop and end, and the callback comes every 3 ms. There is no sound, and the effects do nothing |
+| `PortSound.cpp` | AI and AX | The callback comes every 3 ms. It had no mixer at first, see "Sound" |
 
 - **`operator new`:** the game replaces it. Aurora used it before `main`, the game had no heap yet and stopped itself. Aurora is a DLL now and keeps its own. The DLL exports 764 functions and 5 variables. The game cannot use four of the variables (`GXNtsc480IntDf` and other screen modes), so the port has to define them.
 - **Late alarms:** if the game makes no OS call for a while, the missed sound frames follow at once, up to 10 (30 ms). More than that is left out, so music would get slower.
@@ -360,3 +360,43 @@ A scripted game of ten frames went through with the new code and into a second g
 - The colors look right, but they were not compared with a Wii.
 - All runs were hidden, with guest Miis only. A Mii with a beard or a mirrored haircut was not looked at. One person in the background has glasses, and they look right.
 - Miis in the other sports were not looked at.
+
+## Sound, 2026-12-25
+
+The game plays its music, its sounds and the reverb. Only programs have checked this. Nobody has listened to it yet, and nothing was compared with a Wii.
+
+| File | What it does |
+| --- | --- |
+| `PortSound.cpp` | The functions of AI and AX that the game calls, and the clock of 3 ms |
+| `PortSoundMixer.cpp` | Plays the voices: three sample formats, loops, streams, pitch, volume, filters, three buses for effects, stereo and surround |
+| `PortSoundOutput.cpp` | Sends the sound to the default device of Windows (WASAPI), about 40 ms late, and writes WAV files |
+| `src/revolution/AXFX` | Reverb, chorus and delay, from the decompilation (CC0) |
+
+| Tested | Result |
+| --- | --- |
+| Real sound files | After 515,092 and 39,668 samples, the decoder arrives at the values that the files hold for their loops |
+| Mixer alone | 69 checks at both sizes, 0 failed: tones, loops, streams, fades, filters, limiter, effects. Stopping a voice makes no click |
+| Speed | 96 voices take 0.09 ms of the 3 ms as 64-bit, and 0.2 ms as 32-bit |
+| Game in real time, 72 seconds | No gap in the output. That run sent silence to the device, so nobody heard it |
+| Reverb in Bowling | It gets sound and returns sound |
+| Whole scripted game of Bowling | Sound from the start to the end, 634 seconds of the game's clock at three times the speed. No crash. 88 points and skill level 119, then a second game. 78 samples in all reached the highest value |
+
+**`--sound FILE`** writes what the game plays to a WAV file. It works with `--hidden` and `--speed`. These two turn off the sound of the PC. Never put such a file in git.
+
+**Choices, which can be changed:**
+
+- **Sounds of the remote come from the TV.** Aurora reports the speaker with volume 0, and the game has its own answer to that. It plays the TV version of each sound, which the sound files have for all of them. The remote sounds of the Home Menu stay silent.
+- The filters for the pitch are our own, not the tables of the Wii, so high tones can differ a little.
+- If the sum of all voices is too loud, our own limiter turns it down for a moment.
+- The effects come back at once. On the Wii they are a few milliseconds late.
+- The small delay between the ears (ITD) is left out. No code of the game sets it.
+
+**Found on the way:** Bowling asks for a chorus, but the original does not set enough memory aside for it. It fails here as it must on the Wii.
+
+**Checks:** 866 files compile as 32-bit and 64-bit, and nothing is missing with Aurora. Without Aurora, 219 symbols are missing, as before. The Debug build compiles. Clang: only the known files have errors. The older tests pass.
+
+**Open:**
+
+- Listen to it, and compare it with a Wii.
+- Only Bowling and the menus were tried. The other sports were not.
+- Surround sound and changing the device while the game runs were not tried with the game.

@@ -5,7 +5,7 @@
 /**
  * @brief Reads the parameters of the program, see src/port/PortOptions.cpp
  * @details These are for tests:
- * --hidden            runs the game without a window
+ * --hidden            runs the game without a window and without sound
  * --pictures SECONDS  saves the picture on the screen again and again
  * --play FILE         takes the place of the first Wii Remote. Each line of the
  *                     file has a time in seconds, the buttons from then on, and
@@ -20,7 +20,10 @@
  *                     tools/bowling_steps.py writes such a file with a swing.
  * --speed N           lets the clock of the game run N times faster, up to 16.
  *                     The times above are those of this clock. If the PC is
- *                     too slow for it, the game misses frames.
+ *                     too slow for it, the game misses frames. There is no
+ *                     sound above 1.
+ * --sound FILE        writes the sound to a WAV file, also with the two options
+ *                     that turn the sound off
  *
  * @return Path of the disc image, or NULL if there is none
  */
