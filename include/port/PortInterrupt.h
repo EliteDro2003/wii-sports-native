@@ -22,6 +22,17 @@ typedef void (*PortInterruptFunc)(void* pArg);
 void PortInterruptPost(PortInterruptFunc pFunc, void* pArg);
 
 /**
+ * @brief Runs a function that waits for something outside of the game, such as the
+ * graphics card
+ * @details Interrupts and more important threads of the game go on in the meantime,
+ * above all the sound. The function runs on the calling thread. It must not call
+ * the game or the OS.
+ *
+ * If interrupts are disabled, nothing else runs until the function returns.
+ */
+void PortInterruptWait(PortInterruptFunc pFunc, void* pArg);
+
+/**
  * @brief How many times faster than the PC the clock of the game runs, for tests
  * @details Without this number, a wait for an alarm would take too long.
  */

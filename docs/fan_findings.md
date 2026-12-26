@@ -8,7 +8,7 @@ Things in Wii Sports that a player was never meant to see, or would not notice: 
 
 | What | Where | Known from |
 | --- | --- | --- |
-| **Bowling has a complete debug menu.** It lists the normal game, all three training games, a "demo camera editor", the stage, the number of players, the hand of each player, "always a split" and "always clear / always strike". The menu is on the disc, but no known code opens it | [RPBowScene.cpp](../src/Pack/RPSports/RPBowScene/RPBowScene.cpp) | Code |
+| **Bowling has a complete debug menu.** It lists the normal game, all three training games, a "demo camera editor", the stage, the number of players, the hand of each player, "always a split" and "always clear / always strike". The menu is on the disc, but the game itself never opens it | [RPBowScene.cpp](../src/Pack/RPSports/RPBowScene/RPBowScene.cpp) | Code |
 | **The demo camera editor** plays the camera flights of Bowling over the pins of Power Throws, to check them. It never ends. Only the debug menu starts it | [RPBowSequenceEditor.h](../include/Pack/RPSports/RPBowScene/RPBowSequenceEditor.h) | Code |
 | **The training stages carry the time when somebody saved them.** The file of Spin Control says "Wed Sep 06 09:33:50 2006", the one of Picking Up Spares "Wed Sep 06 09:48:23 2006", 15 minutes later. That is ten weeks before the game came out in North America | `GateChallengeData.bin` and `TrialData.bin` on the disc | Read from the disc |
 | **Working titles.** The debug menu calls Power Throws "Nagitaoshi" (mowing down), Spin Control "Gate Challenge" and Picking Up Spares "Trial" | RPBowScene.cpp | Code |
@@ -37,7 +37,7 @@ Things in Wii Sports that a player was never meant to see, or would not notice: 
 
 | What | Where | Known from |
 | --- | --- | --- |
-| **The audience of Boxing can boo, but never does.** It should after ten seconds without a punch. A test is the wrong way round, so the counter never gets past 1 | [RPBoxDirector.cpp](../src/Pack/RPSports/RPBoxScene/RPBoxDirector.cpp) | Code |
+| **The audience of Boxing can boo, but never does.** It should 18 to 27 seconds after the last punch: ten seconds, then a random wait. A test is the wrong way round, so the counter never gets past 1. The sound is in the list of the disc as "Yaji" (heckling) | [RPBoxDirector.cpp](../src/Pack/RPSports/RPBoxScene/RPBoxDirector.cpp) | Code |
 | Boxers have states that they never reach: "tired" with hanging arms, and a block with both arms crossed | [RPBoxBoxer.h](../include/Pack/RPSports/RPBoxScene/RPBoxBoxer.h) | Code |
 | One of the Baseball training games creates a result screen and never shows it | [RPBsbSequenceUchiwake.h](../include/Pack/RPSports/RPBsbScene/RPBsbSequenceUchiwake.h) | Code |
 | Baseball training counts a best distance and a longest series, and shows neither | RPBsbSequenceHomerun.h, RPBsbSequenceRenzoku.h | Code |
@@ -65,6 +65,14 @@ Things in Wii Sports that a player was never meant to see, or would not notice: 
 | A percent sign in the name of a Mii is read as a command for the text in one of the menus | [RPSportsLytMenuFrame.cpp](../src/Pack/RPSports/RPSportsCommon/RPSportsLytMenuFrame.cpp) |
 
 Search for `@bug` in `src/Pack` for the rest. There are 72.
+
+## What others have already published
+
+Looked up on 2026-12-25 with web searches. The Cutting Room Floor blocks automated readers, so its pages were only seen as excerpts. Read them before you call anything new.
+
+- **Known:** the debug menu of Bowling, with its camera editor and the names "Gate Challenge" and "Trial" ([The Cutting Room Floor](https://tcrf.net/Wii_Sports/Unused_Code)). Fans open it with cheat codes. Also known: the training court, the colors of the ball, the special gloves, Golf without displays and the strike with 91 pins.
+- **Perhaps known:** the display of the build time, the "tired" boxers and the points of the fitness test.
+- **No earlier source found:** the audience that never boos, the curveballs, the mistake of the CPU batter, the missing chorus, the percent sign, the reason why all 91 pins fall, the camera in a Tennis match of CPU players, the times in the stage files and the four forms of address. That does not prove that nobody knows them.
 
 ## Ideas to show
 

@@ -1,4 +1,5 @@
 #include <port/PortAurora.h>
+#include <port/PortInterrupt.h>
 #include <port/PortVideo.h>
 
 #include <revolution/OS.h>
@@ -108,6 +109,14 @@ void Handle(PortAuroraResult result) {
     PortSystemPowerButton();
 }
 
+void Present(void* pResult) {
+    *static_cast<PortAuroraResult*>(pResult) = PortAuroraPresent();
+}
+
+void Update(void* pResult) {
+    *static_cast<PortAuroraResult*>(pResult) = PortAuroraUpdate();
+}
+
 // Interrupts run only inside of OS functions
 void RunInterrupts() {
     OSRestoreInterrupts(OSDisableInterrupts());
@@ -131,7 +140,9 @@ void PortVideoStop(void) {
 
 void PortVideoPresent(void) {
     sBlackInWindow = sShown.black;
-    Handle(PortAuroraPresent());
+    PortAuroraResult result;
+    PortInterruptWait(Present, &result);
+    Handle(result);
 }
 
 BOOL PortVideoIsBlack(void) {
@@ -178,7 +189,10 @@ void VIWaitForRetrace(void) {
         AuroraGXCopyDisp(NULL, FALSE);
         PortVideoPresent();
     } else {
-        Handle(PortAuroraUpdate());
+        // Waits as long as the user moves the window
+        PortAuroraResult result;
+        PortInterruptWait(Update, &result);
+        Handle(result);
     }
 }
 

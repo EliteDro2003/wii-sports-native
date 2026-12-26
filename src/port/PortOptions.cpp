@@ -27,12 +27,14 @@ struct AuroraReadback {
 
 u64 AuroraReadbackCreateStream(void);
 u8 AuroraReadbackCaptureColor(u64 stream, u64 key, u32* pWidth, u32* pHeight);
+void VISetFrameBufferScale(f32 scale);
 u8 AuroraReadbackGet(u64 stream, AuroraReadback* pReadback, u32 num);
 
 } // extern "C"
 
 namespace {
 
+f32 sScale;
 OSTime sInterval;
 OSTime sNext;
 u64 sStream;
@@ -176,6 +178,8 @@ const char* PortOptionsRead(int argc, char** argv) {
             const int speed = std::atoi(argv[++i]);
             gPortSpeed = speed < 1 ? 1 : speed > 16 ? 16 : speed;
             PortAuroraSetSpeed(gPortSpeed);
+        } else if (std::strcmp(argv[i], "--scale") == 0 && i + 1 < argc) {
+            sScale = static_cast<f32>(std::atof(argv[++i]));
         } else if (std::strcmp(argv[i], "--play") == 0 && i + 1 < argc) {
             ReadSteps(argv[++i]);
         } else if (std::strcmp(argv[i], "--sound") == 0 && i + 1 < argc) {
@@ -193,6 +197,11 @@ const char* PortOptionsRead(int argc, char** argv) {
 }
 
 void PortOptionsUpdate(void) {
+    if (sScale > 0.0f) {
+        // Aurora forgets it when it starts, so not earlier than here
+        VISetFrameBufferScale(sScale);
+        sScale = 0.0f;
+    }
     Play();
     if (sInterval <= 0) {
         return;

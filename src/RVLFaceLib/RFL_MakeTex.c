@@ -410,6 +410,10 @@ void RFLiMakeTexture(const RFLiCharInfo* info, u8** buffers,
         }
     }
 
+    // The graphics are drawn later, on another thread, and need the images until
+    // then. The Wii was fast enough without this
+    GXDrawDone();
+
     if (eyeNormal != NULL) {
         RFLiFree(eyeNormal);
     }

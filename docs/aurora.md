@@ -38,12 +38,13 @@ A small program with our headers and `PortThread.cpp` ran with the libraries. Th
 
 ## Our fixes
 
-`tools/aurora_build.py` applies `tools/aurora.patch` to the source of Aurora. It has two fixes, both found because the Miis had wrong colors:
+`tools/aurora_build.py` applies `tools/aurora.patch` to the source of Aurora. It has three changes. The first two were found because the Miis had wrong colors, the third because the sound had gaps:
 
 - `GXSetTevOrder` with `GX_TEXCOORD_NULL` changed the texture size of coordinate 0. Files: `__gx.h`, `GXTev.cpp`, `GXManage.cpp`. The SDK remembers which stages have a coordinate, and the patch does the same.
 - A TEV stage that writes only the color of a register was taken for one that writes the alpha too. Files: `gx.hpp`, `shader_info.cpp`.
+- The buffer for the commands of the graphics chip starts with 4 MB, not 64 KB. File: `fifo.cpp`. Growing waits for the drawing thread, and that one can be busy with a new shader for a second.
 
-Neither was reported to Aurora yet.
+None was reported to Aurora yet.
 
 To change the patch, edit the files in `build/aurora-src`, then write `git -C build/aurora-src diff` to `tools/aurora.patch`, with LF line ends. If the source has other changes than the patch, the script puts them into `git stash` there.
 
