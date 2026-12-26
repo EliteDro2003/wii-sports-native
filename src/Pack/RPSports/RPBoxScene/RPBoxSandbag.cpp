@@ -242,7 +242,7 @@ void RPBoxSandbag::Bag::GetTarget(nw4r::math::VEC3* pOffset,
  * @param angRate Scale of the turn
  * @return Whether the bag is broken
  */
-BOOL RPBoxSandbag::Bag::Hit(const RPBoxPunchHit* pPunch, f32 linRate,
+BOOL RPBoxSandbag::Bag::Hit(const RPBoxPunch* pPunch, f32 linRate,
                           f32 angRate) {
     if (mpParent->IsFinish()) {
         return FALSE;
@@ -253,7 +253,7 @@ BOOL RPBoxSandbag::Bag::Hit(const RPBoxPunchHit* pPunch, f32 linRate,
     f32 unusedScale = 1.0f; // MATCH: Its 10.0f is in the original
 
     if (mLife > 0.0f) {
-        // MATCH: RPBoxPunchHit::GetDamage gives other registers here
+        // MATCH: RPBoxPunch::GetDamage gives other registers here
         f32 power = pPunch->mPower * pPunch->mHitPower;
         f32 damage = mDamageRate *
                      (pPunch->mDamageRate * power + pPunch->mDamageBase);
@@ -295,7 +295,7 @@ BOOL RPBoxSandbag::Bag::Hit(const RPBoxPunchHit* pPunch, f32 linRate,
         force.z *= RPBoxLerp(rest, 0.5f, 1.0f);
     }
 
-    mpRigid->applyForceAt(pPunch->mPos, 0.0f, angScale * angRate, force);
+    mpRigid->applyForceAt(pPunch->mHitPos, 0.0f, angScale * angRate, force);
 
     f32 scale = linScale * linRate;
     mpRigid->mForce.x += force.x * scale;

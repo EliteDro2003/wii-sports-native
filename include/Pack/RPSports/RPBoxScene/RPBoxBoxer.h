@@ -31,7 +31,6 @@ class RPBoxField;
 class RPBoxGlove;
 class RPBoxLeg;
 class RPBoxPosture;
-struct RPBoxPunchHit;
 class RPBoxSandbag;
 class RPBoxStamina;
 class RPBoxWeave;
@@ -55,7 +54,7 @@ public:
      * @param angRate Scale of the turn
      * @return Whether the punch knocked the boxer down or broke the sandbag
      */
-    virtual BOOL Hit(const RPBoxPunchHit* pPunch, f32 linRate,
+    virtual BOOL Hit(const RPBoxPunch* pPunch, f32 linRate,
                      f32 angRate) = 0; // at 0xC
     /**
      * @brief Gets the offset from a line to the nearest point that it can hit
@@ -295,7 +294,7 @@ public:
     virtual void Entry();        // at 0x20
     virtual void Exit();         // at 0x24
 
-    virtual BOOL Hit(const RPBoxPunchHit* pPunch, f32 linRate, f32 angRate);
+    virtual BOOL Hit(const RPBoxPunch* pPunch, f32 linRate, f32 angRate);
     virtual void GetTarget(nw4r::math::VEC3* pOffset,
                            const nw4r::math::VEC3& rPos,
                            const nw4r::math::VEC3& rDir);

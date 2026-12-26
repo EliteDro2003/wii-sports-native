@@ -46,15 +46,20 @@ public:
         return mSample;
     }
 
-    void Set(unsigned int buttons, float x, float y, const float acc[3]) {
+    void Set(unsigned int buttons, float x, float y, const float acc[3], const float nunchuk[3]) {
         const std::lock_guard lock(mMutex);
         mSample.core.err = WPAD_ERR_NONE;
-        mSample.core.dev = WPAD_DEV_CORE;
+        mSample.core.dev = nunchuk != nullptr ? WPAD_DEV_FREESTYLE : WPAD_DEV_CORE;
         mSample.core.button = static_cast<u16>(buttons);
         // The sensor has other axes than KPAD. It ends at about 3.4 G
-        mSample.core.accX = Raw(-acc[0]);
-        mSample.core.accY = Raw(acc[2]);
-        mSample.core.accZ = Raw(-acc[1]);
+        mSample.core.accX = Raw(-acc[0], 106.0f, 360.0f);
+        mSample.core.accY = Raw(acc[2], 106.0f, 360.0f);
+        mSample.core.accZ = Raw(-acc[1], 106.0f, 360.0f);
+        if (nunchuk != nullptr) { // Ends at about 2.1 G
+            mSample.fs.fsAccX = Raw(-nunchuk[0], 204.0f, 428.0f);
+            mSample.fs.fsAccY = Raw(nunchuk[2], 204.0f, 428.0f);
+            mSample.fs.fsAccZ = Raw(-nunchuk[1], 204.0f, 428.0f);
+        }
         const bool valid = x >= -1.0f && x <= 1.0f && y >= -1.0f && y <= 1.0f;
         mSample.pointer = {x, y, valid};
         mSample.synthesizedPointer = true;
@@ -62,16 +67,16 @@ public:
     }
 
 private:
-    static s16 Raw(float acc) {
-        const float raw = acc * 106.0f;
-        return static_cast<s16>(raw < -360.0f ? -360.0f : raw > 360.0f ? 360.0f : raw);
+    static s16 Raw(float acc, float unit, float limit) {
+        const float raw = acc * unit;
+        return static_cast<s16>(raw < -limit ? -limit : raw > limit ? limit : raw);
     }
 
     std::mutex mMutex;
     aurora::wpad::ChannelSample mSample;
 };
 
-std::shared_ptr<TestRemote> sRemote;
+std::shared_ptr<TestRemote> sRemotes[4];
 
 PortAuroraResult HandleEvents() {
     PortAuroraResult result = PORT_AURORA_OK;
@@ -199,15 +204,16 @@ void PortAuroraPublish(void) {
     aurora::gx::fifo::publish();
 }
 
-void PortAuroraSetRemote(unsigned int buttons, float x, float y,
-                         const float acc[3]) {
-    const bool first = sRemote == nullptr;
+void PortAuroraSetRemote(int channel, unsigned int buttons, float x, float y,
+                         const float acc[3], const float nunchuk[3]) {
+    std::shared_ptr<TestRemote>& rRemote = sRemotes[channel];
+    const bool first = rRemote == nullptr;
     if (first) {
-        sRemote = std::make_shared<TestRemote>();
+        rRemote = std::make_shared<TestRemote>();
     }
-    sRemote->Set(buttons, x, y, acc);
+    rRemote->Set(buttons, x, y, acc, nunchuk);
     if (first) {
-        aurora::wpad::set_channel_provider(0, sRemote);
+        aurora::wpad::set_channel_provider(channel, rRemote);
     }
 }
 

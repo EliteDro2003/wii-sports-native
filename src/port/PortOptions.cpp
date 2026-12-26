@@ -87,21 +87,24 @@ struct Step {
     u32 buttons;
     f32 x;
     f32 y;
-    f32 acc[3]; // What the sensor feels, in G
+    f32 acc[6];   // What the sensors of the remote and the Nunchuk feel, in G
+    bool nunchuk; // Whether there is one
 };
 
 const int STEP_MAX = 65536;
 Step sSteps[STEP_MAX];
 int sStepNum;
 int sStepNext;
+int sRemoteNum = 1; // Wii Remotes that do the steps
 OSTime sStart;
 
 u32 GetButtons(const char* pLetters) {
-    const char LETTERS[] = "AB12PMHUDLR";
+    const char LETTERS[] = "AB12PMHUDLRCZ";
     const u32 BUTTONS[] = {
         WPAD_BUTTON_A,    WPAD_BUTTON_B,     WPAD_BUTTON_1,    WPAD_BUTTON_2,
         WPAD_BUTTON_PLUS, WPAD_BUTTON_MINUS, WPAD_BUTTON_HOME, WPAD_BUTTON_UP,
-        WPAD_BUTTON_DOWN, WPAD_BUTTON_LEFT,  WPAD_BUTTON_RIGHT};
+        WPAD_BUTTON_DOWN, WPAD_BUTTON_LEFT,  WPAD_BUTTON_RIGHT,
+        WPAD_BUTTON_FS_C, WPAD_BUTTON_FS_Z};
     u32 buttons = 0;
     for (; *pLetters != '\0'; pLetters++) {
         const char* pFound = std::strchr(LETTERS, *pLetters);
@@ -123,13 +126,14 @@ void ReadSteps(const char* pPath) {
         double time;
         char letters[16];
         Step step;
-        const int num = std::sscanf(line, "%lf %15s %f %f %f %f %f", &time,
-                                    letters, &step.x, &step.y, &step.acc[0],
-                                    &step.acc[1], &step.acc[2]);
+        const int num = std::sscanf(line, "%lf %15s %f %f %f %f %f %f %f %f",
+                                    &time, letters, &step.x, &step.y,
+                                    &step.acc[0], &step.acc[1], &step.acc[2],
+                                    &step.acc[3], &step.acc[4], &step.acc[5]);
         if (num <= 0) {
             continue; // Empty
         }
-        if ((num != 4 && num != 7) || sStepNum == STEP_MAX) {
+        if ((num != 4 && num != 7 && num != 10) || sStepNum == STEP_MAX) {
             std::fprintf(stderr, "Cannot use the steps from here: %s\n", line);
             break;
         }
@@ -137,6 +141,12 @@ void ReadSteps(const char* pPath) {
             step.acc[0] = 0.0f;
             step.acc[1] = -1.0f; // Lies flat
             step.acc[2] = 0.0f;
+        }
+        step.nunchuk = num == 10;
+        if (!step.nunchuk) {
+            step.acc[3] = 0.0f;
+            step.acc[4] = -1.0f;
+            step.acc[5] = 0.0f;
         }
         step.time = static_cast<OSTime>(time * OS_TIME_SPEED);
         step.buttons = GetButtons(letters);
@@ -156,18 +166,25 @@ void Play() {
     while (sStepNext < sStepNum && now - sStart >= sSteps[sStepNext].time) {
         sStepNext++;
     }
-    static const Step FIRST = {0, 0, 0.0f, 0.0f, {0.0f, -1.0f, 0.0f}};
+    static const Step FIRST = {
+        0, 0, 0.0f, 0.0f, {0.0f, -1.0f, 0.0f, 0.0f, -1.0f, 0.0f}, false};
     const Step& rStep = sStepNext == 0 ? FIRST : sSteps[sStepNext - 1];
-    f32 acc[3] = {rStep.acc[0], rStep.acc[1], rStep.acc[2]};
+    f32 acc[6];
+    for (int i = 0; i < 6; i++) {
+        acc[i] = rStep.acc[i];
+    }
     if (sStepNext < sStepNum) {
         const Step& rNext = sSteps[sStepNext];
         const f32 part = static_cast<f32>(now - sStart - rStep.time) /
                          static_cast<f32>(rNext.time - rStep.time);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 6; i++) {
             acc[i] += (rNext.acc[i] - acc[i]) * part;
         }
     }
-    PortAuroraSetRemote(rStep.buttons, rStep.x, rStep.y, acc);
+    for (int i = 0; i < sRemoteNum; i++) {
+        PortAuroraSetRemote(i, rStep.buttons, rStep.x, rStep.y, acc,
+                            rStep.nunchuk ? acc + 3 : NULL);
+    }
 }
 
 } // namespace
@@ -202,6 +219,8 @@ const char* PortOptionsRead(int argc, char** argv) {
             sScale = static_cast<f32>(std::atof(argv[++i]));
         } else if (std::strcmp(argv[i], "--play") == 0 && i + 1 < argc) {
             ReadSteps(argv[++i]);
+        } else if (std::strcmp(argv[i], "--two-remotes") == 0) {
+            sRemoteNum = 2;
         } else if (std::strcmp(argv[i], "--sound") == 0 && i + 1 < argc) {
             PortSoundOutputRecord(argv[++i]);
         } else if (pPath == NULL) {

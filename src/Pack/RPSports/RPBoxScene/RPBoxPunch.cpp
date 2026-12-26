@@ -237,8 +237,7 @@ void RPBoxPunch::ApplyHit() {
     mFlags &= ~EFlag_TargetDown;
 
     if (mpTarget != NULL) {
-        isEnd = mpTarget->Hit(reinterpret_cast<const RPBoxPunchHit*>(this),
-                              10.0f * sParams[mKind].linRate,
+        isEnd = mpTarget->Hit(this, 10.0f * sParams[mKind].linRate,
                               sParams[mKind].angRate);
         mpTarget = NULL;
     }

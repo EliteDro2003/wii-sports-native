@@ -1876,7 +1876,7 @@ f32 RPBoxBoxer::GetLegAngRate() const {
  * @details A hit with damage makes the boxer stagger and pushes the part that
  * was touched (mpHitPart). RPBoxPosture sways the whole body.
  */
-BOOL RPBoxBoxer::Hit(const RPBoxPunchHit* pPunch, f32 linRate, f32 angRate) {
+BOOL RPBoxBoxer::Hit(const RPBoxPunch* pPunch, f32 linRate, f32 angRate) {
     BOOL isDown = FALSE;
     f32 pushRate;
     f32 linScale = 1.0f;
@@ -1924,13 +1924,10 @@ BOOL RPBoxBoxer::Hit(const RPBoxPunchHit* pPunch, f32 linRate, f32 angRate) {
             if (IsAction(EBoxerIs_CanDamage) &&
                 (RPBoxScene::GetInstance()->GetDirector()->mStatus &
                  RPBoxDirector::EStatus_Fight)) {
-                // The targets see the punch as an RPBoxPunchHit
-                const RPBoxPunch* pOwner =
-                    reinterpret_cast<const RPBoxPunch*>(pPunch);
                 f32 damage = pPunch->GetDamage();
                 isDown = mpCondition->Damage(
-                    scale * (damage * pOwner->GetHealthRate()),
-                    damage * pOwner->GetHealthRate());
+                    scale * (damage * pPunch->GetHealthRate()),
+                    damage * pPunch->GetHealthRate());
             }
         }
 
@@ -1941,7 +1938,7 @@ BOOL RPBoxBoxer::Hit(const RPBoxPunchHit* pPunch, f32 linRate, f32 angRate) {
         // Push the part. A knockdown pushes harder
         f32 power = linRate * (4.0f * dizzy + linScale);
         mpHitPart->mpRigidBody->applyForceAt(
-            pPunch->mPos, 0.0f, angRate * (angScale + dizzy), pPunch->mForce);
+            pPunch->mHitPos, 0.0f, angRate * (angScale + dizzy), pPunch->mForce);
         f32 z = pPunch->mForce.z;
         f32 y = pPunch->mForce.y;
         f32 x = pPunch->mForce.x;
@@ -1984,7 +1981,7 @@ BOOL RPBoxBoxer::Hit(const RPBoxPunchHit* pPunch, f32 linRate, f32 angRate) {
         nw4r::math::VEC3 dir;
         nw4r::math::VEC3 pos;
         nw4r::math::VEC3TransformNormal(&dir, &mInvMtx, &pPunch->mDir);
-        PSMTXMultVec(mInvMtx, pPunch->mPos, pos);
+        PSMTXMultVec(mInvMtx, pPunch->mHitPos, pos);
         mpPosture->Hit(push, pushLinRate * (4.0f * dizzy + linScale),
                        pushAngRate * angScale, &pos, &dir);
     }

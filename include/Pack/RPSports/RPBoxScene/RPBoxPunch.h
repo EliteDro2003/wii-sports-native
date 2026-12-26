@@ -20,8 +20,7 @@ struct RPBoxPose;
  * @brief Punch of one arm: its path, its progress and what it hits
  * @details RPBoxArm owns it, starts it and blends the pose of the arm with its
  * progress. The collider of the arm calls Hit, then ApplyHit gives the punch to
- * the target as an RPBoxPunchHit. That struct has to keep the layout of this
- * class.
+ * the target.
  *
  * The glove goes along a straight line, plus an offset to the side that makes
  * the curve of a hook or an uppercut.
