@@ -1,6 +1,8 @@
 #include <Pack/RPUtility.h>
 #include <Pack/RPUtility/RPUtlMapData.h>
 
+#include <port/PortEndian.h>
+
 // NOTE: No official symbols exist for this translation unit. Names are guesses.
 
 /**
@@ -11,6 +13,8 @@
  * @param pHeap Heap for the view
  */
 RPUtlMapData* RPUtlMapData::Create(void* pData, u16 group, EGG::Heap* pHeap) {
+    // PORT: The numbers of the file have the byte order of the Wii
+    PortEndianMap(pData);
     return new (pHeap, 4) RPUtlMapData(pData, group);
 }
 

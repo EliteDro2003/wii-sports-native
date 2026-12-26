@@ -524,3 +524,24 @@ The replay cameras of the other sports use the same function. I looked for the s
 **Not tested:** "Best of 3" and "Best of 5", two or more players, a match that the player wins, and a real remote. Nothing was compared with a Wii. The ball is half red and half yellow. That is the texture on the disc.
 
 **Checks:** 32-bit, 64-bit and Debug compile, with the same number of missing symbols as before. Nothing is missing with Aurora. Clang on `src/egg/gfxe`, 32-bit and 64-bit: only the known file `eggShadowTexture.cpp` has errors. The line-up of Baseball, which uses the same blur, still looks right.
+
+## Golf, 2026-12-26
+
+Golf stopped while it loaded a course.
+
+| What was wrong | Cause | Fix |
+| --- | --- | --- |
+| The game stopped in `RPUtlMapData::GetObjectNum` | The map of a course (`.pmp`: tee, hole, trees) still had the byte order of the Wii | `PortEndianMap` turns it when it loads |
+| One run of about 35 stopped inside Dawn, in `CreateBindGroup`, while a training game loaded | Not proven. Aurora uses the graphics device from its command, render and shader threads. Dawn only guards the device against that when a program asks for it, and Aurora did not ask | `tools/aurora.patch` asks for `ImplicitDeviceSynchronization`. All three backends of this PC offer it. It costs no measurable speed. The stop was too rare to show that it is gone |
+
+**Tested hidden:** Beginner, Expert and the nine-hole game for one player, and Intermediate for two players who share a remote. Each ran to its results, the skill level and the next game. The scorecard of the nine holes adds up: 88 strokes, 52 over par. All three training games ran to their result: Putting, Hitting the Green and Target Practice. Seen on the way: a birdie, bunkers, water, out of bounds, the maps, the wind, the grid on the green. Expert also ran for one minute at double size.
+
+**Not a fault of the port:**
+
+- The selection of a course has a black strip at the left edge in 16:9, 10 of 1280 pixels wide. The layout on the disc puts the parent pane of the picture at x = 18 and the picture at -18, and lets the parent shrink to 608/832 in 16:9. So the picture ends 4.9 units too far to the right. An old TV hid that.
+- The window "Starting the game..." seemed to ignore A and B in some runs. In those runs the script pressed them before the window was open. A trace showed the window ready, and only A held. **Scripts have to repeat such presses for a long time:** loading takes real time, so with `--speed` the game gets behind the script.
+- A hole ends with "Give up" at three times par.
+
+**Not tested:** three or four players, and a real remote. The scorecard for two players was not in the pictures. Nothing was compared with a Wii.
+
+**Checks:** 32-bit and 64-bit compile, 226 symbols are missing without Aurora as before, and nothing is missing with it. Debug misses 358 instead of 357, the new one is `PortEndianMap`. Clang on `src/port` and `src/Pack/RPUtility`: no errors in 69 files, 32-bit and 64-bit. The older tests pass. Bowling, Tennis and Baseball still play with the changed `aurora.dll`, one to two minutes each. No run stopped since the change.
