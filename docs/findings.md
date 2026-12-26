@@ -556,7 +556,7 @@ Boxing loaded and ran at the first try. One fault was in the source.
 
 This was found in the code, before the first match ran. So nobody has seen what the fault looked like.
 
-**Boxing needs a Nunchuk.** `--play` moves one now, with three more numbers in each line. `--two-remotes` lets a second remote do the same steps, because each boxer needs one. The game checks this itself: it asks for the Nunchuk before Boxing, and wants it unplugged before Tennis. `PortRemote.cpp` does not read a real Nunchuk yet.
+**Boxing needs a Nunchuk.** `--play` moves one now, with three more numbers in each line. `--two-remotes` lets a second remote do the same steps, because each boxer needs one. The game checks this itself: it asks for the Nunchuk before Boxing, and wants it unplugged before Tennis. `PortRemote.cpp` reads a real Nunchuk too, see [wii_remote.md](wii_remote.md).
 
 **Tested hidden:** a match against the CPU up to the knockout, the replay and the skill level, a match of two players in the split screen up to its results, and the three training games up to theirs. The first minutes of a match also ran with `--scale 2`.
 
