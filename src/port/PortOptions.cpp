@@ -7,6 +7,7 @@
 #include <revolution/OS.h>
 #include <revolution/WPAD.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -219,8 +220,8 @@ const char* PortOptionsRead(int argc, char** argv) {
             sScale = static_cast<f32>(std::atof(argv[++i]));
         } else if (std::strcmp(argv[i], "--play") == 0 && i + 1 < argc) {
             ReadSteps(argv[++i]);
-        } else if (std::strcmp(argv[i], "--two-remotes") == 0) {
-            sRemoteNum = 2;
+        } else if (std::strcmp(argv[i], "--play-remotes") == 0 && i + 1 < argc) {
+            sRemoteNum = std::min(std::max(std::atoi(argv[++i]), 1), 4);
         } else if (std::strcmp(argv[i], "--sound") == 0 && i + 1 < argc) {
             PortSoundOutputRecord(argv[++i]);
         } else if (pPath == NULL) {

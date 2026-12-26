@@ -20,7 +20,7 @@
  *                     Three more after those plug in a Nunchuk and move it the
  *                     same way. Its buttons are C and Z.
  *                     tools/bowling_steps.py writes such a file with a swing.
- * --two-remotes       lets a second Wii Remote do the same steps, for a game with
+ * --play-remotes N    lets N Wii Remotes do these steps, up to 4, for a game with
  *                     a remote for each player
  * --speed N           lets the clock of the game run N times faster, up to 16.
  *                     The times above are those of this clock. If the PC is
