@@ -101,6 +101,14 @@ void PortAuroraOpenRemotes(int barBelow);
 int PortAuroraSetMotor(int player, int on);
 
 /**
+ * @brief Pairs a Wii Remote with Windows, with the code that it wants
+ * @details First removes remotes that Windows knows without a code.
+ *
+ * @return 0 if none was paired
+ */
+int PortAuroraPairRemote(int seconds);
+
+/**
  * @brief Prints what real Wii Remotes send, without the game
  *
  * @return 0 if no remote answered

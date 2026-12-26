@@ -1,6 +1,6 @@
 # Real Wii Remote
 
-The game can use real Wii Remotes over Bluetooth. **No real remote has been tried yet.** Everything below was tested with a program that acts like one. This page has the steps for the first real test.
+The game can use real Wii Remotes over Bluetooth. A real one pairs, connects and sends good motion data (2026-12-26). Pointing with a sensor bar, and playing, were only tested with a program that acts like a remote.
 
 ## What you need
 
@@ -10,13 +10,18 @@ The game can use real Wii Remotes over Bluetooth. **No real remote has been trie
 
 ## 1. Connect it to Windows
 
-If Windows already lists "Nintendo RVL-CNT-01", press a button on the remote. If its lamps go out after a while, remove the entry and pair it again:
+Run this, and hold 1 and 2 on the remote until it says "Paired":
 
-1. Press Win+R and start `control printers`. In that window choose "Add a device".
-2. Hold 1 and 2 on the remote together, or press the red button in the battery case.
-3. Choose "Nintendo RVL-CNT-01". If Windows asks for a code, leave it empty and go on.
+```
+build\64-Release\wii-sports.exe --pair-remote
+```
 
-The Settings app of Windows 11 may insist on a code. People report that the window of the old Control Panel does not.
+Then it runs the test of step 2. With the path of the disc image behind it, the game starts instead.
+
+- **1 and 2:** the remote forgets the PC when it turns off. Use `--pair-remote` again next time.
+- **The red button in the battery case**, in place of 1 and 2: the remote remembers the PC, and any button connects it later. It forgets the Wii that it was paired with.
+
+`--pair-remote` removes Wii Remotes from Windows that were paired without a code. Such an entry looks fine in Windows, but the remote only flashes and never connects. That was the case in the first test on 2026-12-26. Windows cannot send the right code itself: it is a Bluetooth address, as six bytes that nobody can type. The code is in `src/port_aurora/PortPair.cpp`. Holding 1 and 2 has worked with a real remote. The red button was not tried.
 
 With a DolphinBar, choose mode 4 and press its button and the red button of the remote. Windows needs no pairing then.
 

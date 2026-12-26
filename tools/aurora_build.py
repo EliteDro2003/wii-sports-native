@@ -26,7 +26,7 @@ SOURCE = os.path.join(ROOT, "build", "aurora-src")
 # Our fixes for Aurora. docs/aurora.md says what they do
 PATCH = os.path.join(ROOT, "tools", "aurora.patch")
 BUILD = os.path.join(ROOT, "build", "aurora-64")
-GLUE = [os.path.join(ROOT, "src", "port_aurora", n) for n in ("PortAurora.cpp", "PortRemote.cpp")]
+GLUE = [os.path.join(ROOT, "src", "port_aurora", n) for n in ("PortAurora.cpp", "PortPair.cpp", "PortRemote.cpp")]
 
 # The port has its own versions of these. The DLL gives them out as AuroraGX...
 RENAMED = {"GXInit", "GXCopyDisp", "GXDrawDone", "GXSetDrawDoneCallback", "KPADEnableDPD", "KPADDisableDPD", "WPADControlMotor",

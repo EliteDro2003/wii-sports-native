@@ -461,7 +461,7 @@ Four things had to change:
 
 ## Real Wii Remote, 2026-12-26
 
-**No real remote was tried.** One is paired with this PC but was off, and `--test-remote` said "No Wii Remote answered", as it should. [wii_remote.md](wii_remote.md) has the steps for a real test, and how the code works.
+**A real remote connects.** The owner paired one (RVL-CNT-01) with `--pair-remote` while holding 1 and 2. It sends about 100 reports per second. On a table it measures y -1.00, x -0.04 and z 0.04 G, with the calibration from its memory. The buttons 1 and 2 arrive. The other buttons, rumble, the pointer and the game were not tried with it. [wii_remote.md](wii_remote.md) has the steps for a real test, and how the code works.
 
 | Test with a program that acts like a remote | Result |
 | --- | --- |
@@ -475,10 +475,12 @@ In all, 1,039,705 checks, 0 failed. The test programs are not in the repository.
 
 The game rumbles with its own pattern when a remote connects, and on the buttons of the menus.
 
-**Checks:** 32-bit, 64-bit and Debug compile, and nothing is missing with Aurora. Without Aurora, 223 symbols are missing, three more than before: the new functions in `aurora.dll`. Bowling alone misses 357, as before. Clang: only the known files have errors. The older tests pass.
+**Checks:** 32-bit, 64-bit and Debug compile, and nothing is missing with Aurora. Without Aurora, 224 symbols are missing, four more than before: the new functions in `aurora.dll`. Bowling alone misses 357, as before. Clang: only the known files have errors. The older tests pass.
+
+**Error found and fixed:** the first pairing hung. Windows does one thing at a time with a Bluetooth handle, and the code was sent with the handle that was still pairing. It has its own now (`PortPair.cpp`). Before that, the remote was in Windows without a code. It looked fine there, but the remote only flashed.
 
 **Open:**
 
-- A real remote: whether Windows lets it through, how many reports arrive, and how the swing feels with 15 ms of delay.
+- A real remote in the game: the pointer with a sensor bar, rumble, and how the swing feels with 15 ms of delay. Pairing with the red button.
 - The "-TR" model, a DolphinBar, and more than one remote in the game.
 - Nunchuk, for Boxing. The other sports do not need it.
