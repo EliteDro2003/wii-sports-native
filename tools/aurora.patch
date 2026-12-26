@@ -1,3 +1,61 @@
+diff --git a/include/dolphin/gx/GXAurora.h b/include/dolphin/gx/GXAurora.h
+index 60a64be..c70f9f0 100644
+--- a/include/dolphin/gx/GXAurora.h
++++ b/include/dolphin/gx/GXAurora.h
+@@ -111,6 +111,11 @@ extern "C" {
+ /** Sets whether subsequent draws wait for pipeline compilation. Followed by a u8 boolean. */
+ #define GX_AURORA_SET_DRAWS_BLOCKING 0x0042
+ 
++/**
++ * GX_AURORA_SET_COPY_UNSCALED: 1 byte, 0 or 1
++ */
++#define GX_AURORA_SET_COPY_UNSCALED 0x0043
++
+ /**
+  * Asynchronous readback of EFB points.
+  *
+@@ -202,6 +207,12 @@ void AuroraGXSync(void);
+  */
+ void AuroraSetDrawsBlocking(bool blocking);
+ 
++/**
++ * When true, GXCopyTex makes textures of the size in GXSetTexCopyDst, however large the framebuffer is.
++ * For effects that count in texels of the copy, such as a blur.
++ */
++void AuroraSetCopyUnscaled(bool unscaled);
++
+ /**
+  * Sets the actual render viewport in native framebuffer coordinates.
+  * Overrides the automatically scaled values set by the logical GXSetViewport.
+diff --git a/lib/dolphin/gx/GXAurora.cpp b/lib/dolphin/gx/GXAurora.cpp
+index 6cfb354..2d13e55 100644
+--- a/lib/dolphin/gx/GXAurora.cpp
++++ b/lib/dolphin/gx/GXAurora.cpp
+@@ -56,6 +56,11 @@ void AuroraSetDrawsBlocking(bool blocking) {
+   GX_WRITE_U8(blocking);
+ }
+ 
++void AuroraSetCopyUnscaled(bool unscaled) {
++  GX_WRITE_AURORA(GX_AURORA_SET_COPY_UNSCALED);
++  GX_WRITE_U8(unscaled);
++}
++
+ void GXSetViewportRender(f32 left, f32 top, f32 wd, f32 ht, f32 nearz, f32 farz) {
+   GX_WRITE_AURORA(GX_AURORA_LOAD_VIEWPORT_RENDER);
+   GX_WRITE_F32(left);
+diff --git a/lib/dolphin/gx/GXFrameBuffer.cpp b/lib/dolphin/gx/GXFrameBuffer.cpp
+index 85c29e7..b089aac 100644
+--- a/lib/dolphin/gx/GXFrameBuffer.cpp
++++ b/lib/dolphin/gx/GXFrameBuffer.cpp
+@@ -13,7 +13,7 @@
+ 
+ namespace {
+ aurora::Vec2<uint32_t> scale_copy_dst(u32 logicalWidth, u32 logicalHeight) {
+-  if (g_gxState.viewportPolicy == AURORA_VIEWPORT_NATIVE) {
++  if (g_gxState.viewportPolicy == AURORA_VIEWPORT_NATIVE || g_gxState.copyUnscaled) {
+     return {logicalWidth, logicalHeight};
+   }
+ 
 diff --git a/lib/dolphin/gx/GXManage.cpp b/lib/dolphin/gx/GXManage.cpp
 index 895ba49..d5e2d57 100644
 --- a/lib/dolphin/gx/GXManage.cpp
@@ -13,7 +71,7 @@ index 895ba49..d5e2d57 100644
      }
    }
 diff --git a/lib/dolphin/gx/GXTev.cpp b/lib/dolphin/gx/GXTev.cpp
-index 5b88284..d304819 100644
+index 5b88284..1ed9015 100644
 --- a/lib/dolphin/gx/GXTev.cpp
 +++ b/lib/dolphin/gx/GXTev.cpp
 @@ -150,6 +150,7 @@ void GXSetTevOrder(GXTevStageID id, GXTexCoordID tcid, GXTexMapID tmid, GXChanne
@@ -24,6 +82,30 @@ index 5b88284..d304819 100644
  
    if (id & 1) {
      SET_REG_FIELD(0, *ptref, 3, 12, tmap);
+@@ -169,7 +170,22 @@ void GXSetTevOrder(GXTevStageID id, GXTexCoordID tcid, GXTexMapID tmid, GXChanne
+ }
+ 
+ void GXSetZTexture(GXZTexOp op, GXTexFmt fmt, u32 bias) {
+-  // TODO
++  u32 bits = 2;
++  if (fmt == GX_TF_Z8) {
++    bits = 0;
++  } else if (fmt == GX_TF_Z16) {
++    bits = 1;
++  }
++  u32 reg0 = 0;
++  SET_REG_FIELD(0, reg0, 24, 0, bias);
++  SET_REG_FIELD(0, reg0, 8, 24, 0xF4);
++  u32 reg1 = 0;
++  SET_REG_FIELD(0, reg1, 2, 0, bits);
++  SET_REG_FIELD(0, reg1, 2, 2, op);
++  SET_REG_FIELD(0, reg1, 8, 24, 0xF5);
++  GX_WRITE_RAS_REG(reg0);
++  GX_WRITE_RAS_REG(reg1);
++  __gx->bpSent = 1;
+ }
+ 
+ void GXSetNumTevStages(u8 num) {
 diff --git a/lib/dolphin/gx/__gx.h b/lib/dolphin/gx/__gx.h
 index 736d314..ea92b69 100644
 --- a/lib/dolphin/gx/__gx.h
@@ -36,6 +118,69 @@ index 736d314..ea92b69 100644
    u8 tcsManEnab;    // bitmask: manual tex coord scale enabled per coord
    u32 suScis0;      // scissor top-left
    u32 suScis1;      // scissor bottom-right
+diff --git a/lib/gfx/tex_copy_conv.cpp b/lib/gfx/tex_copy_conv.cpp
+index 62ce96c..c44ea5b 100644
+--- a/lib/gfx/tex_copy_conv.cpp
++++ b/lib/gfx/tex_copy_conv.cpp
+@@ -56,7 +56,17 @@ var<private> uvs: array<vec2f, 3> = array(
+ }
+ 
+ fn sample_efb(uv: vec2f) -> vec4f {
+-    let c = textureSample(src, src_samp, uv);
++    // One linear sample covers 2x2 texels. Take more when the copy is less than half as large
++    let step = vec2f(dpdx(uv.x), dpdy(uv.y));
++    let count = vec2i(clamp(ceil(step * vec2f(textureDimensions(src)) * 0.5 - 0.01), vec2f(1.0), vec2f(4.0)));
++    var c = vec4f(0.0);
++    for (var y = 0; y < count.y; y++) {
++        for (var x = 0; x < count.x; x++) {
++            let at = (vec2f(vec2i(x, y)) + 0.5) / vec2f(count) - 0.5;
++            c += textureSampleLevel(src, src_samp, uv + at * step, 0.0);
++        }
++    }
++    c /= f32(count.x * count.y);
+     return vec4f(c.rgb, select(c.a, 1.0, ubuf.opaqueAlpha != 0u));
+ }
+ 
+diff --git a/lib/gfx/texture_convert.cpp b/lib/gfx/texture_convert.cpp
+index b2f791b..ed29058 100644
+--- a/lib/gfx/texture_convert.cpp
++++ b/lib/gfx/texture_convert.cpp
+@@ -603,12 +603,14 @@ ConvertedTexture convert_texture(u32 format, uint32_t width, uint32_t height, ui
+     converted = DecodeTiled<TextureDecoderI4>(width, height, mips, data);
+     break;
+   case GX_TF_I8:
++  case GX_TF_Z8:
+     converted = DecodeTiled<TextureDecoderI8>(width, height, mips, data);
+     break;
+   case GX_TF_IA4:
+     converted = DecodeTiled<TextureDecoderIA4>(width, height, mips, data);
+     break;
+   case GX_TF_IA8:
++  case GX_TF_Z16:
+     converted = DecodeTiled<TextureDecoderIA8>(width, height, mips, data);
+     break;
+   case GX_TF_C4:
+@@ -627,6 +629,7 @@ ConvertedTexture convert_texture(u32 format, uint32_t width, uint32_t height, ui
+     converted = DecodeTiled<TextureDecoderRGB5A3>(width, height, mips, data);
+     break;
+   case GX_TF_RGBA8:
++  case GX_TF_Z24X8: // The game can also load depth from memory
+     converted = BuildRGBA8FromGCN(width, height, mips, data);
+     break;
+   case GX_TF_CMPR:
+diff --git a/lib/gx/command_processor.cpp b/lib/gx/command_processor.cpp
+index e846a89..b29badd 100644
+--- a/lib/gx/command_processor.cpp
++++ b/lib/gx/command_processor.cpp
+@@ -720,6 +720,8 @@ void handle_aurora(ByteReader& reader) noexcept {
+       g_gxState.drawsBlocking = blocking;
+       g_gxState.dirty |= DirtyPipeline;
+     }
++  } else if (subCmd == GX_AURORA_SET_COPY_UNSCALED) {
++    g_gxState.copyUnscaled = reader.read<u8>() != 0;
+   } else if (subCmd == GX_AURORA_LOAD_COPY_SRC) {
+     const s32 left = reader.read<s32>();
+     const s32 top = reader.read<s32>();
 diff --git a/lib/gx/fifo.cpp b/lib/gx/fifo.cpp
 index 3c62a6d..ffaf426 100644
 --- a/lib/gx/fifo.cpp
@@ -51,7 +196,7 @@ index 3c62a6d..ffaf426 100644
    detail::sBufferData = static_cast<uint8_t*>(malloc(initialCapacity));
    AURORA_ASSERT(detail::sBufferData != nullptr, "fifo::init: failed to allocate {} bytes", initialCapacity);
 diff --git a/lib/gx/gx.cpp b/lib/gx/gx.cpp
-index 490de4c..6c33f06 100644
+index 490de4c..c4e2150 100644
 --- a/lib/gx/gx.cpp
 +++ b/lib/gx/gx.cpp
 @@ -434,12 +434,21 @@ void populate_pipeline_config(PipelineConfig& config, GXPrimitive primitive, GXV
@@ -76,11 +221,67 @@ index 490de4c..6c33f06 100644
    }
    config.shaderConfig.numIndStages = g_gxState.numIndStages;
    for (u8 i = 0; i < MaxColorChannels; ++i) {
+@@ -459,6 +468,11 @@ void populate_pipeline_config(PipelineConfig& config, GXPrimitive primitive, GXV
+   if (g_gxState.alphaCompare) {
+     config.shaderConfig.alphaCompare = g_gxState.alphaCompare;
+   }
++  if (g_gxState.zTexOp != GX_ZT_DISABLE) {
++    config.shaderConfig.zTexOp = g_gxState.zTexOp;
++    config.shaderConfig.zTexFmt = g_gxState.zTexFmt;
++    config.shaderConfig.zTexBias = g_gxState.zTexBias;
++  }
+   const auto cullMode = config.shaderConfig.lineMode == 0 ? g_gxState.cullMode : GX_CULL_NONE;
+   const auto [polygonOffset, polygonOffsetScale] = polygon_offset_for_cull_mode(cullMode);
+   const bool hasAlpha = efb_has_alpha(g_gxState.pixelFmt);
 diff --git a/lib/gx/gx.hpp b/lib/gx/gx.hpp
-index 257f127..14b1693 100644
+index 257f127..1d12354 100644
 --- a/lib/gx/gx.hpp
 +++ b/lib/gx/gx.hpp
-@@ -534,6 +534,7 @@ struct ShaderInfo {
+@@ -357,6 +357,9 @@ struct GXState {
+   bool zCompLocBeforeTex = false;
+   u32 dstAlpha; // u8; UINT32_MAX = disabled
+   AlphaCompare alphaCompare;
++  GXZTexOp zTexOp = GX_ZT_DISABLE;
++  u8 zTexFmt = 0; // 0 = Z8, 1 = Z16, 2 = Z24X8
++  u32 zTexBias = 0;
+   std::array<Vec4<float>, MaxTevRegs> colorRegs;
+   std::array<Vec4<float>, GX_MAX_KCOLOR> kcolors;
+   std::array<ColorChannelConfig, MaxColorChannels> colorChannelConfig;
+@@ -415,6 +418,7 @@ struct GXState {
+ 
+   // Cache state
+   bool drawsBlocking = false;
++  bool copyUnscaled = false;
+   std::array<gfx::TextureBind, MaxTextures> textures;
+   u16 lastVtxSize = 0;
+   GXVtxFmt lastVtxFmt = GX_MAX_VTXFMT;
+@@ -505,7 +509,8 @@ struct ShaderConfig {
+   u8 lineMode : 2 = 0; // 1 = GX_LINES, 2 = GX_LINESTRIP, 3 = GX_POINTS
+   u8 fogRangeEnabled : 1 = false;
+   u8 pad1 : 5 = 0;
+-  u8 pad2 = 0;
++  u8 zTexOp : 4 = GX_ZT_DISABLE; // The texture of the last TEV stage changes the depth
++  u8 zTexFmt : 4 = 0;
+   std::array<AttrConfig, MaxVtxAttr> attrs;
+   std::array<TevSwap, MaxTevSwap> tevSwapTable;
+   std::array<TevStage, MaxTevStages> tevStages;
+@@ -515,6 +520,15 @@ struct ShaderConfig {
+   AlphaCompare alphaCompare;
+   std::array<IndStage, MaxIndStages> indStages{};
+   u32 numIndStages = 0;
++  u32 zTexBias = 0;
++
++  // The next stage adds to the texture coordinate of this one, also if this one is not indirect
++  bool next_adds_to_tex_coord(u32 stage) const {
++    return stage + 1 < tevStageCount && tevStages[stage + 1].indTexAddPrev;
++  }
++  bool is_z_texture_stage(u32 stage) const {
++    return zTexOp != GX_ZT_DISABLE && stage + 1 == tevStageCount && tevStages[stage].texMapId != GX_TEXMAP_NULL;
++  }
+ 
+   bool operator==(const ShaderConfig& rhs) const { return memcmp(this, &rhs, sizeof(*this)) == 0; }
+ };
+@@ -534,6 +548,7 @@ struct ShaderInfo {
    std::bitset<MaxColorChannels / 2> sampledColorChannels;
    std::bitset<MaxTevRegs> loadsTevReg;
    std::bitset<MaxTevRegs> writesTevReg;
@@ -88,8 +289,144 @@ index 257f127..14b1693 100644
    std::bitset<MaxPTTexMtx> usesPTTexMtx;
    std::bitset<MaxVtxAttr> indexAttr;
    std::bitset<MaxIndStages> usedIndStages;
+diff --git a/lib/gx/pipeline.hpp b/lib/gx/pipeline.hpp
+index 54456ed..d01d0e0 100644
+--- a/lib/gx/pipeline.hpp
++++ b/lib/gx/pipeline.hpp
+@@ -17,7 +17,7 @@ struct DrawData {
+   uint32_t dstAlpha;
+ };
+ 
+-constexpr uint32_t GXPipelineConfigVersion = 13;
++constexpr uint32_t GXPipelineConfigVersion = 14;
+ struct PipelineConfig {
+   uint32_t version = GXPipelineConfigVersion;
+   uint32_t msaaSamples = 1; // deprecated
+diff --git a/lib/gx/regs.cpp b/lib/gx/regs.cpp
+index 8c53e79..c718001 100644
+--- a/lib/gx/regs.cpp
++++ b/lib/gx/regs.cpp
+@@ -453,6 +453,16 @@ void bp_alpha_compare(u8, u32 value) noexcept {
+   g_gxState.alphaCompare.op = static_cast<GXAlphaOp>(reg_get(value, 2, 22));
+ }
+ 
++// Z texture (0xF4-0xF5)
++void bp_z_texture(u8 reg, u32 value) noexcept {
++  if (reg == 0xF4) {
++    g_gxState.zTexBias = reg_get(value, 24, 0);
++  } else {
++    g_gxState.zTexFmt = static_cast<u8>(reg_get(value, 2, 0));
++    g_gxState.zTexOp = static_cast<GXZTexOp>(reg_get(value, 2, 2));
++  }
++}
++
+ // TEV K select (0xF6-0xFD)
+ void bp_ksel(u8 reg, u32 value) noexcept {
+   u32 kselIdx = reg - 0xF6;
+@@ -578,6 +588,8 @@ constexpr auto kBpRegs = [] {
+   regs[0xF1] = {bp_fog3, DirtyPipeline | DirtyUniform}; // fog.type affects shader
+   regs[0xF2] = {bp_fog_color, DirtyUniform};
+   regs[0xF3] = {bp_alpha_compare, DirtyPipeline};
++  regs[0xF4] = {bp_z_texture, DirtyPipeline};
++  regs[0xF5] = {bp_z_texture, DirtyPipeline};
+   for (u8 r = 0xF6; r <= 0xFD; ++r) {
+     regs[r] = {bp_ksel, DirtyPipeline};
+   }
+diff --git a/lib/gx/shader.cpp b/lib/gx/shader.cpp
+index 2d10095..7d9b5ba 100644
+--- a/lib/gx/shader.cpp
++++ b/lib/gx/shader.cpp
+@@ -1213,6 +1213,9 @@ std::string build_shader_source(const ShaderConfig& config, DstAlphaMode dstAlph
+       vtxXfrAttrs += fmt::format("\n    var tc{} = vec4f({}, 1.0);", i, nbt_slice_local(NbtSlice::B));
+     } else if (tcg.src == GX_TG_TANGENT) {
+       vtxXfrAttrs += fmt::format("\n    var tc{} = vec4f({}, 1.0);", i, nbt_slice_local(NbtSlice::T));
++    } else if (tcg.src == GX_MAX_TEXGENSRC) {
++      // The console reads zero for a texcoord when there are no texgens
++      vtxXfrAttrs += fmt::format("\n    var tc{} = vec4f(0.0, 0.0, 1.0, 1.0);", i);
+     } else
+       UNLIKELY FATAL("unhandled tcg src {}", underlying(tcg.src));
+     if (tcg.type == GX_TG_MTX2x4 || tcg.type == GX_TG_MTX3x4) {
+@@ -1318,8 +1321,9 @@ std::string build_shader_source(const ShaderConfig& config, DstAlphaMode dstAlph
+     const bool needsIndirectCoord = stage.indTexMtxId != GX_ITM_OFF;
+     const bool hasIndirectStage = stage.indTexStage < config.numIndStages;
+     const bool needsTevTexCoord =
+-        needsIndirectCoord || stage.indTexWrapS != GX_ITW_OFF || stage.indTexWrapT != GX_ITW_OFF || stage.indTexAddPrev;
+-    const bool needsTextureSample = uses_texture_sample(stage);
++        needsIndirectCoord || stage.indTexWrapS != GX_ITW_OFF || stage.indTexWrapT != GX_ITW_OFF ||
++        stage.indTexAddPrev || (info.usedIndStages.any() && config.next_adds_to_tex_coord(i));
++    const bool needsTextureSample = uses_texture_sample(stage) || config.is_z_texture_stage(i);
+     if (!needsTevTexCoord && !needsTextureSample) {
+       continue;
+     }
+@@ -1408,7 +1412,8 @@ std::string build_shader_source(const ShaderConfig& config, DstAlphaMode dstAlph
+       }
+ 
+       // Don't convert to/from texel space if we can avoid it
+-      const bool useSimpleCoords = stage.indTexMtxId == GX_ITM_OFF && !stage.indTexAddPrev;
++      const bool useSimpleCoords = stage.indTexMtxId == GX_ITM_OFF && !stage.indTexAddPrev &&
++                                   !(info.usedIndStages.any() && config.next_adds_to_tex_coord(i));
+ 
+       // Wrap base coord and combine with the indirect translation.
+       auto wrap_comp = [](GXIndTexWrap wrap, std::string&& coord) -> std::string {
+@@ -1492,6 +1497,23 @@ std::string build_shader_source(const ShaderConfig& config, DstAlphaMode dstAlph
+   if (info.usesPTTexMtx.any()) {
+     uniBufAttrs += fmt::format("\n    postmtx: array<mat3x4f, {}>,", MaxPTTexMtx);
+   }
++  const bool writesZTexture = config.tevStageCount > 0 && config.is_z_texture_stage(config.tevStageCount - 1);
++  if (writesZTexture) {
++    fragmentFn += fmt::format("\n    // Z texture\n    let zTexel = vec4u(round(clamp(sampled{}, vec4f(0.0), vec4f(1.0)) * 255.0));",
++                              config.tevStageCount - 1);
++    std::string_view texelZ = "(zTexel.r << 16u) | (zTexel.g << 8u) | zTexel.b"sv;
++    if (config.zTexFmt == 0) {
++      texelZ = "zTexel.r"sv;
++    } else if (config.zTexFmt == 1) {
++      texelZ = "(zTexel.r << 8u) | zTexel.a"sv; // As the copy of the depth makes them
++    }
++    const std::string_view fragmentZ = UseReversedZ ? "(1.0 - in.pos.z)"sv : "in.pos.z"sv;
++    fragmentFn += fmt::format("\n    var zTexZ = ({}) + {}u;", texelZ, config.zTexBias);
++    if (config.zTexOp == GX_ZT_ADD) {
++      fragmentFn += fmt::format("\n    zTexZ += u32(clamp({}, 0.0, 1.0) * 16777215.0 + 0.5);", fragmentZ);
++    }
++    fragmentFn += "\n    let zTexDepth = f32(zTexZ & 0xFFFFFFu) / 16777215.0;";
++  }
+   if (info.usesFog) {
+     uniformPre +=
+         "\n"
+@@ -1505,7 +1527,7 @@ std::string build_shader_source(const ShaderConfig& config, DstAlphaMode dstAlph
+         "}";
+     uniBufAttrs += "\n    fog: Fog,";
+ 
+-    const std::string_view fogDepth = UseReversedZ ? "(1.0 - in.pos.z)" : "in.pos.z";
++    const std::string_view fogDepth = writesZTexture ? "zTexDepth" : UseReversedZ ? "(1.0 - in.pos.z)" : "in.pos.z";
+     if ((config.fogType & 0x08) != 0) {
+       fragmentFn += fmt::format("\n    // Orthographic fog\n    var fogBase = ubuf.fog.a * {};", fogDepth);
+     } else {
+@@ -1637,6 +1659,23 @@ std::string build_shader_source(const ShaderConfig& config, DstAlphaMode dstAlph
+     fragmentReturn = "\n    return FragmentOutput(vec4f(prev.rgb, 1.0), prev);";
+   }
+ 
++  if (writesZTexture) {
++    // Put the output so far into a structure with the depth
++    const std::string_view depth = UseReversedZ ? "1.0 - zTexDepth"sv : "zTexDepth"sv;
++    if (fragmentOutput.empty()) {
++      fragmentOutput = "\nstruct FragmentOutput {\n    @location(0) color: vec4f,\n    @builtin(frag_depth) depth: f32,\n};\n";
++      fragmentOutputType = "FragmentOutput"sv;
++      fragmentReturn = fmt::format("\n    return FragmentOutput(prev, {});", depth);
++    } else {
++      fragmentOutput.insert(fragmentOutput.rfind("};"), "    @builtin(frag_depth) depth: f32,\n");
++      if (dstAlphaMode == DstAlphaMode::DualSource) {
++        fragmentReturn = fmt::format("\n    return FragmentOutput(vec4f(prev.rgb, 1.0), prev, {});", depth);
++      } else {
++        fragmentReturn.insert(fragmentReturn.rfind("\n    return"), fmt::format("\n    out.depth = {};", depth));
++      }
++    }
++  }
++
+   auto shaderSource =
+       fmt::format(R"""(
+ fn bswap32(v: u32, le: bool) -> u32 {{
 diff --git a/lib/gx/shader_info.cpp b/lib/gx/shader_info.cpp
-index bccde64..93b4bb3 100644
+index bccde64..463b4e3 100644
 --- a/lib/gx/shader_info.cpp
 +++ b/lib/gx/shader_info.cpp
 @@ -43,29 +43,45 @@ Vec4<float> texture_size_bias(const gfx::TextureBind& tex) {
@@ -169,11 +506,50 @@ index bccde64..93b4bb3 100644
        info.loadsTevReg.set(GX_TEVREG2);
      }
      break;
-@@ -274,6 +290,7 @@ ShaderInfo build_shader_info(const ShaderConfig& config) noexcept {
+@@ -274,6 +290,11 @@ ShaderInfo build_shader_info(const ShaderConfig& config) noexcept {
        info.loadsTevReg.set(stage.alphaOp.outReg);
        info.writesTevReg.set(stage.alphaOp.outReg);
      }
 +    info.writesTevAlpha.set(stage.alphaOp.outReg);
++    if (config.is_z_texture_stage(i)) {
++      info.sampledTexCoords.set(stage.texCoordId);
++      info.sampledTextures.set(stage.texMapId);
++    }
    }
    for (int i = 0; i < config.tevStageCount; ++i) {
      const auto& stage = config.tevStages[i];
+@@ -283,7 +304,8 @@ ShaderInfo build_shader_info(const ShaderConfig& config) noexcept {
+     }
+     const bool usesIndStage = stage.indTexMtxId != GX_ITM_OFF || is_alpha_bump_channel(stage.channelId);
+     const bool usesTevTexCoord = stage.indTexMtxId != GX_ITM_OFF || stage.indTexWrapS != GX_ITW_OFF ||
+-                                 stage.indTexWrapT != GX_ITW_OFF || stage.indTexAddPrev;
++                                 stage.indTexWrapT != GX_ITW_OFF || stage.indTexAddPrev ||
++                                 (config.next_adds_to_tex_coord(i) && stage.texMapId != GX_TEXMAP_NULL);
+     if (usesTevTexCoord && stage.texCoordId != GX_TEXCOORD_NULL) {
+       info.sampledTexCoords.set(stage.texCoordId);
+     }
+diff --git a/lib/gx/texture.cpp b/lib/gx/texture.cpp
+index 33a8c99..a9c561c 100644
+--- a/lib/gx/texture.cpp
++++ b/lib/gx/texture.cpp
+@@ -556,17 +556,20 @@ size_t texture_source_size(u32 format, u32 width, u32 height, u32 mipCount) noex
+       total += div_ceil(static_cast<u32>(mipWidth), 8) * div_ceil(static_cast<u32>(mipHeight), 8) * 32;
+       break;
+     case GX_TF_I8:
++    case GX_TF_Z8:
+     case GX_TF_IA4:
+     case GX_TF_C8:
+       total += div_ceil(static_cast<u32>(mipWidth), 8) * div_ceil(static_cast<u32>(mipHeight), 4) * 32;
+       break;
+     case GX_TF_IA8:
++    case GX_TF_Z16:
+     case GX_TF_RGB565:
+     case GX_TF_RGB5A3:
+     case GX_TF_C14X2:
+       total += div_ceil(static_cast<u32>(mipWidth), 4) * div_ceil(static_cast<u32>(mipHeight), 4) * 32;
+       break;
+     case GX_TF_RGBA8:
++    case GX_TF_Z24X8:
+       total += div_ceil(static_cast<u32>(mipWidth), 4) * div_ceil(static_cast<u32>(mipHeight), 4) * 64;
+       break;
+     default:

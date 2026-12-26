@@ -64,6 +64,13 @@ void GXCreateFrameBuffer(unsigned int width, unsigned int height);
 void GXRestoreFrameBuffer(void);
 
 /**
+ * @brief Makes GXCopyTex copy at the size of the Wii, also in a larger window
+ * @details For a blur. It takes samples a few dots apart. In a larger copy the
+ * samples no longer touch, and the picture looks doubled.
+ */
+void PortAuroraCopySmall(int on);
+
+/**
  * @brief Writes bytes to the graphics pipe, or to the display list that the
  * game records at the moment
  */

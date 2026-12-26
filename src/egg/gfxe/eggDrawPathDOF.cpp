@@ -1,3 +1,5 @@
+#include <port/PortAurora.h>
+
 #include <egg/gfxe.h>
 
 #include <nw4r/math.h>
@@ -301,7 +303,10 @@ void DrawPathDOF::internalDrawStandard(u16 step) {
         TextureBuffer* pHalf =
             TextureBuffer::alloc(bufferW, bufferH, GX_TF_RGBA8);
         pHalf->setVFilterBlur();
+        // PORT: The blur counts in dots of this copy
+        PortAuroraCopySmall(true);
         pHalf->capture(workX, workY);
+        PortAuroraCopySmall(false);
         pHalf->setLoadMap(GX_TEXMAP0);
 
         mpTexBuffer = TextureBuffer::alloc(bufferW, bufferH, GX_TF_RGBA8);

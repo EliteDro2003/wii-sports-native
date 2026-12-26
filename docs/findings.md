@@ -491,3 +491,20 @@ The disc of Wii Sports has no sound for the screen with the strap in its lists o
 - The sounds and the look of the pairing window, deferred by the owner.
 - The "-TR" model, a DolphinBar, and more than one remote in the game.
 - Nunchuk, for Boxing. The other sports do not need it.
+
+## Baseball, 2026-12-26
+
+The owner opened Baseball with a real remote. It mostly worked, with two faults. Both are fixed:
+
+| What was wrong | Cause | Fix |
+| --- | --- | --- |
+| The VS screen was black. "Play ball" was missing too | Two causes. Aurora ignored `GXSetZTexture`, and the texture that clears the depth is a table of `u32`, whose bytes are swapped on the PC. It cleared the depth to "near", so nothing drawn after it passed the depth test | `tools/aurora.patch`. The tables in `eggDrawGX.cpp` and `eggAsyncDisplay.cpp` are bytes now |
+| Double vision while the camera passes the line-up | Two causes. The mask of the blur read the wrong place, so the whole picture was blurred. And the blur takes four samples a few dots apart: in a large window they no longer touch, and look like separate pictures | `tools/aurora.patch`. `eggDrawPathDOF.cpp` makes the copy for the blur at the size of the Wii (`PortAuroraCopySmall`) |
+
+**Tested hidden:** the VS screen, the explanation, the line-up at normal and double size, "Play ball", and a whole game against the CPU. The script swings and throws every two seconds. Three innings, strikes, outs, hits of the CPU, a run, the change of sides, "You lose", the skill level, and "Play again" up to the next game. No stop and no error message of Aurora.
+
+**Not tested:** a hit by the player was not seen in the pictures. No run was compared with a Wii. The three training games of Baseball and a game for two were not run. Other effects with four samples, such as the glow of bright places, still copy at the size of the window.
+
+**Not explained:** one run stopped in the menus, with a texture but without any texture coordinate ("unhandled tcg src 21"). It did not happen again in later runs. The shader uses zero for it now, and the stored shader of that run no longer stops the game.
+
+**Checks:** 32-bit, 64-bit and Debug compile, and nothing is missing with Aurora. Without Aurora, 226 symbols are missing, one more than before: `PortAuroraCopySmall`. Clang on `src/port`, `src/egg/gfxe` and `src/egg/core`, 64-bit: only the known file `eggShadowTexture.cpp` has errors. The older tests pass. A whole game of Bowling still runs up to the next one.
