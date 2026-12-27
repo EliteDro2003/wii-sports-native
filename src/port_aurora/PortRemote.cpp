@@ -901,6 +901,17 @@ private:
 std::unique_ptr<Finder> spFinder;
 std::array<std::shared_ptr<Remote>, REMOTE_MAX> sPlayers;
 
+// Two programs cannot use one remote
+const wchar_t* const GAME_NAME = L"Local\\WiiSportsNativeGame";
+
+bool IsGameRunning() {
+    const HANDLE game = OpenMutexW(SYNCHRONIZE, FALSE, GAME_NAME);
+    if (game != nullptr) {
+        CloseHandle(game);
+    }
+    return game != nullptr;
+}
+
 // The first free place is for a new remote
 void AssignPlayers() {
     for (int i = 0; i < REMOTE_MAX; i++) {
@@ -1011,6 +1022,7 @@ extern "C" {
 void PortAuroraOpenRemotes(int barBelow) {
     Pointer::sBarBelow = barBelow != 0;
     if (spFinder == nullptr) {
+        CreateMutexW(nullptr, FALSE, GAME_NAME); // Until the program ends
         spFinder = std::make_unique<Finder>();
         PortPairDisconnectAtEnd();
     }
@@ -1031,16 +1043,23 @@ int PortAuroraReadMiis(int player, void* data) {
     return sPlayers[player]->ReadMiis(static_cast<uint8_t*>(data));
 }
 
-int PortAuroraSaveMiis(const char* path, int seconds) {
+int PortAuroraWaitRemotes(const char* path, unsigned long parent) {
     const auto say = [](const char* pWord) {
         std::printf("%s\n", pWord);
         std::fflush(stdout);
     };
-    // The other program sets this to end the search
-    const HANDLE stop = CreateEventW(nullptr, TRUE, FALSE, L"Local\\WiiSportsNativeStopMiis");
+    const HANDLE program = OpenProcess(SYNCHRONIZE, FALSE, parent);
+    if (program == nullptr) {
+        return 0;
+    }
+    // The other program sets the first one to get the Miis, and the second one to
+    // start the game, which then uses the same remotes
+    const HANDLE copy = CreateEventW(nullptr, FALSE, FALSE, L"Local\\WiiSportsNativeCopyMiis");
+    const HANDLE keep = CreateEventW(nullptr, TRUE, FALSE, L"Local\\WiiSportsNativeKeepRemotes");
+
+    spFinder = std::make_unique<Finder>();
+    PortPairDisconnectAtEnd();
     std::atomic<bool> done = false;
-    say("search");
-    PortAuroraOpenRemotes(0);
     std::thread pairing([&] {
         PortPairRemotes([&] { return done.load(); },
                         [&](PortPairStep step, unsigned long) {
@@ -1053,39 +1072,51 @@ int PortAuroraSaveMiis(const char* path, int seconds) {
     });
 
     uint8_t data[PORT_AURORA_MII_SIZE];
-    int result = 0;
-    int tries = 0;
-    bool reading = false;
-    const Clock::time_point end = Clock::now() + std::chrono::seconds(seconds);
-    while (result != 1 && tries < 3 && Clock::now() < end && WaitForSingleObject(stop, 20) != WAIT_OBJECT_0) {
+    bool connected = false;
+    int tries = 0; // Not 0 while it reads
+    const HANDLE handles[] = {program, keep, copy};
+    for (;;) {
+        const DWORD event = WaitForMultipleObjects(3, handles, FALSE, 20);
+        if (event == WAIT_OBJECT_0) {
+            break;
+        }
+        if (event == WAIT_OBJECT_0 + 1 || IsGameRunning()) {
+            // Without the end of the connection
+            say("game");
+            std::_Exit(0);
+        }
+        if (event == WAIT_OBJECT_0 + 2) {
+            tries = 3;
+        }
+
         AssignPlayers();
-        for (int i = 0; i < REMOTE_MAX && result != 1; i++) {
-            if (sPlayers[i] == nullptr) {
-                continue;
+        const auto place = std::find_if(sPlayers.begin(), sPlayers.end(), [](const auto& rRemote) { return rRemote != nullptr; });
+        if (connected != (place != sPlayers.end())) {
+            connected = !connected;
+            say(connected ? "connected" : "gone");
+        }
+        if (tries == 0) {
+            continue;
+        }
+        const int result = connected ? PortAuroraReadMiis(static_cast<int>(place - sPlayers.begin()), data) : -1;
+        if (result == 1) {
+            bool written = false;
+            if (std::FILE* pFile = std::fopen(path, "wb")) {
+                written = std::fwrite(data, 1, sizeof(data), pFile) == sizeof(data);
+                written = std::fclose(pFile) == 0 && written;
             }
-            if (!reading) {
-                reading = true;
-                say("read");
-            }
-            result = PortAuroraReadMiis(i, data);
-            tries += result < 0;
+            tries = 0;
+            say(written ? "done" : "failed");
+        } else if (result < 0 && (--tries == 0 || !connected)) {
+            tries = 0;
+            say("failed");
         }
     }
     done = true;
-
-    bool written = false;
-    if (result == 1) {
-        if (std::FILE* pFile = std::fopen(path, "wb")) {
-            written = std::fwrite(data, 1, sizeof(data), pFile) == sizeof(data);
-            written = std::fclose(pFile) == 0 && written;
-        }
-    }
-    say(written ? "done" : reading ? "failed" : "none");
     PortRemoteEnd();
-    pairing.join(); // Up to 4 seconds, if it searches
+    pairing.join();       // Up to 4 seconds, if it searches
     PortPairDisconnect(); // One that was paired at the last moment
-    CloseHandle(stop);
-    return written;
+    return 1;
 }
 
 int PortAuroraTestRemote(int seconds, int barBelow) {

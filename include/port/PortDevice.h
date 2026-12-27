@@ -3,7 +3,7 @@
 
 /**
  * @brief Gives all Wii Remotes the Miis of a file, for tests
- * @param pPath File with the Miis of a remote, as --save-miis writes it
+ * @param pPath File with the Miis of a remote, as --wait-remotes writes it
  */
 void PortDeviceSetMiis(const char* pPath);
 

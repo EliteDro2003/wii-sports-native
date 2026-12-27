@@ -148,13 +148,14 @@ int PortAuroraSetMotor(int player, int on);
 int PortAuroraReadMiis(int player, void* data);
 
 /**
- * @brief Waits for a Wii Remote, pairs it if it needs that, and writes its Miis into
- * a file, without the game
- * @details For wii-sports-config.exe. Prints a word for each step.
+ * @brief Pairs Wii Remotes and stays connected with them, without the game, until the
+ * program with the number "parent" ends
+ * @details For wii-sports-config.exe. Prints a word for each step. Its events let this
+ * write the Miis of a remote into a file, or hand the remotes to the game.
  *
- * @return 0 if there are no Miis from a remote
+ * @return 0 if there is no such program
  */
-int PortAuroraSaveMiis(const char* path, int seconds);
+int PortAuroraWaitRemotes(const char* path, unsigned long parent);
 
 /**
  * @brief Pairs a Wii Remote with Windows, with the code that it wants

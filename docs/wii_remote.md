@@ -10,6 +10,10 @@ The game can use real Wii Remotes over Bluetooth. The owner played with a real o
 
 ## 1. Connect it to Windows
 
+### With the config program
+
+Open `wii-sports-config.exe` and hold 1 and 2 on the remote, until it says "Wii Remote connected". "Copy from Wii Remote" only works then. "Launch" starts the game, which goes on with the same remote. "Close" turns the remote off.
+
 ### With the window
 
 ```
@@ -101,7 +105,7 @@ Things to look at: the pointer in the menus, the swing and the release of B, spi
 - The pointer is computed the way KPAD does it, with roll, with one visible end of the bar, and with gravity as a check. Aurora's own way mixes up left and right and ignores roll.
 - A Nunchuk can go in and out at any time. The remote says so by itself and then stops its reports. The program lets the Nunchuk send without its code, reads its calibration, and asks for report 0x37. That one has less room for the dots of the camera, so the camera gets another mode too. Where the stick is at first counts as its middle, as on the Wii.
 - `WPADControlMotor` goes to the real remote first, and else to Aurora.
-- The Miis on the remote are in its memory at 0x0FCA, in two copies. The game asks for them on the tab "Wii Remote" of the choice of Miis, and a thread reads them. `--save-miis FILE` writes them into a file, and the config program uses that. `--remote-miis FILE` takes such a file as the memory of a remote, for tests. The program only reads this memory, it never writes to it.
+- The Miis on the remote are in its memory at 0x0FCA, in two copies. The game asks for them on the tab "Wii Remote" of the choice of Miis, and a thread reads them. `--wait-remotes FILE PROGRAM` writes them into a file, and the config program uses that. `--remote-miis FILE` takes such a file as the memory of a remote, for tests. The program only reads this memory, it never writes to it.
 - The search is off with `--hidden`, `--play` and `--speed`.
 
 The facts about the reports come from the decompiled WPAD and KPAD and from public documentation. No code of an emulator was used.
