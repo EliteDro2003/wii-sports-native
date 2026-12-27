@@ -20,30 +20,30 @@ Open `wii-sports-config.exe` and hold 1 and 2 on the remote, until it says "Wii 
 build\64-Release\wii-sports.exe --remotes <disc image>
 ```
 
-The window "Controller pairing" shows both ways to pair, the state of the pairing, and the four players. Hold 1 and 2 until it says that the player is connected, or press the red button. Up to four remotes can join, one after the other. Each one rumbles when it connects. "Start game" starts the game: click it, press Enter, or point at it and press A. Esc closes the program.
+The window "Controller pairing" shows both ways to pair, the state of the pairing, and the four players. Hold 1 and 2 until it says that the player is connected, or press the red button. Up to four remotes can join, one after the other. Each one rumbles when it connects. "Start game" leads to the credits for 5 seconds, then to the notices, and then to the game: click it, press Enter, or point at it and press A. The notices wait for A on any connected remote, a click or Space. The search for new remotes ends there, so connect all of them first. Esc closes the program, also on the later pages.
 
-The pictures and the letters come from the disc image. The back of the remote with the battery case is drawn by the program.
+The window opens on the screen, at the size and in the kind of window that `wii-sports-config.exe` has for the game. The pictures and the letters come from the disc image. The back of the remote with the battery case is drawn by the program.
 
-**Sounds:** the window plays WAV files from the folder `sounds` next to the program. None come with the port, and it works without them. Never put sounds of a game in git. If the first file is missing, it tries the next.
+**Sounds:** the window plays sounds of the game from the disc image. WAV files in a folder `sounds` next to the program take their place. If the first file is missing, it tries the next, and then the disc. None come with the port. Never put sounds of a game in git.
 
-| When | File |
-| --- | --- |
-| The window opens | `Menu.wav`, `remotes.wav`, `strap_push_ab.wav` |
-| No remote is there, every 4 seconds | `Waiting.wav` |
-| A click, or a button of a connected remote | `Select.wav` |
-| It found a remote | `Found.wav`, `calibration_check_in.wav` |
-| It pairs, every 1.6 seconds, at half the volume after 5 seconds | `Choose 4.wav`, `calibration_checking_loop.wav` |
-| The first try failed, and it tries again | `Again.wav` |
-| A remote connects | `Approved.wav`, `calibration_ok.wav` |
-| The fourth remote connects | `All connected.wav`, `calibration_all_ok.wav`, `Approved.wav`, `calibration_ok.wav` |
-| A remote is gone | `Back.wav` |
-| The game starts | `Load.wav`, `calibration_all_ok.wav` |
+| When | File | Sound of the disc (`RP_COMMON_SE_...`) |
+| --- | --- | --- |
+| The window opens, and the notices appear | `Menu.wav`, `remotes.wav`, `strap_push_ab.wav` | `WIN_OPEN_01` |
+| No remote is there, every 4 seconds | `Waiting.wav` | None |
+| A click, or a button of a connected remote | `Select.wav` | None |
+| It found a remote | `Found.wav`, `calibration_check_in.wav` | `MESS_OK_01_TVSP` |
+| It pairs, every 1.25 seconds, at half the volume after 5 seconds | `Choose 4.wav`, `calibration_checking_loop.wav` | `CON_Change_01` |
+| The first try failed, and it tries again | `Again.wav` | `KEY_BACK_01` |
+| A remote connects | `Approved.wav`, `calibration_ok.wav` | `MESS_OK_02_TVSP` |
+| The fourth remote connects | `All connected.wav`, `calibration_all_ok.wav`, `Approved.wav`, `calibration_ok.wav` | `MESS_OK_02_TVSP` |
+| A remote is gone | `Back.wav` | `KEY_BACK_01` |
+| "Start game", and A on the notices | `Load.wav`, `calibration_all_ok.wav` | `KEY_A_02` |
 
 The file `sounds.ini` in that folder can set the two times for the repeats, in milliseconds: `Pairing` and `Waiting` under `[Repeat]`.
 
 **If a remote does not connect,** turn on the terminal in `wii-sports-config.exe`. Lines with `[pairing ... s]` show each search, what it found, which code was tried, and the errors of Windows.
 
-**Chosen by the owner on 2026-12-26:** sounds of Wii Sports for eight of the moments, and none for waiting and for a click. They are only on the PC of the owner. **Deferred:** some parts of the look of the window are still off. Which ones is not written down yet.
+**Chosen by the owner on 2026-12-27:** the sounds of the disc in the table, the 1.25 seconds, and none for waiting and for a click. They replace WAV files that were lost with an old `build` folder. **Deferred:** some parts of the look of the window are still off. Which ones is not written down yet.
 
 ### Without the window
 
@@ -85,7 +85,7 @@ The first lamp of the remote should be on.
 
 The remotes turn off when you close the game, the pairing window or the terminal, or press Ctrl+C. After 1 and 2, pair again next time. After the red button, any button connects the remote. A crash and the Task Manager leave them on: hold the power button of the remote. `--test-remote` leaves them on too, so that the game can follow.
 
-Start the game as usual, with a window. The remote takes the place of mouse and keyboard as long as it is connected.
+Start the game as usual, with a window. The remote takes the place of mouse and keyboard as long as it is connected. Only the left mouse button still works: a click is A of the first player at the place of the mouse, also with a sensor bar. The remote points again one second later.
 
 | Option | Use |
 | --- | --- |

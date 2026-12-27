@@ -9,7 +9,7 @@ It is built from the finished [Wii Sports decompilation](https://github.com/Elit
 - **Your own Miis,** from files or from a Wii Remote
 - **Save data** on your PC
 
-[Screenshots](#screenshots) · [Progress](#progress) · [Build it](#build-and-play-wii-sports-on-windows) · [FAQ](#faq) · [Documentation](#documentation) · [License](#license)
+[Screenshots](#screenshots) · [Progress](#progress) · [Build it](#build-and-play-wii-sports-on-windows) · [FAQ](#faq) · [Documentation](#documentation) · [Credits](#credits) · [License](#license)
 
 **Status: playable, in progress.** There is no download yet, you build it yourself. The game starts from your disc image, with its menus, music, sounds and save data. All five sports run in all their modes, and so does the fitness test. A real Wii Remote works, and so does its Nunchuk, which Boxing needs. A person has played all five sports with them.
 
@@ -85,11 +85,13 @@ You need Visual Studio with C++, Python and a disc image of your own copy of Wii
 
 **Setting it up with an AI assistant?** Tell it to read [AGENTS.md](AGENTS.md) first. It has each step, how to check it, and what to do about errors.
 
-The mouse is the pointer. Its left button or Space is A, its right button is B. The keys 1 and 2, the arrows, Enter (plus), Tab (minus) and Backspace (Home) are the other buttons. The save data is in the folder `save` next to the program.
+The mouse is the pointer. Its left button or Space is A, its right button is B. The left button also works while a real Wii Remote is connected. The keys 1 and 2, the arrows, Enter (plus), Tab (minus) and Backspace (Home) are the other buttons. The save data is in the folder `save` next to the program.
 
 `build/64-Release/wii-sports-config.exe` has the settings: window or full screen, which screen, aspect ratio, resolution and anti-aliasing. "Launch" starts the game, and the first time it asks for your disc image. It does not ask if the image is next to the program: an `.iso` with any name is renamed to `game.iso`. The game opens this program by itself at its first start. It also adds your own Miis, from files or from a connected Wii Remote, and can open a terminal with the messages of the game. They are in the folder `miis` next to the program.
 
-"Launch" also opens a window that pairs up to four real Wii Remotes. Without the settings program, add `--remotes` for it, see [Real Wii Remote](docs/wii_remote.md).
+"Launch" also opens a window that pairs up to four real Wii Remotes. Without the settings program, add `--remotes` for it, see [Real Wii Remote](docs/wii_remote.md). After it, the credits show for 5 seconds.
+
+Before every start, a page tells what to know before you play. It waits for A: on a Wii Remote, with a click or with Space.
 
 ## FAQ
 
@@ -140,6 +142,12 @@ No. This is only the first Wii Sports.
 | [Port notes](docs/port_notes.md) | What was copied, what is left to do |
 | [Map of the game code](docs/code_map.md) | Where things are |
 | [Aurora](docs/aurora.md) | The graphics library, and what it provides |
+
+## Credits
+
+This port was possible thanks to [kiwi515](https://github.com/kiwi515), who leads [the decompilation](https://github.com/doldecomp/ogws), and everybody who worked on it, on its forks, on the projects that served as references, and on [Aurora](https://github.com/encounter/aurora). The program shows them before the game starts. The list is in [assets/credits/credits.txt](assets/credits/credits.txt).
+
+Are you on the list and want to change your entry or be taken out? Open an issue.
 
 ## License
 

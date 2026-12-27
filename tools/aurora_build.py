@@ -26,7 +26,8 @@ SOURCE = os.path.join(ROOT, "build", "aurora-src")
 # Our fixes for Aurora. docs/aurora.md says what they do
 PATCH = os.path.join(ROOT, "tools", "aurora.patch")
 BUILD = os.path.join(ROOT, "build", "aurora-64")
-GLUE = [os.path.join(ROOT, "src", "port_aurora", n) for n in ("PortAurora.cpp", "PortPair.cpp", "PortRemote.cpp", "PortRemoteWindow.cpp")]
+GLUE = [os.path.join(ROOT, "src", "port_aurora", n) for n in ("PortAurora.cpp", "PortPair.cpp", "PortRemote.cpp",
+                                                              "PortRemoteSound.cpp", "PortRemoteWindow.cpp")]
 
 # The port has its own versions of these. The DLL gives them out as AuroraGX...
 RENAMED = {"GXInit", "GXCopyDisp", "GXDrawDone", "GXSetDrawDoneCallback", "KPADEnableDPD", "KPADDisableDPD", "WPADControlMotor",
@@ -78,7 +79,7 @@ def make_dll(env):
     glue = []
     for path in GLUE:
         with open(path, encoding="utf-8") as f:
-            glue += re.findall(r"^\w[\w ]*\b(PortAurora\w+)\(", f.read().split('extern "C" {')[1], re.M)
+            glue += re.findall(r"^\w[\w ]*\b(PortAurora\w+)\(", f.read().partition('extern "C" {')[2], re.M)
     with open(os.path.join(AURORA_DLL, "aurora.def"), "w", encoding="utf-8") as f:
         # Without DATA, a program could take the address of a jump for the variable
         f.write("LIBRARY aurora\nEXPORTS\n" +

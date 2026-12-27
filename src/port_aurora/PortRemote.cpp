@@ -10,6 +10,7 @@
 #define NOMINMAX
 #include <windows.h>
 
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_hidapi.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_timer.h>
@@ -25,6 +26,7 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <thread>
@@ -54,6 +56,9 @@ const unsigned short PRODUCTS[] = {0x0306, 0x0330}; // The second one: "-TR", fr
 const int REMOTE_MAX = 4;
 
 const uint64_t MS = 1'000'000; // In nanoseconds
+const uint64_t CLICK_MOVE_TIME = 50 * MS;  // The hand is at the mouse before A
+const uint64_t CLICK_TIME = 80 * MS;       // The shortest press of A, a touchpad clicks in no time
+const uint64_t CLICK_KEEP_TIME = 1000 * MS; // Then the sensor bar has the hand again
 const uint64_t DELAY = 15 * MS;
 const uint64_t SILENCE_MAX = 3000 * MS;
 const uint64_t STATUS_INTERVAL = 30'000 * MS;
@@ -452,11 +457,26 @@ public:
         return 0;
     }
 
-    // Where the mouse is, for a PC without a sensor bar
-    void SetMouse(const AuroraWpadPointer& rMouse, uint64_t moved) {
+    // Where the mouse is, for a PC without a sensor bar. A click is A at that place
+    void SetMouse(const AuroraWpadPointer& rMouse, uint64_t moved, uint64_t clicked, bool held) {
         const std::lock_guard lock(mMutex);
+        const uint64_t now = SDL_GetTicksNS();
         mMouse = rMouse;
         mMouseTime = moved;
+        if (clicked != mClicked) {
+            mClicked = clicked;
+            // Only the hand of the sensor bar has to move first
+            const bool there = mBarTime == 0 || now - mBarTime > 100 * MS || now < mMouseEnd;
+            mPressStart = there ? now : now + CLICK_MOVE_TIME;
+            mPressEnd = mPressStart + CLICK_TIME;
+            mMouseEnd = mPressEnd + CLICK_KEEP_TIME;
+        }
+        if (held && now < mPressEnd) { // Not a press that began outside of the window
+            mPressEnd = std::max(mPressEnd, now + 500 * MS); // Also while the game loads
+            mMouseEnd = mPressEnd + CLICK_KEEP_TIME;
+        } else if (mPressEnd > now && mPressEnd > mPressStart + CLICK_TIME) {
+            mPressEnd = std::max(now, mPressStart + CLICK_TIME);
+        }
     }
 
     aurora::wpad::ChannelSample sample(uint32_t, uint64_t now) override {
@@ -514,10 +534,16 @@ public:
         result.synthesizedPointer = true;
         const float axes[3] = {-acc[0], -acc[2], acc[1]};
         Vec2f pos;
-        if (mPointer.Update(axes, rOld.dots, &pos, &result.distance)) {
+        const bool bar = mPointer.Update(axes, rOld.dots, &pos, &result.distance);
+        if (bar) {
             mBarTime = now;
+        }
+        if (now >= mPressStart && now < mPressEnd) {
+            result.core.button |= WPAD_BUTTON_A;
+        }
+        if (bar && (now >= mMouseEnd || !mMouse.valid)) {
             result.pointer = {pos.x, pos.y, TRUE};
-        } else if (mBarTime == 0 || mMouseTime > mBarTime) {
+        } else if (mBarTime == 0 || mMouseTime > mBarTime || now < mMouseEnd) {
             result.pointer = mMouse;
             result.precisePointer = true;
         }
@@ -830,6 +856,10 @@ private:
     Pointer mPointer;
     AuroraWpadPointer mMouse = {};
     uint64_t mMouseTime = 0;
+    uint64_t mClicked = 0;
+    uint64_t mPressStart = 0; // A, from the mouse
+    uint64_t mPressEnd = 0;
+    uint64_t mMouseEnd = 0; // Until then the mouse points, also with a sensor bar
     uint64_t mBarTime = 0; // When the camera saw the sensor bar
 
     std::thread mThread; // The last one, because it starts at once
@@ -961,6 +991,50 @@ const char* GetButtonNames(unsigned int buttons, char* pText) {
     return pText;
 }
 
+// The last click in the window. A touchpad presses and releases between two pictures, and
+// nobody would see that. So the release waits until A was down for CLICK_TIME
+std::atomic<uint64_t> sClicked = 0;
+std::atomic<SDL_FPoint> sClickPlace = SDL_FPoint{};
+std::mutex sReleaseMutex;
+std::optional<SDL_Event> sRelease;
+
+bool SDLCALL FilterMouse(void*, SDL_Event* pEvent) {
+    if ((pEvent->type != SDL_EVENT_MOUSE_BUTTON_DOWN && pEvent->type != SDL_EVENT_MOUSE_BUTTON_UP) ||
+        pEvent->button.button != SDL_BUTTON_LEFT) {
+        return true;
+    }
+    const uint64_t now = SDL_GetTicksNS();
+    const std::lock_guard lock(sReleaseMutex);
+    if (pEvent->type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+        sRelease.reset(); // The new click has its own
+        sClickPlace = SDL_FPoint{pEvent->button.x, pEvent->button.y};
+        sClicked = now;
+    } else if (now - sClicked < CLICK_TIME) {
+        sRelease = *pEvent;
+        return false;
+    }
+    return true;
+}
+
+void UpdateMouse() {
+    static bool filtered = false;
+    if (!filtered) {
+        SDL_SetEventFilter(FilterMouse, nullptr);
+        filtered = true;
+    }
+    std::optional<SDL_Event> release;
+    {
+        const std::lock_guard lock(sReleaseMutex);
+        if (sRelease && SDL_GetTicksNS() - sClicked >= CLICK_TIME) {
+            release = sRelease;
+            sRelease.reset();
+        }
+    }
+    if (release) {
+        SDL_PushEvent(&*release);
+    }
+}
+
 } // namespace
 
 void PortRemoteAssign() {
@@ -986,6 +1060,7 @@ PortRemoteState PortRemoteGet(int player) {
 }
 
 void PortRemoteUpdate() {
+    UpdateMouse();
     if (spFinder == nullptr) {
         return;
     }
@@ -995,16 +1070,22 @@ void PortRemoteUpdate() {
         static SDL_FPoint old = {-1.0f, -1.0f};
         static uint64_t moved = 0;
         SDL_FPoint mouse;
-        SDL_GetMouseState(&mouse.x, &mouse.y);
+        const bool held = (SDL_GetMouseState(&mouse.x, &mouse.y) & SDL_BUTTON_LMASK) != 0;
         AuroraWpadPointer pointer = {};
-        if (SDL_GetMouseFocus() != nullptr) {
+        // A click counts at its place, also if the mouse is gone from the window by now
+        const uint64_t clicked = sClicked;
+        const bool inside = SDL_GetMouseFocus() != nullptr;
+        if (!inside) {
+            mouse = sClickPlace;
+        }
+        if (inside || (clicked != 0 && SDL_GetTicksNS() - clicked < CLICK_KEEP_TIME)) {
             pointer = aurora::wpad::detail::map_window_pointer(mouse, aurora::window::get_window_size());
             if (mouse.x != old.x || mouse.y != old.y) {
                 old = mouse;
                 moved = SDL_GetTicksNS();
             }
         }
-        sPlayers[0]->SetMouse(pointer, moved);
+        sPlayers[0]->SetMouse(pointer, moved, clicked, held);
     }
 }
 
@@ -1089,8 +1170,11 @@ int PortAuroraWaitRemotes(const char* path, unsigned long parent) {
             break;
         }
         if (event == WAIT_OBJECT_0 + 1 || IsGameRunning()) {
-            // Without the end of the connection
+            // Without the end of the connection. The search has to end by itself
+            PortRemoteStop();
             say("game");
+            done = true;
+            pairing.join();
             std::_Exit(0);
         }
         if (event == WAIT_OBJECT_0 + 2) {
@@ -1121,9 +1205,8 @@ int PortAuroraWaitRemotes(const char* path, unsigned long parent) {
         }
     }
     done = true;
+    pairing.join(); // Up to 4 seconds, if it searches
     PortRemoteEnd();
-    pairing.join();       // Up to 4 seconds, if it searches
-    PortPairDisconnect(); // One that was paired at the last moment
     return 1;
 }
 

@@ -1,4 +1,5 @@
 #include "PortRemote.hpp"
+#include "PortWindow.hpp"
 
 #include <port/PortAurora.h>
 
@@ -167,6 +168,10 @@ PortAuroraResult OpenFrame() {
 }
 
 } // namespace
+
+PortWindowPlace PortWindowGetPlace() {
+    return {sWindow.type, sWindow.width, sWindow.height, sScreen.x, sScreen.y};
+}
 
 extern "C" {
 

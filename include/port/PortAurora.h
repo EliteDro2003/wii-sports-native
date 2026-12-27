@@ -158,6 +158,13 @@ int PortAuroraReadMiis(int player, void* data);
 int PortAuroraWaitRemotes(const char* path, unsigned long parent);
 
 /**
+ * @brief Pairs Wii Remotes for another program of ours, which reads the steps
+ * @details Must not be ended from outside: if a program ends while it sends the code, the
+ * Bluetooth driver of Windows crashes the PC. Ends when the other one says so or is gone.
+ */
+void PortAuroraPairHelper(void);
+
+/**
  * @brief Pairs a Wii Remote with Windows, with the code that it wants
  * @details First removes remotes that Windows knows without a code.
  *
@@ -166,14 +173,17 @@ int PortAuroraWaitRemotes(const char* path, unsigned long parent);
 int PortAuroraPairRemote(int seconds);
 
 /**
- * @brief Shows the window that pairs Wii Remotes
- * @details It takes its pictures and letters from the disc, so the disc has to be
- * open. The remotes stay connected for the game, and turn off if the player closes
- * the window.
+ * @brief Shows the pages before the game: the window that pairs Wii Remotes, the
+ * credits for 5 seconds, and the notices until the player presses A
+ * @details The first page takes its pictures and letters from the disc, so the disc has to
+ * be open. The credits come from the folder "credits" next to the program. Without it, the
+ * notices follow at once. The remotes stay connected for the game, and turn off if the
+ * player closes the window.
  *
+ * @param pair 0 to show only the notices
  * @return 0 if the player closed the window, not 0 to start the game
  */
-int PortAuroraRemoteWindow(int hidden, int barBelow);
+int PortAuroraRemoteWindow(int hidden, int barBelow, int pair);
 
 /**
  * @brief Prints what real Wii Remotes send, without the game

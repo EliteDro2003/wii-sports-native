@@ -7,13 +7,18 @@
 #include <bluetoothapis.h>
 #include <bthioctl.h>
 
+#include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
+#include <iterator>
 #include <string>
 #include <system_error>
+#include <thread>
+#include <vector>
 
 #pragma comment(lib, "bthprops.lib")
 
@@ -25,6 +30,11 @@
  * its own address and does not remember the PC. These are six bytes and not letters,
  * so nobody can type them into the window of Windows. The game cannot see which way
  * was used, so it tries both.
+ *
+ * All of this runs in a program of its own (--pair-helper). On 2026-12-27 the PC crashed,
+ * because a program ended while it sent the code: Windows then cancels the request, and its
+ * driver BTHport.sys cannot do that. The helper has no window and no terminal, and ends only
+ * between two requests, also if the game crashes or somebody ends it.
  */
 
 namespace {
@@ -58,12 +68,50 @@ private:
     const Clock::time_point mStart = Clock::now();
 };
 
+const DWORD TURN_TIME = 4300; // Longer than a search. Windows ends a program 5 seconds after its terminal
+
+std::atomic<bool> sHelping = false; // The helper runs, and turns the remotes off if we end
+
+/**
+ * Only one thread of all our programs may search, pair, remove or disconnect at a time
+ */
+class Turn {
+public:
+    explicit Turn(DWORD time) {
+        // Nobody waits for a program that ended with it
+        const DWORD result = WaitForSingleObject(GetMutex(), time);
+        mMine = result == WAIT_OBJECT_0 || result == WAIT_ABANDONED;
+    }
+
+    ~Turn() {
+        if (mMine) {
+            ReleaseMutex(GetMutex());
+        }
+    }
+
+    Turn(const Turn&) = delete;
+    Turn& operator=(const Turn&) = delete;
+
+    bool IsMine() const {
+        return mMine;
+    }
+
+private:
+    static HANDLE GetMutex() {
+        static const HANDLE mutex = CreateMutexW(nullptr, FALSE, L"Local\\WiiSportsNativeBluetooth");
+        return mutex;
+    }
+
+    bool mMine;
+};
+
 struct Request {
     // Not the handle that pairs. Windows does one thing at a time with a handle, so
     // the code would wait for the pairing, and the pairing for the code
     HANDLE radio;
     BLUETOOTH_ADDRESS code;
     const Journal& journal;
+    std::atomic<int> active = 0; // Codes on their way
 };
 
 HANDLE OpenRadio() {
@@ -82,7 +130,8 @@ bool IsRemote(const BLUETOOTH_DEVICE_INFO& rInfo) {
 
 // Windows calls this on a thread of its own
 BOOL CALLBACK SendCode(LPVOID pParam, PBLUETOOTH_AUTHENTICATION_CALLBACK_PARAMS pParams) {
-    const Request& rRequest = *static_cast<const Request*>(pParam);
+    Request& rRequest = *static_cast<Request*>(pParam);
+    rRequest.active++;
 
     BLUETOOTH_AUTHENTICATE_RESPONSE response = {};
     response.bthAddressRemote = pParams->deviceInfo.Address;
@@ -94,6 +143,7 @@ BOOL CALLBACK SendCode(LPVOID pParam, PBLUETOOTH_AUTHENTICATION_CALLBACK_PARAMS 
     const DWORD error = BluetoothSendAuthenticationResponseEx(rRequest.radio, &response);
     rRequest.journal.Write("the remote asks for the code (way %d), sent: %s", pParams->authenticationMethod,
                            Journal::GetError(error).c_str());
+    rRequest.active--;
     return TRUE;
 }
 
@@ -138,6 +188,10 @@ DWORD Pair(HANDLE radio, BLUETOOTH_DEVICE_INFO& rInfo, const BLUETOOTH_ADDRESS& 
     if (error == ERROR_SUCCESS) {
         error = BluetoothAuthenticateDeviceEx(nullptr, radio, &rInfo, nullptr, MITMProtectionNotRequired);
         BluetoothUnregisterAuthentication(registration);
+        // It can end before the code is through. Nobody may close anything until then
+        while (request.active != 0) {
+            Sleep(10);
+        }
     }
     CloseHandle(request.radio);
     if (error != ERROR_SUCCESS) {
@@ -151,20 +205,47 @@ DWORD Pair(HANDLE radio, BLUETOOTH_DEVICE_INFO& rInfo, const BLUETOOTH_ADDRESS& 
     return error;
 }
 
+// Windows needs a moment to forget a remote. Do not pair it again before that
+void WaitForgotten(HANDLE radio, const BLUETOOTH_ADDRESS& rAddress) {
+    for (int i = 0; i < 20; i++) {
+        BLUETOOTH_DEVICE_INFO info = {};
+        info.dwSize = sizeof(info);
+        info.Address = rAddress;
+        if (BluetoothGetDeviceInfo(radio, &info) != ERROR_SUCCESS || (!info.fRemembered && !info.fAuthenticated)) {
+            break;
+        }
+        Sleep(50);
+    }
+    Sleep(200);
+}
+
 // Ends the program itself. Windows would run destructors while threads still use
 // their objects
 BOOL WINAPI OnConsoleEnd(DWORD) {
-    PortPairDisconnect();
+    if (!sHelping) {
+        PortPairDisconnect();
+    }
     std::fflush(nullptr);
     TerminateProcess(GetCurrentProcess(), static_cast<UINT>(STATUS_CONTROL_C_EXIT));
     return TRUE;
 }
 
-} // namespace
-
-void PortPairRemotes(const std::function<bool()>& isDone,
+// In the helper
+void PairHere(const std::function<bool()>& isDone,
                      const std::function<void(PortPairStep step, unsigned long error)>& report) {
     const Journal journal;
+    report(PortPairStep::Search, 0);
+    // Another program of ours may still be at it
+    const auto waitTurn = [&](auto func) {
+        while (!isDone()) {
+            const Turn turn(100);
+            if (turn.IsMine()) {
+                func();
+                return;
+            }
+        }
+    };
+
     const HANDLE radio = OpenRadio();
     if (radio == nullptr) {
         journal.Write("no Bluetooth, or it is off");
@@ -176,14 +257,14 @@ void PortPairRemotes(const std::function<bool()>& isDone,
     BluetoothGetRadioInfo(radio, &host);
 
     // An entry without a code stands in the way. It could not connect again anyway
-    ForRemotes(radio, false, [&](const BLUETOOTH_DEVICE_INFO& rInfo) {
+    waitTurn([&] { ForRemotes(radio, false, [&](const BLUETOOTH_DEVICE_INFO& rInfo) {
         journal.Write("Windows knows a remote: %s, %s", rInfo.fAuthenticated ? "paired" : "without a code",
                       rInfo.fConnected ? "connected" : "not connected");
         if (!rInfo.fAuthenticated && !rInfo.fConnected) {
             const DWORD error = BluetoothRemoveDevice(&rInfo.Address);
             journal.Write("remove that entry: %s", Journal::GetError(error).c_str());
         }
-    });
+    }); });
 
     // Windows needs a moment until a new remote counts as connected
     BLUETOOTH_ADDRESS last = {};
@@ -191,8 +272,7 @@ void PortPairRemotes(const std::function<bool()>& isDone,
 
     bool useHost = false;
     int search = 0;
-    report(PortPairStep::Search, 0);
-    while (!isDone()) {
+    const auto findAndPair = [&] {
         const Clock::time_point searchTime = Clock::now();
         int num = 0;
         search++;
@@ -219,6 +299,10 @@ void PortPairRemotes(const std::function<bool()>& isDone,
                 journal.Write("remove its old pairing: %s", Journal::GetError(error).c_str());
                 rInfo.fAuthenticated = FALSE;
                 rInfo.fRemembered = FALSE;
+                WaitForgotten(radio, rInfo.Address);
+                if (isDone()) {
+                    return;
+                }
             }
             report(PortPairStep::Found, 0);
             journal.Write("pair with the code for %s", useHost ? "the red button" : "1 and 2");
@@ -241,19 +325,146 @@ void PortPairRemotes(const std::function<bool()>& isDone,
         if (num == 0) {
             journal.Write("search %d, %.1f s: no remote", search, Journal::GetSeconds(searchTime));
         }
+    };
+    while (!isDone()) {
+        waitTurn(findAndPair);
     }
     journal.Write("end of the search");
     CloseHandle(radio);
 }
 
+struct Helper {
+    HANDLE process = nullptr;
+    HANDLE input = nullptr;  // We write there. Closed, it says that we are gone
+    HANDLE output = nullptr; // We read there
+};
+
+bool StartHelper(Helper* pHelper) {
+    SECURITY_ATTRIBUTES inherit = {sizeof(inherit), nullptr, TRUE};
+    HANDLE theirInput = nullptr;
+    HANDLE theirOutput = nullptr;
+    if (!CreatePipe(&theirInput, &pHelper->input, &inherit, 0)) {
+        return false;
+    }
+    if (!CreatePipe(&pHelper->output, &theirOutput, &inherit, 0)) {
+        CloseHandle(theirInput);
+        CloseHandle(pHelper->input);
+        return false;
+    }
+    // Our ends stay with us, or the helper would never see that we are gone
+    SetHandleInformation(pHelper->input, HANDLE_FLAG_INHERIT, 0);
+    SetHandleInformation(pHelper->output, HANDLE_FLAG_INHERIT, 0);
+
+    wchar_t path[MAX_PATH * 4];
+    const DWORD length = GetModuleFileNameW(nullptr, path, static_cast<DWORD>(std::size(path)));
+    std::wstring command = L"\"" + std::wstring(path, length) + L"\" --pair-helper";
+    STARTUPINFOEXW startup = {};
+    startup.StartupInfo.cb = sizeof(startup);
+    startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    startup.StartupInfo.hStdInput = theirInput;
+    startup.StartupInfo.hStdOutput = theirOutput;
+    startup.StartupInfo.hStdError = theirOutput;
+    // Only these two. The settings program waits for the end of a pipe of ours
+    HANDLE handles[] = {theirInput, theirOutput};
+    SIZE_T size = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+    std::vector<BYTE> list(size);
+    startup.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(list.data());
+    PROCESS_INFORMATION process = {};
+    bool started = false;
+    if (InitializeProcThreadAttributeList(startup.lpAttributeList, 1, 0, &size)) {
+        started = UpdateProcThreadAttribute(startup.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles,
+                                            sizeof(handles), nullptr, nullptr) &&
+                  CreateProcessW(path, &command[0], nullptr, nullptr, TRUE,
+                                 CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr,
+                                 &startup.StartupInfo, &process);
+        DeleteProcThreadAttributeList(startup.lpAttributeList);
+    }
+    CloseHandle(theirInput);
+    CloseHandle(theirOutput);
+    if (!started) {
+        CloseHandle(pHelper->input);
+        CloseHandle(pHelper->output);
+        return false;
+    }
+    CloseHandle(process.hThread);
+    pHelper->process = process.hProcess;
+    return true;
+}
+
+} // namespace
+
+void PortPairRemotes(const std::function<bool()>& isDone,
+                     const std::function<void(PortPairStep step, unsigned long error)>& report) {
+    Helper helper;
+    if (!StartHelper(&helper)) {
+        std::fprintf(stderr, "Pairing: cannot start the helper, error %lu\n", GetLastError());
+        report(PortPairStep::NoBluetooth, 0);
+        return;
+    }
+    sHelping = true;
+
+    // Its lines are steps ("@2 0") and messages for the terminal
+    std::string text;
+    ULONGLONG asked = 0;
+    for (;;) {
+        DWORD size = 0;
+        const bool open = PeekNamedPipe(helper.output, nullptr, 0, nullptr, &size, nullptr);
+        if (size != 0) {
+            char data[512];
+            if (ReadFile(helper.output, data, std::min<DWORD>(size, sizeof(data)), &size, nullptr)) {
+                text.append(data, size);
+            }
+            for (size_t end; (end = text.find('\n')) != std::string::npos; text.erase(0, end + 1)) {
+                std::string line = text.substr(0, end);
+                if (!line.empty() && line.back() == '\r') {
+                    line.pop_back();
+                }
+                int step;
+                unsigned long error;
+                if (std::sscanf(line.c_str(), "@%d %lu", &step, &error) == 2) {
+                    report(static_cast<PortPairStep>(step), error);
+                } else {
+                    std::fprintf(stderr, "%s\n", line.c_str());
+                }
+            }
+            continue;
+        }
+        if (!open) {
+            break;
+        }
+        if (asked == 0 && isDone()) {
+            asked = GetTickCount64();
+            DWORD written;
+            WriteFile(helper.input, "q", 1, &written, nullptr);
+        }
+        if (asked != 0 && GetTickCount64() - asked > 6000) {
+            break; // It ends by itself, after its last request
+        }
+        Sleep(10);
+    }
+    sHelping = false;
+    CloseHandle(helper.input);
+    CloseHandle(helper.output);
+    CloseHandle(helper.process);
+}
+
 void PortPairDisconnect() {
+    const Turn turn(TURN_TIME);
+    if (!turn.IsMine()) {
+        std::fprintf(stderr, "Wii Remote: Windows is still pairing, so the remote stays on\n");
+        return;
+    }
+    // Windows says for a while that they are connected. Once is enough
+    static std::vector<ULONGLONG> sDone;
     const HANDLE radio = OpenRadio();
     if (radio == nullptr) {
         return;
     }
     ForRemotes(radio, false, [&](const BLUETOOTH_DEVICE_INFO& rInfo) {
-        if (rInfo.fConnected) {
+        if (rInfo.fConnected && std::find(sDone.begin(), sDone.end(), rInfo.Address.ullLong) == sDone.end()) {
             BLUETOOTH_ADDRESS address = rInfo.Address;
+            sDone.push_back(address.ullLong);
             DWORD size;
             DeviceIoControl(radio, IOCTL_BTH_DISCONNECT_DEVICE, &address.ullLong, sizeof(address.ullLong), nullptr, 0,
                             &size, nullptr);
@@ -267,6 +478,29 @@ void PortPairDisconnectAtEnd() {
 }
 
 extern "C" {
+
+void PortAuroraPairHelper(void) {
+    const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+    static std::atomic<bool> sDone = false;
+    static std::atomic<bool> sAsked = false;
+    std::thread([input] {
+        char letter;
+        DWORD size;
+        if (ReadFile(input, &letter, 1, &size, nullptr) && size == 1) {
+            sAsked = true;
+        }
+        sDone = true;
+    }).detach();
+
+    PairHere([] { return sDone.load(); },
+             [](PortPairStep step, unsigned long error) {
+                 std::fprintf(stderr, "@%d %lu\n", static_cast<int>(step), error);
+             });
+    // Without the letter, the game is gone and cannot do this
+    if (sDone && !sAsked) {
+        PortPairDisconnect();
+    }
+}
 
 int PortAuroraPairRemote(int seconds) {
     bool done = false;

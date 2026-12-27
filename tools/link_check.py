@@ -119,6 +119,10 @@ def copy_libraries(build):
         target = os.path.join(build, os.path.basename(path))
         if not os.path.exists(target) or os.path.getmtime(target) != os.path.getmtime(path):
             shutil.copy2(path, target)
+    # The credits screen reads the names and photos from there. Without old ones
+    credits = os.path.join(build, "credits")
+    shutil.rmtree(credits, ignore_errors=True)
+    shutil.copytree(os.path.join(ROOT, "assets", "credits"), credits)
 
 
 def build_config(env, name):

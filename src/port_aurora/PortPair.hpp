@@ -15,6 +15,8 @@ enum class PortPairStep {
 /**
  * @brief Pairs Wii Remotes with Windows, until isDone says so
  *
+ * @details A helper program does it, which nothing can cut off, see PortAuroraPairHelper.
+ * Can take 6 seconds to return after isDone.
  * @param report Gets every step, and the error of Windows if there was one
  */
 void PortPairRemotes(const std::function<bool()>& isDone,
@@ -22,7 +24,8 @@ void PortPairRemotes(const std::function<bool()>& isDone,
 
 /**
  * @brief Ends the Bluetooth connection of all Wii Remotes, which turns them off
- * @details Windows still knows them afterwards. Works on every thread.
+ * @details Windows still knows them afterwards. Works on every thread, but only at the end
+ * of the program: each remote once. Waits up to 4 seconds for a search to end.
  */
 void PortPairDisconnect();
 

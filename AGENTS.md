@@ -79,7 +79,7 @@ It worked if it prints `False` and lists pictures. Look at one: it shows the saf
 
 Tell them:
 
-- `build\64-Release\wii-sports-config.exe` has the settings. "Launch" asks for the disc image the first time, pairs Wii Remotes and starts the game.
+- `build\64-Release\wii-sports-config.exe` has the settings. "Launch" asks for the disc image the first time, pairs Wii Remotes, shows the credits for 5 seconds, then the notices, and starts the game after A, Space or a click.
 - To pair, hold 1 and 2 on the remote. [docs/wii_remote.md](docs/wii_remote.md) has the details.
 - The menus work with the mouse. Left button or Space is A, right button is B. The sports need the motion of a real Wii Remote, and Boxing also needs a Nunchuk.
 - The save data is in `build\64-Release\save`. Keep that folder when you clean up.

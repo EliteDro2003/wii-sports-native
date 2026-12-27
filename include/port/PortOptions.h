@@ -36,11 +36,14 @@
  *                     itself. The D-pad chooses a line and changes it, A starts a
  *                     game
  * --remotes           shows a window that pairs Wii Remotes, before the game
+ * --notices           shows the notices before the game also in a test, which has nobody
+ *                     to press A. Without a test they are always there
  * --pair-remote       pairs a Wii Remote with Windows while 1 and 2 are held,
  *                     or for good after its red button. Then starts the game,
  *                     or without a disc image the same as --test-remote
  * --test-remote       prints what a real Wii Remote sends, for a minute, and does
  *                     not start the game
+ * --pair-helper       pairs for another program of ours. Nobody should use it by hand
  * --wait-remotes FILE PROGRAM  pairs Wii Remotes and can copy their Miis into a
  *                     file, until the program with this number ends. It does not
  *                     start the game. wii-sports-config.exe uses it
@@ -67,7 +70,7 @@ void PortOptionsUpdate(void);
 
 /**
  * @brief Does what the options ask for before the game starts. Needs the disc
- * @details If the player closes the window for the remotes, the program ends.
+ * @details If the player closes the window for the remotes or the notices, the program ends.
  */
 void PortOptionsBeforeGame();
 

@@ -51,6 +51,13 @@ void PortSettingsLoad(PortSettings& rSettings);
 bool PortSettingsSave(const PortSettings& rSettings);
 
 /**
+ * @brief The part of the chosen screen that has no taskbar, for the other windows
+ * @details In the coordinates that the thread uses now. Takes the main screen if the
+ * chosen one is gone
+ */
+void PortSettingsGetRoom(const PortSettings& rSettings, long (&rRoom)[4]);
+
+/**
  * @brief The disc image that the player chose in wii-sports-config.exe
  * @returns whether there is one. An empty path removes it
  */
