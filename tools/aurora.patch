@@ -118,8 +118,174 @@ index 736d314..ea92b69 100644
    u8 tcsManEnab;    // bitmask: manual tex coord scale enabled per coord
    u32 suScis0;      // scissor top-left
    u32 suScis1;      // scissor bottom-right
+diff --git a/lib/gfx/efb.cpp b/lib/gfx/efb.cpp
+index 6764311..9b9e184 100644
+--- a/lib/gfx/efb.cpp
++++ b/lib/gfx/efb.cpp
+@@ -16,11 +16,34 @@ AuroraWindowSize g_displaySize{};
+ std::optional<State> g_applied;
+ float g_scale = 0.f;
+ bool g_aspectFit = false;
++float g_contentAspect = 0.f;
++uint32_t g_contentWidth = 0;
++uint32_t g_contentHeight = 0;
+ 
+ uint32_t extent(double value) {
+   return static_cast<uint32_t>(std::clamp(std::round(value), 1.0, static_cast<double>(UINT32_MAX)));
+ }
+ 
++// Needs the lock
++AuroraWindowSize configured_size(const AuroraWindowSize& display, uint32_t baseWidth, uint32_t baseHeight) {
++  auto size = calculate_size(display, baseWidth, baseHeight, g_scale, g_aspectFit);
++  if (g_scale > 0.f) {
++    return size;
++  }
++  if (g_contentWidth != 0 && g_contentHeight != 0) {
++    size.fb_width = g_contentWidth;
++    size.fb_height = g_contentHeight;
++  }
++  if (g_contentAspect > 0.f) {
++    if (static_cast<double>(size.fb_width) / size.fb_height > g_contentAspect) {
++      size.fb_width = extent(size.fb_height * static_cast<double>(g_contentAspect));
++    } else {
++      size.fb_height = extent(size.fb_width / static_cast<double>(g_contentAspect));
++    }
++  }
++  return size;
++}
++
+ AuroraWindowSize display_size(uint32_t width, uint32_t height, float scale) {
+   scale = std::isfinite(scale) && scale > 0.f ? scale : 1.f;
+   return {
+@@ -107,6 +130,18 @@ bool set_scale(float scale) {
+   return true;
+ }
+ 
++bool set_content(float aspect, uint32_t width, uint32_t height) {
++  std::lock_guard lock{g_configMutex};
++  if (g_contentAspect == aspect && g_contentWidth == width && g_contentHeight == height) {
++    return false;
++  }
++
++  g_contentAspect = aspect;
++  g_contentWidth = width;
++  g_contentHeight = height;
++  return true;
++}
++
+ bool set_aspect_fit(bool fit) {
+   std::lock_guard lock{g_configMutex};
+   if (g_aspectFit == fit) {
+@@ -120,7 +155,7 @@ bool set_aspect_fit(bool fit) {
+ AuroraWindowSize resolve_size(AuroraWindowSize size) {
+   const auto [baseWidth, baseHeight] = vi::configured_fb_size();
+   std::lock_guard lock{g_configMutex};
+-  return calculate_size(size, baseWidth, baseHeight, g_scale, g_aspectFit);
++  return configured_size(size, baseWidth, baseHeight);
+ }
+ 
+ AuroraWindowSize pending_size() {
+@@ -137,7 +172,7 @@ AuroraWindowSize pending_size() {
+     }
+   }
+ 
+-  return calculate_size(size, baseWidth, baseHeight, g_scale, g_aspectFit);
++  return configured_size(size, baseWidth, baseHeight);
+ }
+ 
+ AuroraWindowSize applied_size() {
+@@ -177,7 +212,7 @@ State prepare_frame(bool commit) {
+         size.native_fb_height = baseHeight;
+       }
+     }
+-    size = calculate_size(size, baseWidth, baseHeight, g_scale, g_aspectFit);
++    size = configured_size(size, baseWidth, baseHeight);
+   }
+ 
+   webgpu::resize_efb(size.fb_width, size.fb_height);
+diff --git a/lib/gfx/efb.hpp b/lib/gfx/efb.hpp
+index 98f4951..31a48b0 100644
+--- a/lib/gfx/efb.hpp
++++ b/lib/gfx/efb.hpp
+@@ -32,5 +32,8 @@ AuroraWindowSize calculate_size(AuroraWindowSize size, uint32_t baseWidth, uint3
+ void set_display_size(uint32_t width, uint32_t height, float scale);
+ bool set_scale(float scale);
+ bool set_aspect_fit(bool fit);
++// Shape of the picture, whatever shape the window has. 0 takes the one of the window.
++// width and height set its size too, 0 lets it fill the window.
++bool set_content(float aspect, uint32_t width, uint32_t height);
+ 
+ } // namespace aurora::gfx::efb
+diff --git a/lib/gfx/encoding.cpp b/lib/gfx/encoding.cpp
+index 7f05dc6..09fbe40 100644
+--- a/lib/gfx/encoding.cpp
++++ b/lib/gfx/encoding.cpp
+@@ -255,9 +255,6 @@ void render(wgpu::CommandEncoder& cmd, FramePacket& frame, RenderPass& passInfo,
+     const bool needsScaling = dstSize.width != static_cast<uint32_t>(passInfo.resolveRect.width) ||
+                               dstSize.height != static_cast<uint32_t>(passInfo.resolveRect.height);
+     const bool isDepth = gx::is_depth_format(passInfo.resolveFormat);
+-    if (isDepth && passInfo.msaaSamples > 1) {
+-      Log.fatal("Depth tex copies from multisampled EFB targets are not supported");
+-    }
+     const tex_copy_conv::ConvRequest convReq{
+         .fmt = passInfo.resolveFormat,
+         .srcFmt = passInfo.resolveSourceFormat,
+@@ -265,6 +262,7 @@ void render(wgpu::CommandEncoder& cmd, FramePacket& frame, RenderPass& passInfo,
+         .uniformRange = passInfo.resolveUniformRange,
+         .dst = passInfo.resolveTarget,
+         .sampleFilter = needsScaling ? tex_copy_conv::SampleFilter::Linear : tex_copy_conv::SampleFilter::Nearest,
++        .multisampled = isDepth && passInfo.msaaSamples > 1,
+     };
+     const bool needsOpaqueAlpha = !isDepth && !gx::efb_has_alpha(convReq.srcFmt);
+     const bool sameFormat =
+diff --git a/lib/gfx/readback/efb_gather.cpp b/lib/gfx/readback/efb_gather.cpp
+index e7e3249..e75933f 100644
+--- a/lib/gfx/readback/efb_gather.cpp
++++ b/lib/gfx/readback/efb_gather.cpp
+@@ -100,12 +100,17 @@ std::string shader_source() {
+   source += efb_wgsl::z24();
+   source += efb_wgsl::Color;
+   source += ShaderBody;
++  if (webgpu::g_graphicsConfig.msaaSamples > 1) {
++    // The color is resolved, but the depth is not. This reads its first sample
++    constexpr std::string_view single = "texture_depth_2d";
++    source.replace(source.find(single), single.size(), "texture_depth_multisampled_2d");
++  }
+   return source;
+ }
+ } // namespace
+ 
+ void initialize_efb_gather() {
+-  constexpr std::array entries{
++  const std::array entries{
+       wgpu::BindGroupLayoutEntry{
+           .binding = 0,
+           .visibility = wgpu::ShaderStage::Compute,
+@@ -113,6 +118,7 @@ void initialize_efb_gather() {
+               wgpu::TextureBindingLayout{
+                   .sampleType = wgpu::TextureSampleType::Depth,
+                   .viewDimension = wgpu::TextureViewDimension::e2D,
++                  .multisampled = webgpu::g_graphicsConfig.msaaSamples > 1,
+               },
+       },
+       wgpu::BindGroupLayoutEntry{
+diff --git a/lib/gfx/readback/gpu.cpp b/lib/gfx/readback/gpu.cpp
+index 22a8f59..976f782 100644
+--- a/lib/gfx/readback/gpu.cpp
++++ b/lib/gfx/readback/gpu.cpp
+@@ -91,10 +91,6 @@ void initialize() {
+     Log.info("Asynchronous readback is unavailable without core WebGPU features");
+     return;
+   }
+-  if (webgpu::g_graphicsConfig.msaaSamples > 1) {
+-    Log.info("Asynchronous readback is unavailable with MSAA");
+-    return;
+-  }
+   initialize_efb_gather();
+   initialize_copy_pack();
+   set_supported(true);
 diff --git a/lib/gfx/tex_copy_conv.cpp b/lib/gfx/tex_copy_conv.cpp
-index 62ce96c..c44ea5b 100644
+index 62ce96c..c44d8e7 100644
 --- a/lib/gfx/tex_copy_conv.cpp
 +++ b/lib/gfx/tex_copy_conv.cpp
 @@ -56,7 +56,17 @@ var<private> uvs: array<vec2f, 3> = array(
@@ -141,6 +307,108 @@ index 62ce96c..c44ea5b 100644
      return vec4f(c.rgb, select(c.a, 1.0, ubuf.opaqueAlpha != 0u));
  }
  
+@@ -115,6 +125,17 @@ fn z_byte(z24: u32, shift: u32) -> f32 {
+ 
+ static const std::string DepthShaderPreamble = std::string{efb_wgsl::z24()} + std::string{DepthShaderPreambleBody};
+ 
++// The same for a picture with several samples. Takes the first one: a mean of two depths belongs to neither surface.
++// The last argument of textureLoad is the level in one and the sample in the other, so only the type differs
++static std::string depth_shader_preamble_ms() {
++  constexpr std::string_view single = "texture_depth_2d";
++  std::string shader = DepthShaderPreamble;
++  for (size_t pos = shader.find(single); pos != std::string::npos; pos = shader.find(single, pos)) {
++    shader.replace(pos, single.size(), "texture_depth_multisampled_2d");
++  }
++  return shader;
++}
++
+ // Passthrough blit (for scaling)
+ static constexpr std::string_view FragPassthrough = R"(
+ @fragment fn fs_main(in: VertexOutput) -> @location(0) vec4f {
+@@ -373,9 +394,11 @@ static constexpr std::array DepthConvPipelines{
+ 
+ static wgpu::BindGroupLayout g_bindGroupLayout;
+ static wgpu::BindGroupLayout g_depthBindGroupLayout;
++static wgpu::BindGroupLayout g_depthBindGroupLayoutMS;
+ static wgpu::Sampler g_nearestSampler;
+ static wgpu::Sampler g_linearSampler;
+ static absl::flat_hash_map<GXTexFmt, wgpu::RenderPipeline> g_pipelines;
++static absl::flat_hash_map<GXTexFmt, wgpu::RenderPipeline> g_depthPipelinesMS;
+ static wgpu::RenderPipeline g_blitPipeline;
+ static wgpu::BindGroupLayout g_depthSnapshotBindGroupLayout;
+ static wgpu::BindGroupLayout g_depthSnapshotBindGroupLayoutMS;
+@@ -558,6 +581,14 @@ void initialize() {
+       .entries = depthBindGroupLayoutEntries.data(),
+   };
+   g_depthBindGroupLayout = g_device.CreateBindGroupLayout(&depthBindGroupLayoutDescriptor);
++  auto depthEntriesMS = depthBindGroupLayoutEntries;
++  depthEntriesMS[0].texture.multisampled = true;
++  const wgpu::BindGroupLayoutDescriptor depthLayoutDescriptorMS{
++      .label = "TexCopyConv Depth MS Bind Group Layout",
++      .entryCount = depthEntriesMS.size(),
++      .entries = depthEntriesMS.data(),
++  };
++  g_depthBindGroupLayoutMS = g_device.CreateBindGroupLayout(&depthLayoutDescriptorMS);
+ 
+   g_blitPipeline = create_pipeline({GX_TF_RGBA8, FragPassthrough, webgpu::g_efbFormat, "TexCopyConv Blit"},
+                                    ShaderPreamble, g_bindGroupLayout);
+@@ -569,7 +600,11 @@ void initialize() {
+   }
+   // Skip depth copies in compatibility mode
+   if (webgpu::g_hasCoreFeatures) {
++    const auto preambleMS = depth_shader_preamble_ms();
+     for (const auto& conv : DepthConvPipelines) {
++      if (webgpu::g_graphicsConfig.msaaSamples > 1) {
++        g_depthPipelinesMS[conv.fmt] = create_pipeline(conv, preambleMS, g_depthBindGroupLayoutMS);
++      }
+       g_pipelines[conv.fmt] = create_pipeline(conv, DepthShaderPreamble, g_depthBindGroupLayout);
+       if (conv.outputFormat != to_wgpu(conv.fmt)) {
+         Log.fatal("Output format mismatch for {}", conv.fmt);
+@@ -600,9 +635,11 @@ void initialize() {
+ 
+ void shutdown() {
+   g_pipelines.clear();
++  g_depthPipelinesMS.clear();
+   g_blitPipeline = {};
+   g_bindGroupLayout = {};
+   g_depthBindGroupLayout = {};
++  g_depthBindGroupLayoutMS = {};
+   g_nearestSampler = {};
+   g_linearSampler = {};
+   g_depthSnapshotBindGroupLayout = {};
+@@ -634,7 +671,7 @@ static void execute(const wgpu::CommandEncoder& cmd, const ConvRequest& req, con
+         },
+     };
+     const wgpu::BindGroupDescriptor bindGroupDescriptor{
+-        .layout = g_depthBindGroupLayout,
++        .layout = req.multisampled ? g_depthBindGroupLayoutMS : g_depthBindGroupLayout,
+         .entryCount = bindGroupEntries.size(),
+         .entries = bindGroupEntries.data(),
+     };
+@@ -687,8 +724,9 @@ static void execute(const wgpu::CommandEncoder& cmd, const ConvRequest& req, con
+ }
+ 
+ void run(const wgpu::CommandEncoder& cmd, const ConvRequest& req) {
+-  const auto it = g_pipelines.find(req.fmt);
+-  if (it == g_pipelines.end()) {
++  const auto& pipelines = req.multisampled ? g_depthPipelinesMS : g_pipelines;
++  const auto it = pipelines.find(req.fmt);
++  if (it == pipelines.end()) {
+     Log.fatal("No copy conversion pipeline for format {}", static_cast<int>(req.fmt));
+   }
+   execute(cmd, req, it->second);
+diff --git a/lib/gfx/tex_copy_conv.hpp b/lib/gfx/tex_copy_conv.hpp
+index 9e6c9d2..d9f774d 100644
+--- a/lib/gfx/tex_copy_conv.hpp
++++ b/lib/gfx/tex_copy_conv.hpp
+@@ -28,6 +28,7 @@ struct ConvRequest {
+   Range uniformRange;        // Uniforms
+   TextureHandle dst;         // Destination texture
+   SampleFilter sampleFilter = SampleFilter::Nearest;
++  bool multisampled = false; // Only for depth
+ };
+ 
+ bool needs_conversion(GXTexFmt fmt);
 diff --git a/lib/gfx/texture_convert.cpp b/lib/gfx/texture_convert.cpp
 index b2f791b..ed29058 100644
 --- a/lib/gfx/texture_convert.cpp

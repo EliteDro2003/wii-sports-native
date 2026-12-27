@@ -1,6 +1,7 @@
 #include <port/PortDisc.h>
 #include <port/PortInterrupt.h>
 #include <port/PortPath.h>
+#include <port/PortSettings.h>
 
 #include <revolution/DVD.h>
 #include <revolution/OS.h>
@@ -143,39 +144,35 @@ bool Open(const wchar_t* pPath) {
 
 } // namespace
 
-bool PortPathNextToProgram(wchar_t (&rOut)[PORT_PATH_MAX],
-                           const wchar_t* pName) {
-    const DWORD length = GetModuleFileNameW(NULL, rOut, PORT_PATH_MAX);
-    if (length == 0 || length >= PORT_PATH_MAX) {
-        return false;
-    }
-    wchar_t* pEnd = std::wcsrchr(rOut, L'\\');
-    if (pEnd == NULL ||
-        pEnd + 1 - rOut + std::wcslen(pName) >= PORT_PATH_MAX) {
-        return false;
-    }
-    std::wcscpy(pEnd + 1, pName);
-    return true;
-}
-
 void PortDiscOpen(const char* pPath) {
     wchar_t path[PORT_PATH_MAX];
     bool open = false;
+    bool chosen = false;
     if (pPath != NULL) {
         open = MultiByteToWideChar(CP_ACP, 0, pPath, -1, path,
                                    PORT_PATH_MAX) > 0 &&
                Open(path);
     } else {
         open = PortPathNextToProgram(path, L"game.iso") && Open(path);
+        if (!open && PortSettingsGetDisc(path)) {
+            chosen = true;
+            open = Open(path);
+        }
+    }
+    const DVDDiskID* pID = open ? DVDGetCurrentDiskID() : NULL;
+    const bool right = open && std::memcmp(pID->game, "RSPE", 4) == 0 &&
+                       std::memcmp(pID->company, "01", 2) == 0 &&
+                       pID->version == 1;
+    if (chosen && !right) {
+        // So that the player can choose again
+        PortSettingsSetDisc(L"");
     }
     if (!open) {
-        Stop("The disc image cannot be read. Give its path as a parameter, or "
-             "put it next to the program as game.iso.");
+        Stop("The disc image cannot be read. Choose it with \"Launch\" in "
+             "wii-sports-config.exe, give its path as a parameter, or put it "
+             "next to the program as game.iso.");
     }
-
-    const DVDDiskID* pID = DVDGetCurrentDiskID();
-    if (std::memcmp(pID->game, "RSPE", 4) != 0 ||
-        std::memcmp(pID->company, "01", 2) != 0 || pID->version != 1) {
+    if (!right) {
         Stop("This is another disc. The game needs Wii Sports for the USA, "
              "Revision 1 (RSPE01).");
     }

@@ -1,5 +1,6 @@
 #include <port/PortAddress.h>
 #include <port/PortInterrupt.h>
+#include <port/PortOptions.h>
 #include <port/PortVideo.h>
 
 #include <revolution/BASE.h>
@@ -214,7 +215,7 @@ u32 SCCheckStatus(void) {
 }
 
 u8 SCGetAspectRatio(void) {
-    return SC_ASPECT_WIDE;
+    return gPortStandardAspect ? SC_ASPECT_STD : SC_ASPECT_WIDE;
 }
 
 // Only for European consoles

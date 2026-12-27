@@ -1,5 +1,7 @@
 #include <port/PortAurora.h>
+#include <port/PortDevice.h>
 #include <port/PortInterrupt.h>
+#include <port/PortMii.h>
 
 #include <revolution/ESP.h>
 #include <revolution/KPAD.h>
@@ -9,6 +11,7 @@
 #include <revolution/WPAD.h>
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 // Parts of the Wii that the PC does not have: pairing of remotes, the message
@@ -53,7 +56,48 @@ void PostDpdDone(s32 chan) {
     }
 }
 
+/******************************************************************************
+ * Miis of a remote
+ ******************************************************************************/
+struct {
+    void* pDest; // Not NULL while the game waits
+    s32 chan;
+    WPADCallback pCallback;
+    OSAlarm alarm;
+} sMiiRequest;
+
+bool sHasMiis;
+u8 sMiis[PORT_AURORA_MII_SIZE];
+
+void OnMiiAlarm(OSAlarm*, OSContext*) {
+    int state = 1;
+    if (sHasMiis) {
+        std::memcpy(sMiiRequest.pDest, sMiis, sizeof(sMiis));
+    } else {
+        state = PortAuroraReadMiis(sMiiRequest.chan, sMiiRequest.pDest);
+    }
+    if (state == 0) {
+        OSSetAlarm(&sMiiRequest.alarm, OS_MSEC_TO_TICKS(50), OnMiiAlarm);
+        return;
+    }
+    if (state > 0) {
+        PortMiiTurnRemote(sMiiRequest.pDest);
+    }
+    // The answer can ask again
+    sMiiRequest.pDest = NULL;
+    sMiiRequest.pCallback(sMiiRequest.chan,
+                          state > 0 ? WPAD_ERR_OK : WPAD_ERR_TRANSFER);
+}
+
 } // namespace
+
+void PortDeviceSetMiis(const char* pPath) {
+    std::FILE* pFile = std::fopen(pPath, "rb");
+    if (pFile != NULL) {
+        sHasMiis = std::fread(sMiis, 1, sizeof(sMiis), pFile) == sizeof(sMiis);
+        std::fclose(pFile);
+    }
+}
 
 extern "C" {
 
@@ -121,9 +165,20 @@ BOOL WPADSaveConfig(WPADSaveCallback) {
     return TRUE;
 }
 
-// Miis in the memory of a remote
-s32 WPADReadFaceData(s32, void*, u16, u32, WPADCallback) {
-    return WPAD_ERR_NO_CONTROLLER;
+// Miis in the memory of a remote. The game asks for both copies at once
+s32 WPADReadFaceData(s32 chan, void* dst, u16 size, u32 src, WPADCallback cb) {
+    if (size != PORT_AURORA_MII_SIZE || src != 0 || sMiiRequest.pDest != NULL) {
+        return WPAD_ERR_NO_CONTROLLER;
+    }
+    if (!sHasMiis && PortAuroraReadMiis(chan, dst) < 0) {
+        return WPAD_ERR_NO_CONTROLLER;
+    }
+    sMiiRequest.pDest = dst;
+    sMiiRequest.chan = chan;
+    sMiiRequest.pCallback = cb;
+    OSCreateAlarm(&sMiiRequest.alarm);
+    OSSetAlarm(&sMiiRequest.alarm, OS_MSEC_TO_TICKS(50), OnMiiAlarm);
+    return WPAD_ERR_OK;
 }
 
 /******************************************************************************

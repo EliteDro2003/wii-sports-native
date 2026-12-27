@@ -19,6 +19,13 @@ extern "C" {
  */
 void PortMiiUpdateDatabase(void);
 
+/**
+ * @brief Turns the Miis from the memory of a Wii Remote into the order of the PC
+ * @param pData Both copies (RFLiCtrlBuf). One with a wrong checksum becomes empty,
+ * and the library then takes the other one
+ */
+void PortMiiTurnRemote(void* pData);
+
 #ifdef __cplusplus
 }
 #endif

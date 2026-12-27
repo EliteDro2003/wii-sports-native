@@ -61,7 +61,9 @@ const float WIDTH = 1280.0f;
 const float HEIGHT = 720.0f;
 const int PLAYER_MAX = 4;
 const unsigned int BUTTON_A = 0x0800;
-const int LOOP_TIME = 1600; // Between two sounds while a remote pairs
+// Between two sounds, if sounds.ini has no other times
+const int LOOP_TIME = 1600; // While a remote pairs
+const int WAIT_TIME = 4000; // While no remote is there
 
 /******************************************************************************
  * Files of the disc. All numbers have the high byte first
@@ -493,7 +495,9 @@ public:
                 ShowWindow(mWindow, SW_SHOWNORMAL);
                 SetForegroundWindow(mWindow);
             }
+            LoadTimes();
             Play({L"Menu", L"remotes", L"strap_push_ab"});
+            mNextWait = GetTickCount64() + mWaitTime;
             SetTimer(mWindow, 1, 30, nullptr);
 
             MSG message;
@@ -544,18 +548,32 @@ private:
         mpButton = DecodePicture(FindInArchive(entry, "ist_button_00.tpl"));
     }
 
+    static std::wstring GetFolder() {
+        wchar_t program[MAX_PATH];
+        const DWORD length = GetModuleFileNameW(nullptr, program, MAX_PATH);
+        if (length == 0 || length >= MAX_PATH) {
+            return L"";
+        }
+        std::wstring folder(program, length);
+        folder.resize(folder.find_last_of(L'\\') + 1);
+        return folder;
+    }
+
+    void LoadTimes() {
+        const std::wstring path = GetFolder() + L"sounds\\sounds.ini";
+        const auto read = [&](const wchar_t* pKey, int time) {
+            return std::max<int>(GetPrivateProfileIntW(L"Repeat", pKey, time, path.c_str()), 500);
+        };
+        mLoopTime = read(L"Pairing", LOOP_TIME);
+        mWaitTime = read(L"Waiting", WAIT_TIME);
+    }
+
     // Plays the first of these files that is there. A new sound ends the old one
     void Play(std::initializer_list<const wchar_t*> names) {
         if (mHidden) {
             return;
         }
-        wchar_t program[MAX_PATH];
-        const DWORD length = GetModuleFileNameW(nullptr, program, MAX_PATH);
-        if (length == 0 || length >= MAX_PATH) {
-            return;
-        }
-        std::wstring folder(program, length);
-        folder.resize(folder.find_last_of(L'\\') + 1);
+        const std::wstring folder = GetFolder();
         for (const wchar_t* pName : names) {
             for (const wchar_t* pPlace : {L"sounds\\", L""}) {
                 const std::wstring path = folder + pPlace + pName + L".wav";
@@ -583,7 +601,11 @@ private:
         }
 
         if (connected || lost) {
-            mNextLoop = now + LOOP_TIME;
+            mNextLoop = now + mLoopTime;
+        }
+        const bool waiting = GetNum() == 0 && (step == PortPairStep::Search || step == PortPairStep::NoBluetooth);
+        if (!waiting || lost) {
+            mNextWait = now + mWaitTime;
         }
         if (connected) {
             if (GetNum() == PLAYER_MAX) {
@@ -596,12 +618,18 @@ private:
         } else if (newStep && step == PortPairStep::Found && now - mFoundTime > 10000) { // Not for the second try
             Play({L"Found", L"calibration_check_in"});
             mFoundTime = now;
-            mNextLoop = now + LOOP_TIME;
+            mNextLoop = now + mLoopTime;
+        } else if (newStep && step == PortPairStep::Again && !IsPairedConnected()) {
+            Play({L"Again"});
+            mNextLoop = now + mLoopTime;
         } else if (newStep && (step == PortPairStep::Once || step == PortPairStep::Forever) && !IsPairedConnected()) {
             PlaySoundW(nullptr, nullptr, 0); // Paired, so the loop ends in the middle
         } else if (step == PortPairStep::Found && !IsPairedConnected() && now >= mNextLoop) {
             Play({L"Choose 4", L"calibration_checking_loop"});
-            mNextLoop = now + LOOP_TIME;
+            mNextLoop = now + mLoopTime;
+        } else if (waiting && now >= mNextWait) {
+            Play({L"Waiting"});
+            mNextWait = now + mWaitTime;
         }
     }
 
@@ -1040,6 +1068,9 @@ private:
     bool mHidden = false;
     ULONGLONG mSoundStepTime = 0;
     ULONGLONG mNextLoop = 0;
+    ULONGLONG mNextWait = 0;
+    int mLoopTime = LOOP_TIME;
+    int mWaitTime = WAIT_TIME;
     ULONGLONG mFoundTime = 0;
     ULONGLONG mPairTime = 0;
     std::array<ULONGLONG, PLAYER_MAX> mReadyTime = {};

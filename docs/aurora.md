@@ -50,6 +50,9 @@ A small program with our headers and `PortThread.cpp` ran with the libraries. Th
 
 - `WPADDisconnect` turned a remote off for good. Now the next button turns it on again, as on the console. "Reconnect" in the Home Menu needs this. File: `wpad.cpp`.
 
+- The size of the picture can be set apart from the size of the window, and it can be stretched. File: `efb.cpp`, `set_content`. The settings of the player need this.
+- With anti-aliasing, Aurora stopped the program when the game copied the depth of the picture, and it did not read the picture back for the game. Now both take the first of the four samples of the depth. A mean of two depths would be a place where nothing is. Files: `tex_copy_conv.cpp`, `encoding.cpp`, `efb_gather.cpp`, `gpu.cpp` in `readback`.
+
 None was reported to Aurora yet.
 
 **A shader that stops the program does so again at every start.** Aurora stores the settings of a shader before it makes it, and makes all stored ones at the start. Delete the folder `cache` next to the program then. To find the cause, call `validate_shader_config` in `command_processor.cpp` in Release too: it stops earlier and prints the settings.

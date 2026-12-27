@@ -9,14 +9,14 @@ It builds on the matching decompilation in [wii-sports-decompilation](https://gi
 
 _As of 2026-12-26._
 
-### 87% seen working
+### 88% seen working
 
 Each bar counts the parts of the game that ran and looked right, out of all its parts. It does not say how much work is left.
 
 | Part | Progress | | Seen |
 | --- | --- | --- | --- |
-| **All** | `██████████████████████░░░` | **87%** | 45 of 52 |
-| Menus and save data | `███████████████████░░░░░░` | **78%** | 7 of 9 |
+| **All** | `██████████████████████░░░` | **88%** | 46 of 52 |
+| Menus and save data | `██████████████████████░░░` | **89%** | 8 of 9 |
 | Bowling | `█████████████████████████` | **100%** | 5 of 5 |
 | Golf | `█████████████████████████` | **100%** | 8 of 8 |
 | Tennis | `█████████████████████████` | **100%** | 7 of 7 |
@@ -28,7 +28,7 @@ Each bar counts the parts of the game that ran and looked right, out of all its 
 
 | Part | Works | Not seen yet |
 | --- | --- | --- |
-| Menus and save data | Title, save data, main menu, choice of players and Miis, skill level, pause menu, Home Menu | Your own Miis, message board |
+| Menus and save data | Title, save data, main menu, choice of players and Miis, your own Miis, skill level, pause menu, Home Menu | Message board |
 | Bowling | A game alone and with four players, all three training games | - |
 | Golf | Beginner, Intermediate, Expert, all nine holes, two players, all three training games | - |
 | Tennis | A single game, best of 3, best of 5, two to four players, all three training games | - |
@@ -60,6 +60,8 @@ You need Visual Studio with C++, Python and a disc image of revision 1 (`RSPE01`
 3. `build/64-Release/wii-sports.exe <path of the disc image>`
 
 The mouse is the pointer. Its left button or Space is A, its right button is B. The keys 1 and 2, the arrows, Enter (plus), Tab (minus) and Backspace (Home) are the other buttons. The save data is in the folder `save` next to the program.
+
+`build/64-Release/wii-sports-config.exe` has the settings: window or full screen, which screen, aspect ratio, resolution and anti-aliasing. "Launch" starts the game, and the first time it asks for your disc image. The game opens this program by itself at its first start. It also adds your own Miis, from files or from a Wii Remote. They are in the folder `miis` next to the program.
 
 For a real Wii Remote, add `--remotes`. It opens a window that pairs up to four, see [Real Wii Remote](docs/wii_remote.md).
 
