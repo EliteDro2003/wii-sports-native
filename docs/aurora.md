@@ -48,6 +48,8 @@ A small program with our headers and `PortThread.cpp` ran with the libraries. Th
 - A TEV stage can add the texture coordinate of the stage before it. Aurora skipped that coordinate if the first stage had no indirect texture of its own. The blur of Baseball then covered the whole picture. Files: `gx.hpp`, `shader_info.cpp`, `shader.cpp`.
 - New: `AuroraSetCopyUnscaled`. `GXCopyTex` then copies at the size of the Wii, also in a larger window. `PortAuroraCopySmall` calls it. Files: `GXAurora.h`, `GXAurora.cpp`, `command_processor.cpp`, `gx.hpp`, `GXFrameBuffer.cpp`, `tex_copy_conv.cpp`.
 
+- `WPADDisconnect` turned a remote off for good. Now the next button turns it on again, as on the console. "Reconnect" in the Home Menu needs this. File: `wpad.cpp`.
+
 None was reported to Aurora yet.
 
 **A shader that stops the program does so again at every start.** Aurora stores the settings of a shader before it makes it, and makes all stored ones at the start. Delete the folder `cache` next to the program then. To find the cause, call `validate_shader_config` in `command_processor.cpp` in Release too: it stops earlier and prints the settings.

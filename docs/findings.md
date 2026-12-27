@@ -385,7 +385,7 @@ The game plays its music, its sounds and the reverb. The owner has listened to i
 
 **Choices, which can be changed:**
 
-- **Sounds of the remote come from the TV.** Aurora reports the speaker with volume 0, and the game has its own answer to that. It plays the TV version of each sound, which the sound files have for all of them. The remote sounds of the Home Menu stay silent.
+- **Sounds of the remote come from the TV.** Aurora reports the speaker with volume 0, and the game has its own answer to that. It plays the TV version of each sound, which the sound files have for all of them. The remote sounds of the Home Menu stay silent. Since 2026-12-26 the game always takes the volume as 0, because the player can change it in the Home Menu.
 - The filters for the pitch are our own, not the tables of the Wii, so high tones can differ a little.
 - If the sum of all voices is too loud, our own limiter turns it down for a moment.
 - The effects come back at once. On the Wii they are a few milliseconds late.
@@ -617,3 +617,28 @@ The scores were checked by hand for the Boxing test. 18 points at the bags give 
 The batter and the Tennis player of the first test swung by themselves. Boxing, "No", the graph and the wrong age were forced. All of this was in test copies of the program that are not in the repository.
 
 Not seen: a test of a Mii that is saved, because the port has only guests, and how the graph looks after a new start.
+
+## Pause menu and Home Menu, 2026-12-26
+
+Scripted runs, hidden.
+
+| What | Result |
+| --- | --- |
+| Pause menu in a match of each sport | Continue, Start over and Quit work, with the D-pad and with plus. In Bowling also with the pointer. Golf asks for the course again after "Start over" |
+| Pause menu in a training game | Works in Putting and Picking Up Spares. Quit goes back to the training menu |
+| Pause menu in the fitness test | It does not open during an event. The original switches it off there (`RPSportsBaseScene`) |
+| Home Menu | Opens and closes on the main menu, in a game of Bowling and over the pause menu. The game goes on where it was. The sign that forbids it shows while the title loads another screen |
+| Reset | No goes back, Yes goes to the title screen |
+| Wii Menu | Yes ends the program, with exit code 0 |
+| Settings of the remote | Volume, rumble and the battery show, and the buttons change them |
+
+**Two faults, both fixed:**
+
+- **Reconnect lost the remote for good.** The Home Menu turns all remotes off and waits a minute for 1 and 2. Aurora never turned them on again, so the player had no control over the game any more, also not with mouse and keyboard. Now the next button brings a remote back. With several remotes, each one keeps its number. The order of the presses does not change it, as it would on a Wii.
+- **The volume would have silenced sounds.** As soon as the volume of the remote was above 0, the game would have sent its sounds to a speaker that the port does not have. Now the TV always plays them. This comes from the code, nobody listened to it.
+
+The letters with serifs in the windows of the Home Menu are the game's own. The text shows the signs for 1 and 2, which the font of the port does not have.
+
+Not tested: Reconnect with a real remote, or with more than one.
+
+**Checks:** 866 files compile as 32-bit and 64-bit, 226 symbols are missing without Aurora and 358 in Debug as before, and nothing is missing with it. Clang on `src/port` and `src/Pack/RPAudio`: no errors in 29 files, 32-bit and 64-bit.

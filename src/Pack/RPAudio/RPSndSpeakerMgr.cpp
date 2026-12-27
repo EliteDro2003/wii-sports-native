@@ -66,9 +66,12 @@ void RPSndSpeakerMgr::exit() {
 
 /**
  * @brief Fetches the speaker volume of the console settings
+ * @details The original calls WPADGetSpeakerVolume. This port has no speaker in
+ * the remote. The volume stays at 0, so that the TV plays these sounds, also
+ * when the player changes the volume in the HOME Menu.
  */
 void RPSndSpeakerMgr::updateMasterVolume() {
-    mMasterVolume = WPADGetSpeakerVolume();
+    mMasterVolume = 0;
 }
 
 /**

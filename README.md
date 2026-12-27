@@ -9,14 +9,14 @@ It builds on the matching decompilation in [wii-sports-decompilation](https://gi
 
 _As of 2026-12-26._
 
-### 83% seen working
+### 87% seen working
 
 Each bar counts the parts of the game that ran and looked right, out of all its parts. It does not say how much work is left.
 
 | Part | Progress | | Seen |
 | --- | --- | --- | --- |
-| **All** | `█████████████████████░░░░` | **83%** | 43 of 52 |
-| Menus and save data | `██████████████░░░░░░░░░░░` | **56%** | 5 of 9 |
+| **All** | `██████████████████████░░░` | **87%** | 45 of 52 |
+| Menus and save data | `███████████████████░░░░░░` | **78%** | 7 of 9 |
 | Bowling | `█████████████████████████` | **100%** | 5 of 5 |
 | Golf | `█████████████████████████` | **100%** | 8 of 8 |
 | Tennis | `█████████████████████████` | **100%** | 7 of 7 |
@@ -28,7 +28,7 @@ Each bar counts the parts of the game that ran and looked right, out of all its 
 
 | Part | Works | Not seen yet |
 | --- | --- | --- |
-| Menus and save data | Title, save data, main menu, choice of players and Miis, skill level | Pause menu, Home Menu, your own Miis, message board |
+| Menus and save data | Title, save data, main menu, choice of players and Miis, skill level, pause menu, Home Menu | Your own Miis, message board |
 | Bowling | A game alone and with four players, all three training games | - |
 | Golf | Beginner, Intermediate, Expert, all nine holes, two players, all three training games | - |
 | Tennis | A single game, best of 3, best of 5, two to four players, all three training games | - |
