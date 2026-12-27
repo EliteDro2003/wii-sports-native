@@ -504,8 +504,30 @@ void PortAuroraPairHelper(void) {
 
 int PortAuroraPairRemote(int seconds) {
     bool done = false;
-    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
-    PortPairRemotes([&] { return done || std::chrono::steady_clock::now() >= end; },
+    bool found = false;
+    bool asked = false;
+    const auto start = std::chrono::steady_clock::now();
+    const auto isDone = [&] {
+        const auto time = std::chrono::steady_clock::now() - start;
+        // The search passes over a remote that is connected. Its lamps flash until a program
+        // uses it, so it looks as if it still waits. Not at once, because Windows says for a
+        // while that a remote is connected after it turned off
+        if (!asked && !found && time >= std::chrono::seconds(10)) {
+            asked = true;
+            if (const HANDLE radio = OpenRadio()) {
+                ForRemotes(radio, false, [&](const BLUETOOTH_DEVICE_INFO& rInfo) {
+                    done = done || (rInfo.fAuthenticated && rInfo.fConnected);
+                });
+                CloseHandle(radio);
+            }
+            if (done) {
+                std::printf("A remote is connected already.\n");
+                std::fflush(stdout);
+            }
+        }
+        return done || time >= std::chrono::seconds(seconds);
+    };
+    PortPairRemotes(isDone,
                     [&](PortPairStep step, unsigned long error) {
                         switch (step) {
                         case PortPairStep::NoBluetooth:
@@ -519,6 +541,7 @@ int PortAuroraPairRemote(int seconds) {
                             break;
                         case PortPairStep::Found:
                             std::printf("Found one. Pairing...\n");
+                            found = true;
                             break;
                         case PortPairStep::Again:
                             std::printf("Not this way, error %lu. Trying again, keep holding.\n", error);

@@ -3,6 +3,8 @@
 #include <port/PortEndian.h>
 #include <homebuttonMiniLib/HBMRes.h>
 
+#include <Pack/RPSystem.h>
+
 #include <nw4r/lyt.h>
 #include <nw4r/ut.h>
 
@@ -17,6 +19,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <cwchar>
 
 /******************************************************************************
  *
@@ -536,6 +539,13 @@ void HomeButton::set_text() {
             }
         }
     }
+
+    // The port quits the program where the Wii resets the game. The end is a quote
+    static wchar_t sQuit[] =
+        L"Quit the program?\n(Anything not saved will be lost.)\"";
+    for (j = 0; j < 7; j++) {
+        mpText[j][3] = sQuit;
+    }
 }
 
 void HomeButton::init() {
@@ -609,6 +619,13 @@ void HomeButton::init() {
             ->SetVisible(false);
     }
 
+    // "Return" takes the place of "Close": its picture, and where it can be pressed.
+    // The HOME button still closes the menu
+    mpLayout->GetRootPane()->FindPaneByName("N_btn_00", true)->SetVisible(false);
+    mpLayout->GetRootPane()
+        ->FindPaneByName(scFuncTouchPaneName[res::eFuncTouchPane_B_btn_00], true)
+        ->SetVisible(false);
+
     for (i = 0; i < res::eFuncTextPane_Max; i++) {
         mpLayout->GetRootPane()
             ->FindPaneByName(scFuncTextPaneName[i], true)
@@ -630,8 +647,92 @@ void HomeButton::init() {
     mFader.init(30.0f / getInstance()->getHBMDataInfo()->frameDelta);
 }
 
+// The names of the large buttons are pictures. This text takes the place of one
+class ButtonText : public nw4r::lyt::Pane {
+public:
+    ButtonText(const nw4r::lyt::res::Pane& rRes, const wchar_t* pText,
+               const nw4r::ut::Font* pFont)
+        : Pane(&rRes), mpText(pText), mpFont(pFont) {}
+
+    virtual void DrawSelf(const nw4r::lyt::DrawInfo& rInfo) {
+        LoadMtx(rInfo);
+
+        nw4r::ut::WideTextWriter writer;
+        nw4r::ut::Rect rect;
+        const f32 height = mSize.height * TEXT_HEIGHT;
+        writer.SetCursor(0.0f, 0.0f);
+        writer.SetFont(*mpFont);
+        writer.SetFontSize(height * mpFont->GetWidth() / mpFont->GetHeight(),
+                           height);
+        writer.CalcStringRect(&rect, mpText, std::wcslen(mpText));
+
+        writer.SetTextColor(
+            nw4r::ut::Color(TEXT_RED, TEXT_GREEN, TEXT_BLUE, mGlbAlpha));
+        writer.SetupGX();
+
+        const nw4r::math::VEC2 base = GetVtxPos();
+        writer.SetCursor(base.x + (mSize.width - rect.GetWidth()) / 2,
+                         base.y + (mSize.height - rect.GetHeight()) / 2);
+        writer.Print(mpText, std::wcslen(mpText));
+    }
+
+private:
+    static constexpr f32 TEXT_HEIGHT = 0.6f; // Of the picture
+    static const u8 TEXT_RED = 80;
+    static const u8 TEXT_GREEN = 80;
+    static const u8 TEXT_BLUE = 80;
+
+    const wchar_t* mpText;
+    const nw4r::ut::Font* mpFont;
+};
+
+// The font of this menu has only the letters that its own texts need, and no "Q"
+static const nw4r::ut::Font* GetGameFont() {
+    return RP_GET_INSTANCE(RPSysFontManager)
+        ->GetResFont(RPSysFontManager::ResFontType_nRodDb_32_I4);
+}
+
+void HomeButton::init_button(const char* pPicture, const wchar_t* pText) {
+    nw4r::lyt::Pane* pRoot = mpLayout->GetRootPane();
+    nw4r::lyt::Pane* pOld = pRoot->FindPaneByName(pPicture, true);
+    if (pOld == NULL) {
+        return;
+    }
+
+    nw4r::lyt::res::Pane res = {};
+    res.flag = 1 | pOld->IsInfluencedAlpha() << 1;
+    res.basePosition =
+        pOld->GetBasePositionV() * 3 + pOld->GetBasePositionH();
+    res.alpha = 255;
+    res.translate = pOld->GetTranslate();
+    res.rotate = pOld->GetRotate();
+    res.scale = pOld->GetScale();
+    res.size = pOld->GetSize();
+
+    // The layout deletes it
+    void* pBuffer = nw4r::lyt::Layout::AllocMemory(sizeof(ButtonText));
+    if (pBuffer != NULL) {
+        pOld->GetParent()->AppendChild(
+            new (pBuffer) ButtonText(res, pText, GetGameFont()));
+        pOld->SetVisible(false);
+    }
+}
+
 void HomeButton::init_msg() {
     int i, len;
+
+    // The two large buttons are "Wii Menu" and "Reset" in the original
+    init_button("tx_btnL_00", L"Return");
+    init_button("tx_btnL_01", L"Quit Program");
+
+    nw4r::lyt::TextBox* pDialog = nw4r::ut::DynamicCast<nw4r::lyt::TextBox*>(
+        mpLayout->GetRootPane()->FindPaneByName(
+            scFuncTextPaneName[res::eFuncTextPane_T_Dialog], true));
+    nw4r::lyt::Size fontSize = pDialog->GetFontSize();
+    pDialog->SetFont(GetGameFont());
+    fontSize.width = fontSize.height * GetGameFont()->GetWidth() /
+                     GetGameFont()->GetHeight();
+    pDialog->SetFontSize(fontSize);
 
     for (i = 0; i < res::eFuncTextPane_Max; i++) {
         nw4r::lyt::Pane* pPane = mpLayout->GetRootPane()->FindPaneByName(
@@ -1153,6 +1254,12 @@ void HomeButton::calc(const HBMControllerData* pController) {
 
     case 15: {
         if (mpAnmController[mSelectAnmNum]->isPlaying()) {
+            break;
+        }
+
+        if (mSelectBtnNum == HBM_SELECT_HOMEBTN) {
+            reset_btn();
+            calc_fadeoutAnm();
             break;
         }
 
@@ -2290,6 +2397,14 @@ void HomeButton::startTrigEvent(const char* pName) {
             mSelectAnmNum = findAnimator(btnNo + res::eGroup_btnL_00_psh,
                                          res::eAnim_cntBtn_psh);
             mpAnmController[mSelectAnmNum]->start();
+
+            // "Return" does the same as "Close"
+            if (btnNo == res::eBtn_B_btnL_00) {
+                mSelectBtnNum = HBM_SELECT_HOMEBTN;
+                mState = 15;
+                play_sound(HBM_SE_RETURN_APP);
+                return;
+            }
 
             play_sound(HBM_SE_SELECT);
 

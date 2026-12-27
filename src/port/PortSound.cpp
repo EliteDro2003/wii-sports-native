@@ -49,8 +49,10 @@ u16 sMasterVolume = AX_MAX_VOLUME;
 /******************************************************************************
  * Speakers of the Wii Remotes
  ******************************************************************************/
-const s32 RMT_SAMPLES_MAX = AX_SAMPLES_PER_FRAME_RMT * 10;
+// The game takes them when it calls the OS, so there can be some for a long picture
+const s32 RMT_SAMPLES_MAX = AX_SAMPLES_PER_FRAME_RMT * 40;
 s32 sRmtSamples;
+s16 sRmtBuffers[AX_RMT_MAX][RMT_SAMPLES_MAX];
 
 class InterruptLock {
 public:
@@ -78,10 +80,13 @@ void ProcessFrame() {
     PortSoundMixerRun(sMode, sMasterVolume, sAuxBuses, samples);
     PortSoundOutputWrite(samples);
 
-    sRmtSamples += AX_SAMPLES_PER_FRAME_RMT;
-    if (sRmtSamples > RMT_SAMPLES_MAX) {
-        sRmtSamples = RMT_SAMPLES_MAX;
+    if (sRmtSamples + AX_SAMPLES_PER_FRAME_RMT > RMT_SAMPLES_MAX) {
+        AXRmtAdvancePtr(AX_SAMPLES_PER_FRAME_RMT); // Nobody took the oldest ones
     }
+    for (int i = 0; i < AX_RMT_MAX; i++) {
+        PortSoundMixerGetRemote(i, sRmtBuffers[i] + sRmtSamples);
+    }
+    sRmtSamples += AX_SAMPLES_PER_FRAME_RMT;
 
     if (spOutCallback != NULL) {
         spOutCallback();
@@ -294,18 +299,16 @@ DEFINE_AUX_FUNCTIONS(C, 2)
 /******************************************************************************
  * AX: speakers of the Wii Remotes
  ******************************************************************************/
-// Silence. Aurora says that the volume of these speakers is 0, and then the game sends
-// their sounds to the TV. The sound archive has a volume for this.
 s32 AXRmtGetSamplesLeft(void) {
     return sRmtSamples;
 }
 
-s32 AXRmtGetSamples(s32 /* chan */, s16* out, s32 num) {
+s32 AXRmtGetSamples(s32 chan, s16* out, s32 num) {
     InterruptLock lock;
     if (num > sRmtSamples) {
         num = sRmtSamples;
     }
-    std::memset(out, 0, num * sizeof(s16));
+    std::memcpy(out, sRmtBuffers[chan], num * sizeof(s16));
     return num;
 }
 
@@ -315,6 +318,10 @@ s32 AXRmtAdvancePtr(s32 num) {
         num = sRmtSamples;
     }
     sRmtSamples -= num;
+    for (int i = 0; i < AX_RMT_MAX; i++) {
+        std::memmove(sRmtBuffers[i], sRmtBuffers[i] + num,
+                     sRmtSamples * sizeof(s16));
+    }
     return num;
 }
 

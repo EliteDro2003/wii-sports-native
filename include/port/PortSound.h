@@ -37,6 +37,12 @@ void PortSoundMixerRun(u32 mode, u16 volume, const PortSoundAux* pAux,
                        s16* pOut);
 
 /**
+ * @brief Gets what the last frame has for the speaker of a Wii Remote
+ * @param pOut AX_SAMPLES_PER_FRAME_RMT samples at 6 kHz
+ */
+void PortSoundMixerGetRemote(int chan, s16* pOut);
+
+/**
  * @brief Starts to play on the default device of Windows
  * @details Without this, the game runs in silence. A missing device is no error:
  * the sound starts when there is one.

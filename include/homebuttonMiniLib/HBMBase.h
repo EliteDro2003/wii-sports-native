@@ -183,6 +183,7 @@ private:
     void play_sound(int id);
     void fadeout_sound(f32 gain);
 
+    void init_button(const char* pPicture, const wchar_t* pText);
     void init_msg();
     void init_vib();
     void init_volume();

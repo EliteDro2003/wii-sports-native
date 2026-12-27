@@ -4,10 +4,15 @@
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
+#include <initializer_list>
 
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+
+#include <fcntl.h>
+#include <io.h>
+#include <share.h>
 
 namespace {
 
@@ -242,11 +247,53 @@ bool PortSettingsShow(bool hasDisc) {
     return result == PORT_SETTINGS_LAUNCH;
 }
 
+// FreeConsole closes the handles of the terminal by their numbers. A stream that still has
+// such a number, or got it again, breaks: Windows gives the number to others, and the next
+// message ends the program. So files that nobody needs take these numbers first
+static void LeaveTerminal() {
+    const DWORD NAMES[] = {STD_OUTPUT_HANDLE, STD_ERROR_HANDLE};
+    FILE* const STREAMS[] = {stdout, stderr};
+    for (int i = 0; i < 2; i++) {
+        // Not a file that somebody chose
+        const DWORD type = GetFileType(GetStdHandle(NAMES[i]));
+        const int stream = _fileno(STREAMS[i]);
+        if (type == FILE_TYPE_DISK || type == FILE_TYPE_PIPE || stream < 0) {
+            continue;
+        }
+        std::fflush(STREAMS[i]);
+        const HANDLE old = reinterpret_cast<HANDLE>(_get_osfhandle(stream));
+        _close(stream);
+
+        // Windows gives out the number that was free last, so this is the first one
+        HANDLE files[8];
+        int num = 0;
+        bool found = false;
+        while (num < 8 && !found) {
+            files[num] = CreateFileW(L"NUL", GENERIC_WRITE, 0, NULL,
+                                     OPEN_EXISTING, 0, NULL);
+            found = files[num] == old;
+            num++;
+        }
+        int file;
+        if (_sopen_s(&file, "NUL", _O_WRONLY, _SH_DENYNO, 0) == 0 &&
+            file != stream) {
+            _dup2(file, stream);
+            _close(file);
+        }
+        for (int j = 0; j < num; j++) {
+            if (files[j] != old && files[j] != INVALID_HANDLE_VALUE) {
+                CloseHandle(files[j]);
+            }
+        }
+    }
+    FreeConsole();
+}
+
 void PortSettingsTerminal(bool on) {
     if (!on) {
         DWORD programs[2];
         if (GetConsoleProcessList(programs, 2) == 1) {
-            FreeConsole();
+            LeaveTerminal();
         }
         return;
     }
@@ -254,7 +301,7 @@ void PortSettingsTerminal(bool on) {
     if (type == FILE_TYPE_DISK || type == FILE_TYPE_PIPE) {
         return;
     }
-    FreeConsole();
+    LeaveTerminal();
     const HWND old = FindTerminal();
     if (!AllocConsole()) {
         return;
@@ -264,8 +311,11 @@ void PortSettingsTerminal(bool on) {
     if (mover != NULL) {
         CloseHandle(mover);
     }
-    std::freopen("CONOUT$", "w", stdout);
-    std::freopen("CONOUT$", "w", stderr);
+    for (FILE* pStream : {stdout, stderr}) {
+        if (std::freopen("CONOUT$", "w", pStream) == NULL) {
+            std::freopen("NUL", "w", pStream);
+        }
+    }
     std::setvbuf(stderr, NULL, _IONBF, 0);
     std::printf("Messages of the game. If you close this window, the game "
                 "ends.\n\n");

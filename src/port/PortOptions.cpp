@@ -225,6 +225,7 @@ const char* PortOptionsRead(int argc, char** argv) {
     const char* pPath = NULL;
     bool remotes = true;
     bool test = false;
+    bool speaker = false;
     bool pair = false;
     for (int i = 1; i < argc; i++) {
         if (std::strcmp(argv[i], "--hidden") == 0) {
@@ -249,6 +250,9 @@ const char* PortOptionsRead(int argc, char** argv) {
             pair = true;
         } else if (std::strcmp(argv[i], "--test-remote") == 0) {
             test = true;
+        } else if (std::strcmp(argv[i], "--test-speaker") == 0) {
+            test = true;
+            speaker = true;
         } else if (std::strcmp(argv[i], "--pair-helper") == 0) {
             PortAuroraPairHelper();
             std::_Exit(0);
@@ -277,6 +281,9 @@ const char* PortOptionsRead(int argc, char** argv) {
 
     if (pair && !PortAuroraPairRemote(60)) {
         std::_Exit(1);
+    }
+    if (speaker) {
+        std::_Exit(PortAuroraTestSpeaker() ? 0 : 1);
     }
     if (test || (pair && pPath == NULL)) {
         std::_Exit(PortAuroraTestRemote(60, sBarBelow) ? 0 : 1);

@@ -56,6 +56,10 @@ A small program with our headers and `PortThread.cpp` ran with the libraries. Th
 None was reported to Aurora yet.
 
 **A shader that stops the program does so again at every start.** Aurora stores the settings of a shader before it makes it, and makes all stored ones at the start. Delete the folder `cache` next to the program then. To find the cause, call `validate_shader_config` in `command_processor.cpp` in Release too: it stops earlier and prints the settings.
+- `adopt_window` lets the port hand over its own window, so that the pages before the game and the game share one. Files: `window.cpp`, `window.hpp`.
+- KPAD takes no roll from the remote while the mouse points. File: `kpad.cpp`.
+
+The port has its own versions of the functions of WPAD for the speaker (`LEFT_OUT` in `tools/aurora_build.py`), because those of Aurora do nothing.
 
 To change the patch, edit the files in `build/aurora-src`, then write `git -C build/aurora-src diff` to `tools/aurora.patch`, with LF line ends. If the source has other changes than the patch, the script puts them into `git stash` there.
 

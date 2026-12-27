@@ -821,6 +821,20 @@ index 33a8c99..a9c561c 100644
        total += div_ceil(static_cast<u32>(mipWidth), 4) * div_ceil(static_cast<u32>(mipHeight), 4) * 64;
        break;
      default:
+diff --git a/lib/revolution/kpad.cpp b/lib/revolution/kpad.cpp
+index 688f0d3..ef90124 100644
+--- a/lib/revolution/kpad.cpp
++++ b/lib/revolution/kpad.cpp
+@@ -133,7 +133,8 @@ void sample(s32 chan, const aurora::wpad::Sample& raw) {
+     const float roll = std::hypot(status.acc.x, status.acc.y);
+     Vec2 horizon{1, 0};
+ 
+-    if (roll > 0) {
++    // The mouse has no roll. Otherwise its hand would turn with the remote on the table
++    if (roll > 0 && !raw.precisePointer) {
+       horizon = {-status.acc.y / roll, status.acc.x / roll};
+     }
+ 
 diff --git a/lib/revolution/wpad/wpad.cpp b/lib/revolution/wpad/wpad.cpp
 index 1cd4f4f..2778c52 100644
 --- a/lib/revolution/wpad/wpad.cpp
@@ -861,3 +875,34 @@ index 97f886f..06fa376 100644
  #ifdef TRACY_ENABLE
        if (feature == wgpu::FeatureName::TimestampQuery) {
          requiredFeatures.push_back(feature);
+diff --git a/lib/window.cpp b/lib/window.cpp
+index 8ff7027..ba4a6bf 100644
+--- a/lib/window.cpp
++++ b/lib/window.cpp
+@@ -357,7 +357,13 @@ const AuroraEvent* poll_events() {
+   return g_events.data();
+ }
+ 
++void adopt_window(SDL_Window* window) { g_window = window; }
++
+ bool create_window(AuroraBackend backend) {
++  if (g_window != nullptr) {
++    input::sdl::initialize_text_input();
++    return true;
++  }
+   SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
+ #if TARGET_OS_IOS || TARGET_OS_TV
+   flags |= SDL_WINDOW_FULLSCREEN;
+diff --git a/lib/window.hpp b/lib/window.hpp
+index 518610e..7c4443d 100644
+--- a/lib/window.hpp
++++ b/lib/window.hpp
+@@ -41,6 +41,8 @@ bool initialize_event_watch();
+ bool push_custom_event(CustomEvent eventType);
+ void shutdown();
+ bool create_window(AuroraBackend backend);
++// Before aurora_initialize: takes this window instead of a new one, and closes it at the end
++void adopt_window(SDL_Window* window);
+ bool create_renderer();
+ #ifdef AURORA_ENABLE_GX
+ wgpu::Surface create_sdl_surface(const wgpu::Instance& instance, const char* label = nullptr);

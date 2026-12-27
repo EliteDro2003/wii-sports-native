@@ -66,12 +66,9 @@ void RPSndSpeakerMgr::exit() {
 
 /**
  * @brief Fetches the speaker volume of the console settings
- * @details The original calls WPADGetSpeakerVolume. This port has no speaker in
- * the remote. The volume stays at 0, so that the TV plays these sounds, also
- * when the player changes the volume in the HOME Menu.
  */
 void RPSndSpeakerMgr::updateMasterVolume() {
-    mMasterVolume = 0;
+    mMasterVolume = WPADGetSpeakerVolume();
 }
 
 /**
@@ -132,13 +129,22 @@ void RPSndSpeakerMgr::setRemoteSend(nw4r::snd::SoundHandle* pHandle,
         return;
     }
 
-    if (mMuteRemote == 1 || mMasterVolume == 0) {
+    u32 remoteOutFlag =
+        playerFlag == 0 ? 0 : changeBitPlayerToChannel(playerFlag);
+
+    // A mouse or a gamepad has no speaker, so the TV plays the sound
+    bool hasSpeaker = false;
+    for (int i = 0; i < RP_MAX_CONTROLLERS; i++) {
+        if (remoteOutFlag & (1 << i) && mIsSpeakerSetUp[i] &&
+            WPADIsSpeakerEnabled(i)) {
+            hasSpeaker = true;
+        }
+    }
+
+    if (mMuteRemote == 1 || mMasterVolume == 0 || !hasSpeaker) {
         remoteOut = 0.0f;
         mainOut = muteOut;
     }
-
-    u32 remoteOutFlag =
-        playerFlag == 0 ? 0 : changeBitPlayerToChannel(playerFlag);
 
     u32 outputFlag = 0;
     u32 mainOutFlag = 0;

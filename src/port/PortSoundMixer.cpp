@@ -18,8 +18,8 @@
 // - An effect returns its sound in the same frame. On the Wii it takes 2 more.
 // - The filters for the change of speed and the limiter are our own. The tables of
 //   the chip are not part of the game.
-// - The speakers of the Wii Remotes and the delay between the ears (ITD) are
-//   missing. The game does not use the delay.
+// - The delay between the ears (ITD) and effects on the speakers of the Wii Remotes
+//   are missing. The game does not use them.
 
 namespace {
 
@@ -33,6 +33,11 @@ const int CHAN_NUM = 3;                     // Left, right, surround
 
 // The library also passes a fourth channel to effects
 s32 sBuses[BUS_NUM][AX_DPL2_MAX][FRAME];
+
+// The speakers of the Wii Remotes. The end of the last frame is in front of this one,
+// because the filter for the lower speed needs it
+const int RMT_FILTER = 64;
+s32 sRmtBuses[AX_RMT_MAX][RMT_FILTER + FRAME];
 
 // First bit of each bus in the mixer control. From there: left, right, change of
 // both volumes, surround, change of its volume
@@ -353,6 +358,28 @@ void Add(const int* pSamples, u16* pVolume, bool changes, s32* pBus,
     *pLast = static_cast<s16>(Clamp16(value));
 }
 
+void MixRemote(AXPB& rPb, const int* pSamples) {
+    int samples[FRAME];
+    std::memcpy(samples, pSamples, sizeof(samples));
+    // Both are in the same place, and begin with the same number
+    if (rPb.rmtIIR.biquad.on == AX_PB_BIQUAD_ON) {
+        ApplyBiquad(rPb.rmtIIR.biquad, samples);
+    } else if (rPb.rmtIIR.lpf.on == AX_PB_LPF_ON) {
+        ApplyLpf(rPb.rmtIIR.lpf, samples);
+    }
+
+    const u16 volumes[AX_RMT_MAX] = {rPb.rmtMix.vMain0, rPb.rmtMix.vMain1,
+                                     rPb.rmtMix.vMain2, rPb.rmtMix.vMain3};
+    for (int chan = 0; chan < AX_RMT_MAX; chan++) {
+        if (rPb.rmtMixerCtrl & AX_MIXER_CTRL_RMT_M0 << chan * 4) {
+            for (int i = 0; i < FRAME; i++) {
+                sRmtBuses[chan][RMT_FILTER + i] += static_cast<s32>(
+                    static_cast<s64>(samples[i]) * volumes[chan] >> 15);
+            }
+        }
+    }
+}
+
 void MixVoice(AXPB& rPb) {
     int samples[FRAME];
     ReadFrame(rPb, samples);
@@ -363,6 +390,10 @@ void MixVoice(AXPB& rPb) {
     }
     if (rPb.biquad.on == AX_PB_BIQUAD_ON) {
         ApplyBiquad(rPb.biquad, samples);
+    }
+
+    if (rPb.remote) {
+        MixRemote(rPb, samples);
     }
 
     std::memset(&rPb.dpop, 0, sizeof(rPb.dpop));
@@ -543,6 +574,60 @@ void PortSoundMixerSync(AXVPB* pVoice) {
     } else if (sync & AX_PBSYNC_BIQUAD) {
         rTo.biquad = rFrom.biquad;
     }
+
+    if (sync & AX_PBSYNC_REMOTE) {
+        rTo.remote = rFrom.remote;
+    }
+    if (sync & AX_PBSYNC_RMT_MIXER_CTRL) {
+        rTo.rmtMixerCtrl = rFrom.rmtMixerCtrl;
+    }
+    if (sync & AX_PBSYNC_RMTMIX) {
+        rTo.rmtMix = rFrom.rmtMix;
+    }
+    if (sync & AX_PBSYNC_RMTIIR_BIQUAD_COEFS) {
+        rTo.rmtIIR.biquad.b0 = rFrom.rmtIIR.biquad.b0;
+        rTo.rmtIIR.biquad.b1 = rFrom.rmtIIR.biquad.b1;
+        rTo.rmtIIR.biquad.b2 = rFrom.rmtIIR.biquad.b2;
+        rTo.rmtIIR.biquad.a1 = rFrom.rmtIIR.biquad.a1;
+        rTo.rmtIIR.biquad.a2 = rFrom.rmtIIR.biquad.a2;
+    } else if (sync & AX_PBSYNC_RMTIIR) {
+        rTo.rmtIIR = rFrom.rmtIIR;
+    }
+}
+
+// 3 samples out of 16, without what is too high for the speaker
+void PortSoundMixerGetRemote(int chan, s16* pOut) {
+    static f32 filter[AX_SAMPLES_PER_FRAME_RMT][RMT_FILTER];
+    static bool hasFilter = false;
+    const f64 STEP = static_cast<f64>(FRAME) / AX_SAMPLES_PER_FRAME_RMT;
+    if (!hasFilter) {
+        hasFilter = true;
+        const f64 PI = 3.14159265358979323846;
+        const f64 WIDTH = 0.85 / STEP; // Up to 2550 Hz
+        for (int i = 0; i < AX_SAMPLES_PER_FRAME_RMT; i++) {
+            const f64 part = i * STEP - static_cast<int>(i * STEP);
+            f64 sum = 0.0;
+            for (int j = 0; j < RMT_FILTER; j++) {
+                const f64 x = j - RMT_FILTER / 2 - part;
+                const f64 angle = PI * x * WIDTH;
+                const f64 window = 0.5 + 0.5 * std::cos(2.0 * PI * x / (RMT_FILTER + 2));
+                filter[i][j] = static_cast<f32>(
+                    (angle == 0.0 ? 1.0 : std::sin(angle) / angle) * window);
+                sum += filter[i][j];
+            }
+            for (int j = 0; j < RMT_FILTER; j++) {
+                filter[i][j] /= static_cast<f32>(sum);
+            }
+        }
+    }
+    for (int i = 0; i < AX_SAMPLES_PER_FRAME_RMT; i++) {
+        const s32* pIn = &sRmtBuses[chan][static_cast<int>(i * STEP)];
+        f32 sum = 0.0f;
+        for (int j = 0; j < RMT_FILTER; j++) {
+            sum += pIn[j] * filter[i][j];
+        }
+        pOut[i] = static_cast<s16>(Clamp16(static_cast<int>(sum)));
+    }
 }
 
 void PortSoundMixerRun(u32 mode, u16 volume, const PortSoundAux* pAux,
@@ -552,6 +637,10 @@ void PortSoundMixerRun(u32 mode, u16 volume, const PortSoundAux* pAux,
     }
 
     std::memset(sBuses, 0, sizeof(sBuses));
+    for (int i = 0; i < AX_RMT_MAX; i++) {
+        std::memmove(sRmtBuses[i], sRmtBuses[i] + FRAME, RMT_FILTER * sizeof(s32));
+        std::memset(sRmtBuses[i] + RMT_FILTER, 0, FRAME * sizeof(s32));
+    }
     for (int i = 0; i < AX_VOICE_MAX; i++) {
         if (sVoices[i].state == AX_VOICE_RUN) {
             MixVoice(sVoices[i]);
