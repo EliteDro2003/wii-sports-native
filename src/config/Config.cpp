@@ -30,7 +30,7 @@
  * "settings.ini" and the folder "miis" next to the program, and the game reads both
  * when it starts. Every change is saved at once.
  *
- * To read a Wii Remote it starts the game with --save-miis, which has the Bluetooth
+ * To connect a Wii Remote it starts the game with --wait-remotes, which has the Bluetooth
  * part.
  */
 
@@ -253,7 +253,8 @@ enum {
     ID_REMOVE,
     ID_CLOSE,
     ID_SCREEN,
-    ID_LAUNCH
+    ID_LAUNCH,
+    ID_TERMINAL
 };
 enum { TIMER_REMOTE = 1 };
 
@@ -299,6 +300,7 @@ public:
         if (!hidden) {
             ShowWindow(mWindow, SW_SHOWNORMAL);
         }
+        SetTimer(mWindow, TIMER_REMOTE, 100, NULL);
         MSG message;
         while (GetMessageW(&message, NULL, 0, 0) > 0) {
             if (!IsDialogMessageW(mWindow, &message)) {
@@ -372,7 +374,10 @@ private:
         mAdd = Add(L"BUTTON", L"Add &files...", WS_TABSTOP, 460, 324, 156, 32, ID_ADD);
         mRemote = Add(L"BUTTON", L"&Copy from Wii Remote", WS_TABSTOP, 460, 364, 156, 32, ID_REMOTE);
         mRemove = Add(L"BUTTON", L"Re&move", WS_TABSTOP, 460, 404, 156, 32, ID_REMOVE);
+        mRemoteHint = Add(L"STATIC", L"", 0, 460, 446, 156, 92);
         mStatus = Add(L"STATIC", L"", 0, 24, 546, 592, 34);
+        mTerminal = Add(L"BUTTON", L"Open a &terminal with the game's\nmessages, to find errors", BS_AUTOCHECKBOX | BS_MULTILINE | BS_TOP | WS_TABSTOP,
+                        24, 588, 272, 40, ID_TERMINAL);
         mLaunch = Add(L"BUTTON", L"&Launch", WS_TABSTOP | BS_DEFPUSHBUTTON, 316, 588, 180, 40, ID_LAUNCH, mHeadFont);
         Add(L"BUTTON", L"Close", WS_TABSTOP, 508, 588, 108, 40, ID_CLOSE);
 
@@ -390,6 +395,7 @@ private:
         SendMessageW(mType, CB_SETCURSEL, mSettings.window, 0);
         SendMessageW(mAspect, CB_SETCURSEL, mSettings.aspect, 0);
         SendMessageW(mSmooth, BM_SETCHECK, mSettings.smooth ? BST_CHECKED : BST_UNCHECKED, 0);
+        SendMessageW(mTerminal, BM_SETCHECK, mSettings.terminal ? BST_CHECKED : BST_UNCHECKED, 0);
         FillSizes();
         FillList();
         SetFocus(mType);
@@ -528,10 +534,11 @@ private:
         mSettings.window = type;
         mSettings.aspect = aspect;
         mSettings.smooth = SendMessageW(mSmooth, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        mSettings.terminal = SendMessageW(mTerminal, BM_GETCHECK, 0, 0) == BST_CHECKED;
         if (id == ID_SIZE) {
             mSettings.width = mSizes[size].width;
             mSettings.height = mSizes[size].height;
-        } else if (id != ID_SMOOTH) {
+        } else if (id != ID_SMOOTH && id != ID_TERMINAL) {
             // A window may be too large for another screen
             Settle(typeChanged, aspectChanged || (id == ID_SCREEN && mSettings.window != PORT_WINDOW_FULLSCREEN));
             FillSizes();
@@ -597,9 +604,10 @@ private:
     }
 
     void UpdateButtons() {
-        EnableWindow(mLaunch, mProcess == NULL); // Two games cannot use one remote
-        EnableWindow(mAdd, mProcess == NULL);
-        EnableWindow(mRemove, mProcess == NULL && ListView_GetSelectedCount(mList) > 0);
+        EnableWindow(mLaunch, !mCopying);
+        EnableWindow(mAdd, !mCopying);
+        EnableWindow(mRemote, mConnected && !mCopying);
+        EnableWindow(mRemove, !mCopying && ListView_GetSelectedCount(mList) > 0);
     }
 
     // Adds the Miis of files and says what happened
@@ -667,6 +675,11 @@ private:
         }
         if (!FindDisc()) {
             return;
+        }
+        // The game goes on with the remotes that are connected
+        if (mProcess != NULL) {
+            SetEvent(mKeep);
+            WaitForSingleObject(mProcess, 3000);
         }
         AllowSetForegroundWindow(ASFW_ANY);
         if (mFirst) {
@@ -757,17 +770,24 @@ private:
     }
 
     /**************************************************************************
-     * Wii Remote. The game reads it and prints a word for each step
+     * Wii Remote. The game connects it, without a window, and prints a word for each
+     * step. It ends the connection when this program ends
      **************************************************************************/
     void StartRemote() {
+        mNextStart = GetTickCount64() + 3000;
+        const HANDLE game = OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\WiiSportsNativeGame");
+        if (game != NULL) {
+            CloseHandle(game);
+            SetHint(L"The game is running. Close it to connect a Wii Remote here.");
+            return;
+        }
         const std::wstring program = GetProgramPath(L"wii-sports.exe");
         wchar_t folder[MAX_PATH];
         if (GetFileAttributesW(program.c_str()) == INVALID_FILE_ATTRIBUTES || !GetTempPathW(MAX_PATH, folder)) {
-            Say(L"wii-sports.exe is not in this folder.");
+            SetHint(L"wii-sports.exe is not in this folder.");
             return;
         }
         mFile = std::wstring(folder) + L"wii-sports-remote.bin";
-        DeleteFileW(mFile.c_str());
 
         SECURITY_ATTRIBUTES security = {sizeof(security), NULL, TRUE};
         HANDLE write;
@@ -775,43 +795,43 @@ private:
             return;
         }
         SetHandleInformation(mPipe, HANDLE_FLAG_INHERIT, 0);
-        // The game opens it too. A search that ends sets it
-        mStop = CreateEventW(NULL, TRUE, FALSE, L"Local\\WiiSportsNativeStopMiis");
-        ResetEvent(mStop);
+        // The game opens them too
+        mCopy = CreateEventW(NULL, FALSE, FALSE, L"Local\\WiiSportsNativeCopyMiis");
+        mKeep = CreateEventW(NULL, TRUE, FALSE, L"Local\\WiiSportsNativeKeepRemotes");
+        ResetEvent(mCopy);
+        ResetEvent(mKeep);
 
         STARTUPINFOW startup = {sizeof(startup)};
         startup.dwFlags = STARTF_USESTDHANDLES;
         startup.hStdOutput = write;
         PROCESS_INFORMATION process;
-        std::wstring command = L"\"" + program + L"\" --save-miis wii-sports-remote.bin";
+        std::wstring command = L"\"" + program + L"\" --wait-remotes wii-sports-remote.bin " +
+                               std::to_wstring(GetCurrentProcessId());
         const BOOL started = CreateProcessW(program.c_str(), &command[0], NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL,
                                             folder, &startup, &process);
         CloseHandle(write);
         if (!started) {
             CloseRemote();
-            Say(L"Cannot start wii-sports.exe.");
+            SetHint(L"Cannot start wii-sports.exe.");
             return;
         }
         CloseHandle(process.hThread);
         mProcess = process.hProcess;
         mLine.clear();
-        mLast.clear();
-        SetWindowTextW(mRemote, L"&Cancel");
-        UpdateButtons();
-        Say(L"Starting...");
-        SetTimer(mWindow, TIMER_REMOTE, 100, NULL);
     }
 
     void CloseRemote() {
-        KillTimer(mWindow, TIMER_REMOTE);
-        for (HANDLE* pHandle : {&mPipe, &mStop, &mProcess}) {
+        for (HANDLE* pHandle : {&mPipe, &mCopy, &mKeep, &mProcess}) {
             if (*pHandle != NULL) {
                 CloseHandle(*pHandle);
                 *pHandle = NULL;
             }
         }
-        SetWindowTextW(mRemote, L"&Copy from Wii Remote");
-        EnableWindow(mRemote, TRUE);
+        if (mCopying) {
+            Say(L"The Wii Remote did not send its Miis. Try again.");
+        }
+        mConnected = false;
+        mCopying = false;
         UpdateButtons();
     }
 
@@ -832,67 +852,65 @@ private:
                 }
             }
         }
-        if (!ended) {
-            return;
+        if (ended) {
+            CloseRemote();
+            SetHint(L"");
         }
+    }
 
-        const bool stopped = WaitForSingleObject(mStop, 0) == WAIT_OBJECT_0;
-        const std::string last = mLast;
-        CloseRemote();
-        if (last == "done") {
-            const std::vector<Bytes> miis = Split(ReadAll(mFile));
-            if (miis.empty()) {
+    void SetHint(const wchar_t* pText) {
+        // Without a change it would flicker
+        if (mRemoteText != pText) {
+            mRemoteText = pText;
+            SetWindowTextW(mRemoteHint, pText);
+        }
+    }
+
+    void OnStep(const std::string& rWord) {
+        const wchar_t* const CONNECT = L"To connect a Wii Remote, hold 1 and 2 on it.";
+        if (rWord == "connected" || rWord == "gone") {
+            mConnected = rWord == "connected";
+            SetHint(mConnected ? L"Wii Remote connected." : CONNECT);
+            UpdateButtons();
+        } else if (rWord == "done" || rWord == "failed") {
+            const std::vector<Bytes> miis = rWord == "done" ? Split(ReadAll(mFile)) : std::vector<Bytes>();
+            mCopying = false;
+            UpdateButtons();
+            if (rWord == "failed") {
+                Say(L"The Wii Remote did not send its Miis. Try again.");
+            } else if (miis.empty()) {
                 Say(L"There are no Miis on this Wii Remote.");
             } else {
                 AddFiles({mFile}, L"");
             }
             DeleteFileW(mFile.c_str());
-        } else if (stopped) {
-            Say(L"Stopped.");
-        } else if (last == "failed") {
-            Say(L"The Wii Remote did not send its Miis. Try again.");
-        } else {
-            Say(L"No Wii Remote found.");
-        }
-    }
-
-    void OnStep(const std::string& rWord) {
-        const struct {
-            const char* pWord;
-            const wchar_t* pText;
-        } STEPS[] = {
-            {"search", L"Hold 1 and 2 on the Wii Remote, until it says that it reads. A remote that knows this PC only "
-                       L"needs one button."},
-            {"no-bluetooth", L"Bluetooth is off, or this PC has none. An adapter such as the DolphinBar works without it."},
-            {"found", L"Found a Wii Remote. Keep holding 1 and 2..."},
-            {"again", L"Trying again. Keep holding 1 and 2..."},
-            {"paired", L"Paired. You can let go."},
-            {"read", L"Reading the Miis..."},
-            {"done", L"Done."},
-            {"failed", L""},
-            {"none", L""},
-        };
-        for (const auto& rStep : STEPS) {
-            // The search goes on while it reads, so its words can come late
-            if (rWord == rStep.pWord) {
-                const bool end = rWord == "done" || rWord == "failed" || rWord == "none";
-                if (end || mLast != "read") {
-                    mLast = rWord;
-                    if (!end) {
-                        Say(rStep.pText);
-                    }
+        } else if (!mConnected) {
+            // Later the search only goes on for more remotes
+            const struct {
+                const char* pWord;
+                const wchar_t* pText;
+            } STEPS[] = {
+                {"search", CONNECT},
+                {"no-bluetooth", L"Bluetooth is off, or this PC has none. A DolphinBar works without it."},
+                {"found", L"Found a Wii Remote. Keep holding 1 and 2..."},
+                {"again", L"Trying again. Keep holding 1 and 2..."},
+                {"paired", L"Paired. Connecting..."},
+            };
+            for (const auto& rStep : STEPS) {
+                if (rWord == rStep.pWord) {
+                    SetHint(rStep.pText);
                 }
             }
         }
     }
 
     void PressRemote() {
-        if (mProcess == NULL) {
-            StartRemote();
-        } else {
-            SetEvent(mStop);
-            EnableWindow(mRemote, FALSE);
-            Say(L"Stopping...");
+        if (mConnected && !mCopying) {
+            mCopying = true;
+            DeleteFileW(mFile.c_str());
+            SetEvent(mCopy);
+            UpdateButtons();
+            Say(L"Reading the Miis...");
         }
     }
 
@@ -912,7 +930,8 @@ private:
                 }
                 break;
             case ID_SMOOTH:
-                ChangePicture(ID_SMOOTH);
+            case ID_TERMINAL:
+                ChangePicture(LOWORD(wParam));
                 break;
             case ID_ADD:
                 ChooseFiles();
@@ -937,7 +956,7 @@ private:
             if (pHeader->idFrom == ID_LIST && pHeader->code == LVN_ITEMCHANGED) {
                 UpdateButtons();
             } else if (pHeader->idFrom == ID_LIST && pHeader->code == LVN_KEYDOWN &&
-                       reinterpret_cast<NMLVKEYDOWN*>(lParam)->wVKey == VK_DELETE && mProcess == NULL) {
+                       reinterpret_cast<NMLVKEYDOWN*>(lParam)->wVKey == VK_DELETE && !mCopying) {
                 Remove();
             }
             return 0;
@@ -957,6 +976,8 @@ private:
         case WM_TIMER:
             if (mProcess != NULL) {
                 ReadRemote();
+            } else if (GetTickCount64() >= mNextStart) {
+                StartRemote();
             }
             return 0;
         case WM_CTLCOLORSTATIC: {
@@ -968,9 +989,6 @@ private:
             return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));
         }
         case WM_CLOSE:
-            if (mStop != NULL) {
-                SetEvent(mStop); // The game then turns the remote off by itself
-            }
             DestroyWindow(mWindow);
             return 0;
         case WM_DESTROY:
@@ -994,6 +1012,8 @@ private:
     HWND mRemove = NULL;
     HWND mStatus = NULL;
     HWND mLaunch = NULL;
+    HWND mTerminal = NULL;
+    HWND mRemoteHint = NULL;
     HFONT mFont = NULL;
     HFONT mHeadFont = NULL;
     int mDpi = 96;
@@ -1008,18 +1028,48 @@ private:
     std::vector<Size> mSizes;
     std::vector<Mii> mMiis;
 
-    HANDLE mProcess = NULL; // Not NULL while the game reads a remote
+    HANDLE mProcess = NULL; // The game, which connects the remotes
+    ULONGLONG mNextStart = 0;
+    bool mConnected = false;
+    bool mCopying = false;
+    std::wstring mRemoteText;
     HANDLE mPipe = NULL;
-    HANDLE mStop = NULL;
+    HANDLE mCopy = NULL;
+    HANDLE mKeep = NULL;
     std::wstring mFile;
     std::string mLine;
-    std::string mLast;
 };
 
 } // namespace
 
+// Keeps the terminal of the game open after an error, or nobody could read it
+int Hold(DWORD game) {
+    const HANDLE process = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, game);
+    if (process == NULL || !AttachConsole(game)) {
+        return 1;
+    }
+    WaitForSingleObject(process, INFINITE);
+    DWORD result = 0;
+    GetExitCodeProcess(process, &result);
+    if (result == 0) {
+        return 0;
+    }
+    const HANDLE output = CreateFileW(L"CONOUT$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    const HANDLE input = CreateFileW(L"CONIN$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    wchar_t text[128];
+    const int length = std::swprintf(text, 128, L"\r\nThe game stopped with the error 0x%lX. Press Enter to close this window.\r\n", result);
+    DWORD size;
+    WriteConsoleW(output, text, length, &size, NULL);
+    FlushConsoleInputBuffer(input);
+    ReadConsoleW(input, text, 1, &size, NULL);
+    return 0;
+}
+
 // --hidden shows no window, for tests. The game uses the other two, see PortSettingsShow
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR pArguments, int) {
+    if (const wchar_t* pHold = std::wcsstr(pArguments, L"--hold ")) {
+        return Hold(std::wcstoul(pHold + 7, NULL, 10));
+    }
     Window window;
     return window.Run(std::wcsstr(pArguments, L"--hidden") != NULL, std::wcsstr(pArguments, L"--first") != NULL,
                       std::wcsstr(pArguments, L"--has-disc") != NULL);

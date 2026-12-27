@@ -41,7 +41,8 @@
  *                     or without a disc image the same as --test-remote
  * --test-remote       prints what a real Wii Remote sends, for a minute, and does
  *                     not start the game
- * --save-miis FILE    copies the Miis of a real Wii Remote into a file, and does not
+ * --wait-remotes FILE PROGRAM  pairs Wii Remotes and can copy their Miis into a
+ *                     file, until the program with this number ends. It does not
  *                     start the game. wii-sports-config.exe uses it
  * --remote-miis FILE  takes such a file as the Miis of all remotes, for tests
  * --no-remote         does not look for real Wii Remotes

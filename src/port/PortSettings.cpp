@@ -54,6 +54,7 @@ void PortSettingsLoad(PortSettings& rSettings) {
     rSettings.width = 1280;
     rSettings.height = 720;
     rSettings.smooth = false;
+    rSettings.terminal = false;
 
     wchar_t path[PORT_PATH_MAX];
     if (!PortPathNextToProgram(path, FILE_NAME) ||
@@ -71,6 +72,8 @@ void PortSettingsLoad(PortSettings& rSettings) {
         static_cast<int>(GetPrivateProfileIntW(SECTION, L"ScreenY", 0, path));
     rSettings.smooth =
         GetPrivateProfileIntW(SECTION, L"AntiAliasing", 0, path) == 4;
+    rSettings.terminal =
+        GetPrivateProfileIntW(SECTION_GAME, L"Terminal", 0, path) != 0;
 
     const int width = GetPrivateProfileIntW(SECTION, L"Width", 0, path);
     const int height = GetPrivateProfileIntW(SECTION, L"Height", 0, path);
@@ -103,7 +106,9 @@ bool PortSettingsSave(const PortSettings& rSettings) {
            WritePrivateProfileStringW(SECTION, L"Width", width, path) &&
            WritePrivateProfileStringW(SECTION, L"Height", height, path) &&
            WritePrivateProfileStringW(SECTION, L"AntiAliasing",
-                                      rSettings.smooth ? L"4" : L"0", path);
+                                      rSettings.smooth ? L"4" : L"0", path) &&
+           WritePrivateProfileStringW(SECTION_GAME, L"Terminal",
+                                      rSettings.terminal ? L"1" : L"0", path);
 }
 
 bool PortSettingsGetDisc(wchar_t (&rPath)[PORT_PATH_MAX]) {
@@ -146,4 +151,43 @@ bool PortSettingsShow(bool hasDisc) {
     CloseHandle(process.hThread);
     CloseHandle(process.hProcess);
     return result == PORT_SETTINGS_LAUNCH;
+}
+
+void PortSettingsTerminal(bool on) {
+    if (!on) {
+        DWORD programs[2];
+        if (GetConsoleProcessList(programs, 2) == 1) {
+            FreeConsole();
+        }
+        return;
+    }
+    const DWORD type = GetFileType(GetStdHandle(STD_OUTPUT_HANDLE));
+    if (type == FILE_TYPE_DISK || type == FILE_TYPE_PIPE) {
+        return;
+    }
+    FreeConsole();
+    if (!AllocConsole()) {
+        return;
+    }
+    SetConsoleTitleW(L"Wii Sports Native - Messages");
+    std::freopen("CONOUT$", "w", stdout);
+    std::freopen("CONOUT$", "w", stderr);
+    std::setvbuf(stderr, NULL, _IONBF, 0);
+    std::printf("Messages of the game. If you close this window, the game "
+                "ends.\n\n");
+    std::fflush(stdout);
+
+    wchar_t path[PORT_PATH_MAX];
+    if (PortPathNextToProgram(path, PROGRAM)) {
+        wchar_t command[64];
+        std::swprintf(command, 64, L"%ls --hold %lu", PROGRAM,
+                      GetCurrentProcessId());
+        STARTUPINFOW startup = {sizeof(startup)};
+        PROCESS_INFORMATION process;
+        if (CreateProcessW(path, command, NULL, NULL, FALSE, 0, NULL, NULL,
+                           &startup, &process)) {
+            CloseHandle(process.hThread);
+            CloseHandle(process.hProcess);
+        }
+    }
 }

@@ -36,6 +36,7 @@ struct PortSettings {
     int width;
     int height;
     bool smooth; // anti-aliasing, with 4 samples for each dot
+    bool terminal; // a window for the messages of the game
 };
 
 const int PORT_SIZE_MIN_X = 640;
@@ -62,6 +63,14 @@ bool PortSettingsSetDisc(const wchar_t* pPath);
  * @returns Whether to start the game. Also if the program is not there
  */
 bool PortSettingsShow(bool hasDisc);
+
+/**
+ * @brief Opens a terminal of its own for the messages of the game, or closes the one
+ * that Windows opened only for the game
+ * @details wii-sports-config.exe --hold keeps it open after an error. Messages that go
+ * into a file still go there.
+ */
+void PortSettingsTerminal(bool on);
 
 // Result of wii-sports-config.exe --first after a click on "Launch"
 const int PORT_SETTINGS_LAUNCH = 10;

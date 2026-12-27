@@ -196,12 +196,14 @@ void ReadSettings(bool game, bool hasDisc) {
     PortSettings settings;
     PortSettingsLoad(settings);
     // The first start. Tests do not wait for anybody
-    if (!settings.found && game && !gPortVideoHidden && gPortSpeed == 1 &&
-        sStepNum == 0) {
-        if (!PortSettingsShow(hasDisc)) {
-            std::_Exit(0);
+    if (game && !gPortVideoHidden && gPortSpeed == 1 && sStepNum == 0) {
+        if (!settings.found) {
+            if (!PortSettingsShow(hasDisc)) {
+                std::_Exit(0);
+            }
+            PortSettingsLoad(settings);
         }
-        PortSettingsLoad(settings);
+        PortSettingsTerminal(settings.terminal);
     }
     gPortStandardAspect = settings.aspect == PORT_ASPECT_STD;
     // A test without the file gets the picture of the Wii
@@ -242,8 +244,12 @@ const char* PortOptionsRead(int argc, char** argv) {
             pair = true;
         } else if (std::strcmp(argv[i], "--test-remote") == 0) {
             test = true;
-        } else if (std::strcmp(argv[i], "--save-miis") == 0 && i + 1 < argc) {
-            std::_Exit(PortAuroraSaveMiis(argv[i + 1], 60) ? 0 : 1);
+        } else if (std::strcmp(argv[i], "--wait-remotes") == 0 &&
+                   i + 2 < argc) {
+            std::_Exit(PortAuroraWaitRemotes(argv[i + 1],
+                                             std::strtoul(argv[i + 2], NULL, 10))
+                           ? 0
+                           : 1);
         } else if (std::strcmp(argv[i], "--remote-miis") == 0 && i + 1 < argc) {
             PortDeviceSetMiis(argv[++i]);
         } else if (std::strcmp(argv[i], "--scale") == 0 && i + 1 < argc) {

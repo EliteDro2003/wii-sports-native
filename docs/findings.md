@@ -676,11 +676,16 @@ Not tested: Miis and a `RFL_DB.dat` from a real Wii. The test Miis were made for
 | Aspect ratio | 16:9, 4:3 or stretched. With 4:3 the game uses its own layout for it, as on a Wii with that setting |
 | Resolution | The size of the window. In full screen the size of the picture, also above that of the screen |
 | Anti-aliasing | 4 samples for each dot |
+| Terminal | Opens a window with the messages of the game. It stays open after an error |
 | Miis | Adds Miis from files, from the `RFL_DB.dat` of a Wii and from a Wii Remote. Removes them into the recycle bin |
 
 "Launch" saves the settings and starts the game. If there is no `game.iso`, it asks for the disc image and writes its path into `settings.ini`. The game takes that one if it gets no path. If it is the wrong disc, the game forgets it again.
 
 At the first start, without a `settings.ini`, the game opens this program and waits. "Launch" goes on, "Close" ends the game. Hidden and scripted runs skip this.
+
+While the config program is open, it connects Wii Remotes that hold 1 and 2. "Copy from Wii Remote" is off until one is connected and answers. "Launch" hands the remote to the game, "Close" turns it off. If the game runs already, the config program leaves the remotes alone. The Bluetooth part is in the game: `wii-sports.exe --wait-remotes` runs without a window and tells each step.
+
+Without the terminal, the game has none at all, also after a double click. If it was started from a terminal, its messages stay there.
 
 The game also reads the Miis on a remote itself, for its tab "Wii Remote".
 
@@ -689,12 +694,15 @@ The game also reads the Miis on a remote itself, for its tab "Wii Remote".
 | The window, run by a script | All settings are saved, on two screens. Miis from files, a database and a copy of a remote are added once. A file without a Mii is reported |
 | First start with a real window, "Close" and "Launch" | The game ends, or goes on and opens its window |
 | "Launch", and a file that is no disc | The game starts with the disc of the settings. The other file is forgotten |
+| "Copy from Wii Remote", with a simulated remote | The button follows the connection. The Miis are added. "Launch" keeps the remote and "Close" does not |
+| The real search for remotes | Starts, and ends with the config program, with "Launch" and if the game runs |
+| The terminal, with a game that stopped with an error | Shows the error and stays open |
 | Bowling at 2560x1440 | Looks right, with and without anti-aliasing |
 | Tennis, Boxing and Baseball in 4:3 | The menus, Baseball at bat and the start of Tennis look right |
 | Menus, stretched to 2560x1080 | Look right |
 | Anti-aliasing in all five sports | At first it stopped the program in Bowling and Tennis. Fixed in Aurora, see [aurora.md](aurora.md). The first scenes look right, also the VS screens of Baseball and Boxing. In Golf the edges are smooth and the rest is the same |
 | Two Miis on a remote, from a test file | The tab shows both and one can be chosen. A deleted Mii stays away, and with one damaged copy the other is used |
 
-Not tested: full screen and windows without a frame, Miis from a real remote, the button "Remove" and the windows that choose files. Also not a whole match with anti-aliasing, and how fast it is.
+Not tested: a real remote in the config program, the terminal next to a running game, full screen and windows without a frame, Miis from a real remote, the button "Remove" and the windows that choose files. Also not a whole match with anti-aliasing, and how fast it is.
 
 **Checks:** 869 files compile as 32-bit and 64-bit. 230 symbols are missing without Aurora, four more than before, all of them new functions of `PortAurora.h`. Debug misses 358. Nothing is missing with Aurora. Clang on `src/port` and `src/Pack/RPAudio`: no errors in 32 files, 32-bit and 64-bit.

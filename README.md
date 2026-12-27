@@ -61,7 +61,7 @@ You need Visual Studio with C++, Python and a disc image of revision 1 (`RSPE01`
 
 The mouse is the pointer. Its left button or Space is A, its right button is B. The keys 1 and 2, the arrows, Enter (plus), Tab (minus) and Backspace (Home) are the other buttons. The save data is in the folder `save` next to the program.
 
-`build/64-Release/wii-sports-config.exe` has the settings: window or full screen, which screen, aspect ratio, resolution and anti-aliasing. "Launch" starts the game, and the first time it asks for your disc image. The game opens this program by itself at its first start. It also adds your own Miis, from files or from a Wii Remote. They are in the folder `miis` next to the program.
+`build/64-Release/wii-sports-config.exe` has the settings: window or full screen, which screen, aspect ratio, resolution and anti-aliasing. "Launch" starts the game, and the first time it asks for your disc image. The game opens this program by itself at its first start. It also adds your own Miis, from files or from a connected Wii Remote, and can open a terminal with the messages of the game. They are in the folder `miis` next to the program.
 
 For a real Wii Remote, add `--remotes`. It opens a window that pairs up to four, see [Real Wii Remote](docs/wii_remote.md).
 
