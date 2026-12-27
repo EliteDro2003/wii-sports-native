@@ -733,6 +733,25 @@ Not tested: a real remote in the config program, the terminal next to a running 
 
 **Confirmed by the owner,** with a real remote and real speakers: it connects faster, the opening sound can be heard, and both doubled backgrounds are gone.
 
-**Played by the owner on the same day:** all five sports, Boxing with a real Nunchuk, and the first training game of each sport. One fault is left: the sound for a point in the Tennis training is cut off at the start, at every point. See [HANDOFF.md](../HANDOFF.md).
+**Played by the owner on the same day:** all five sports, Boxing with a real Nunchuk, and the first training game of each sport. They named one fault, the sound for a point in the Tennis training. It is closed, see the next section.
 
 **Not compared:** the results of the other sports, which use the same blur.
+
+## The point sound of the Tennis training, 2026-12-27
+
+The owner heard `SE_TR_Common_Sports_Training_GoodLong` cut off at the start, at every point. The search found no cut, and no code was changed.
+
+**Closed by the owner on the same day:** they listened to the original and to two recordings of the game, and all sound fine.
+
+| Checked | Result |
+| --- | --- |
+| Data on the disc | The sound is a sequence with one note, not a plain wave. It plays wave 16 of bank 4, in stereo, for 0.99 seconds. The sequences, the bank and the waves are the same in the archives of Tennis and Bowling |
+| The wave itself | It reaches full volume within 1 to 2 ms. There is no soft start that could get lost |
+| Start of the voices | Both start at the first sample, with constant volume, no filter and no change of speed. The limiter did not act in the frames that were logged |
+| Mixer, with the bounce of the ball | From 5 ms on it matches the wave. Before that it does not, at each point that was compared |
+| Mixer, without the bounce | The start matches too, up to 0.97 at the point with the least other sound. So the bounce covers the start, and nothing is missing |
+| From the mixer to Windows | At all 18 points, the first 40 ms are the same in the buffer for Windows (correlation 0.98 or more, one block of 3 ms had 0.89). `Fill` skipped nothing. Its ring ran empty once, long before the first point |
+
+**How:** a test copy, not in the repository. Its player counted each ball as a point. It ran hidden, at normal speed for the output and at double speed for the run without the bounce. The device got silence.
+
+**Not tested:** a real remote, a window, the sound device of the owner. Nothing was compared with a Wii.
