@@ -92,7 +92,7 @@ Start the game as usual, with a window. The remote takes the place of mouse and 
 | `--bar-below` | The sensor bar is below the screen |
 | `--no-remote` | Ignore real remotes |
 
-**Boxing needs a Nunchuk for each player.** The game asks for it before Boxing, and wants it unplugged before the other sports. So far only a simulated Nunchuk was tested.
+**Boxing needs a Nunchuk for each player.** The game asks for it before Boxing, and wants it unplugged before the other sports. The owner has played Boxing with a real one.
 
 Things to look at: the pointer in the menus, the swing and the release of B, spin, rumble on the buttons, and what happens when the battery is taken out.
 

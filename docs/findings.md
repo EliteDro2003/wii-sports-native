@@ -714,7 +714,7 @@ Not tested: a real remote in the config program, the terminal next to a running 
 | Debug information in the terminal | | `PortPair.cpp` prints each search, what it found, which code it tried, the errors of Windows, and the times. It never prints a Bluetooth address |
 | Loop too loud | | Half the volume after 5 seconds, only that sound |
 | Pulse | | The remote that is being paired grows, shrinks and glows |
-| A remote struggles to connect | Windows still knew it. The program removed it and paired only after the next search, about 4 seconds later. **Likely, not proven with a real remote** | It pairs at once |
+| A remote struggles to connect | Windows still knew it. The program removed it and paired only after the next search, about 4 seconds later. The owner says that a real remote connects faster now | It pairs at once |
 | Wrong screen, window too large | The window opened on the main screen and was moved later. It was as large as the screen, without room for its frame | It opens on the chosen screen and shrinks until the frame fits. The picture keeps its shape |
 | Launch without the pairing window | "Launch" did not pass `--remotes` | It does, and the first start goes on to the window too |
 | Silent opening sound | Windows plays only one such sound at a time, and the next one cut it off. A slow start of the sound device may add to it | The window plays through SDL. The device opens first, the first sound follows half a second later, and sounds do not cut each other |
@@ -731,4 +731,8 @@ Not tested: a real remote in the config program, the terminal next to a running 
 - Real windows on both screens of the owner: 1440p and 1080p windows, borderless and full screen. The 1440p window became 2405x1353 on the 1440p screen.
 - "Launch" and the first start, and a short run into each sport.
 
-**Not tested:** a real remote, and the sound through real speakers. The results of the other sports use the same blur, but were not compared.
+**Confirmed by the owner,** with a real remote and real speakers: it connects faster, the opening sound can be heard, and both doubled backgrounds are gone.
+
+**Played by the owner on the same day:** all five sports, Boxing with a real Nunchuk, and the first training game of each sport. One fault is left: the sound for a point in the Tennis training is cut off at the start, at every point. See [HANDOFF.md](../HANDOFF.md).
+
+**Not compared:** the results of the other sports, which use the same blur.
