@@ -686,7 +686,7 @@ private:
         } else {
             const std::wstring program = GetProgramPath(L"wii-sports.exe");
             const std::wstring folder = GetProgramPath(L"");
-            std::wstring command = L"\"" + program + L"\"" + (mHidden ? L" --hidden" : L"");
+            std::wstring command = L"\"" + program + L"\" --remotes" + (mHidden ? L" --hidden" : L"");
             STARTUPINFOW startup = {sizeof(startup)};
             PROCESS_INFORMATION process;
             if (!CreateProcessW(program.c_str(), &command[0], NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, folder.c_str(),

@@ -32,7 +32,7 @@ The pictures and the letters come from the disc image. The back of the remote wi
 | No remote is there, every 4 seconds | `Waiting.wav` |
 | A click, or a button of a connected remote | `Select.wav` |
 | It found a remote | `Found.wav`, `calibration_check_in.wav` |
-| It pairs, every 1.6 seconds | `Choose 4.wav`, `calibration_checking_loop.wav` |
+| It pairs, every 1.6 seconds, at half the volume after 5 seconds | `Choose 4.wav`, `calibration_checking_loop.wav` |
 | The first try failed, and it tries again | `Again.wav` |
 | A remote connects | `Approved.wav`, `calibration_ok.wav` |
 | The fourth remote connects | `All connected.wav`, `calibration_all_ok.wav`, `Approved.wav`, `calibration_ok.wav` |
@@ -40,6 +40,8 @@ The pictures and the letters come from the disc image. The back of the remote wi
 | The game starts | `Load.wav`, `calibration_all_ok.wav` |
 
 The file `sounds.ini` in that folder can set the two times for the repeats, in milliseconds: `Pairing` and `Waiting` under `[Repeat]`.
+
+**If a remote does not connect,** turn on the terminal in `wii-sports-config.exe`. Lines with `[pairing ... s]` show each search, what it found, which code was tried, and the errors of Windows.
 
 **Chosen by the owner on 2026-12-26:** sounds of Wii Sports for eight of the moments, and none for waiting and for a click. They are only on the PC of the owner. **Deferred:** some parts of the look of the window are still off. Which ones is not written down yet.
 

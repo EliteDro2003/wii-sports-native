@@ -1,5 +1,7 @@
 #include <egg/gfxe.h>
 
+#include <port/PortAurora.h>
+
 #include <revolution/GX.h>
 
 namespace EGG {
@@ -143,7 +145,11 @@ TextureBuffer* ScreenEffectBase::captureEfb(BufferType type, bool alpha) const {
 
 #line 171
             EGG_ASSERT(cap_x >= 0.f && cap_y >= 0.f);
+            // PORT: The glow and the depth of field share the half-size copy, and
+            // their blurs count in its dots
+            PortAuroraCopySmall(type == cBufferType_3);
             getBuffer(type)->capture(cap_x, cap_y, mipmap);
+            PortAuroraCopySmall(false);
         }
     }
 

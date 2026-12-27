@@ -4,6 +4,8 @@
 
 #include <nw4r/math.h>
 
+#include <port/PortAurora.h>
+
 #include <revolution/GX.h>
 
 /******************************************************************************
@@ -377,7 +379,10 @@ void RPGrpView::ScreenEffect::Draw(const RPGrpScreen* pScreen) {
 
             // Copy the screen
             pScreenCapture->setVFilterBlur();
+            // PORT: The blur counts in dots of this copy
+            PortAuroraCopySmall(true);
             pScreenCapture->capture(x, y, true);
+            PortAuroraCopySmall(false);
 
             EGG::PostEffectBlurSimple eff;
             eff.configure();
@@ -394,7 +399,10 @@ void RPGrpView::ScreenEffect::Draw(const RPGrpScreen* pScreen) {
 
             // Copy the result
             pEffectCapture->setVFilterBlur();
+            // PORT: The small size of this copy hides the gaps of the blur
+            PortAuroraCopySmall(true);
             pEffectCapture->capture(x, y);
+            PortAuroraCopySmall(false);
 
             nw4r::math::MTX34 proj;
             EGG::DrawGX::BeginDrawScreen(true, true, true);

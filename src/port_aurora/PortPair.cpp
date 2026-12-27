@@ -8,9 +8,12 @@
 #include <bthioctl.h>
 
 #include <chrono>
+#include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
+#include <string>
+#include <system_error>
 
 #pragma comment(lib, "bthprops.lib")
 
@@ -26,11 +29,41 @@
 
 namespace {
 
+using Clock = std::chrono::steady_clock;
+
+// For the terminal, with the seconds since the start. Never with an address, because
+// people send these lines to others
+class Journal {
+public:
+    void Write(const char* pFormat, ...) const {
+        char text[256];
+        std::va_list args;
+        va_start(args, pFormat);
+        std::vsnprintf(text, sizeof(text), pFormat, args);
+        va_end(args);
+        std::fprintf(stderr, "[pairing %6.1f s] %s\n", GetSeconds(mStart), text);
+    }
+
+    static double GetSeconds(Clock::time_point since) {
+        return std::chrono::duration<double>(Clock::now() - since).count();
+    }
+
+    static std::string GetError(DWORD error) {
+        return error == ERROR_SUCCESS ? "done"
+                                      : "error " + std::to_string(error) + ", " +
+                                            std::system_category().message(static_cast<int>(error));
+    }
+
+private:
+    const Clock::time_point mStart = Clock::now();
+};
+
 struct Request {
     // Not the handle that pairs. Windows does one thing at a time with a handle, so
     // the code would wait for the pairing, and the pairing for the code
     HANDLE radio;
     BLUETOOTH_ADDRESS code;
+    const Journal& journal;
 };
 
 HANDLE OpenRadio() {
@@ -58,7 +91,9 @@ BOOL CALLBACK SendCode(LPVOID pParam, PBLUETOOTH_AUTHENTICATION_CALLBACK_PARAMS 
         std::memcpy(response.pinInfo.pin, rRequest.code.rgBytes, 6);
         response.pinInfo.pinLength = 6;
     }
-    BluetoothSendAuthenticationResponseEx(rRequest.radio, &response);
+    const DWORD error = BluetoothSendAuthenticationResponseEx(rRequest.radio, &response);
+    rRequest.journal.Write("the remote asks for the code (way %d), sent: %s", pParams->authenticationMethod,
+                           Journal::GetError(error).c_str());
     return TRUE;
 }
 
@@ -96,8 +131,8 @@ bool IsSeenSince(const BLUETOOTH_DEVICE_INFO& rInfo, const FILETIME& rStart) {
     return SystemTimeToFileTime(&rInfo.stLastSeen, &seen) && CompareFileTime(&seen, &rStart) >= 0;
 }
 
-DWORD Pair(HANDLE radio, BLUETOOTH_DEVICE_INFO& rInfo, const BLUETOOTH_ADDRESS& rCode) {
-    Request request = {OpenRadio(), rCode};
+DWORD Pair(HANDLE radio, BLUETOOTH_DEVICE_INFO& rInfo, const BLUETOOTH_ADDRESS& rCode, const Journal& rJournal) {
+    Request request = {OpenRadio(), rCode, rJournal};
     HBLUETOOTH_AUTHENTICATION_REGISTRATION registration = nullptr;
     DWORD error = BluetoothRegisterForAuthenticationEx(&rInfo, &registration, SendCode, &request);
     if (error == ERROR_SUCCESS) {
@@ -111,7 +146,9 @@ DWORD Pair(HANDLE radio, BLUETOOTH_DEVICE_INFO& rInfo, const BLUETOOTH_ADDRESS& 
 
     // Turns it into an input device
     const GUID service = HumanInterfaceDeviceServiceClass_UUID;
-    return BluetoothSetServiceState(radio, &rInfo, &service, BLUETOOTH_SERVICE_ENABLE);
+    error = BluetoothSetServiceState(radio, &rInfo, &service, BLUETOOTH_SERVICE_ENABLE);
+    rJournal.Write("code accepted, make it an input device: %s", Journal::GetError(error).c_str());
+    return error;
 }
 
 // Ends the program itself. Windows would run destructors while threads still use
@@ -127,10 +164,10 @@ BOOL WINAPI OnConsoleEnd(DWORD) {
 
 void PortPairRemotes(const std::function<bool()>& isDone,
                      const std::function<void(PortPairStep step, unsigned long error)>& report) {
-    using Clock = std::chrono::steady_clock;
-
+    const Journal journal;
     const HANDLE radio = OpenRadio();
     if (radio == nullptr) {
+        journal.Write("no Bluetooth, or it is off");
         report(PortPairStep::NoBluetooth, 0);
         return;
     }
@@ -139,9 +176,12 @@ void PortPairRemotes(const std::function<bool()>& isDone,
     BluetoothGetRadioInfo(radio, &host);
 
     // An entry without a code stands in the way. It could not connect again anyway
-    ForRemotes(radio, false, [](const BLUETOOTH_DEVICE_INFO& rInfo) {
+    ForRemotes(radio, false, [&](const BLUETOOTH_DEVICE_INFO& rInfo) {
+        journal.Write("Windows knows a remote: %s, %s", rInfo.fAuthenticated ? "paired" : "without a code",
+                      rInfo.fConnected ? "connected" : "not connected");
         if (!rInfo.fAuthenticated && !rInfo.fConnected) {
-            BluetoothRemoveDevice(&rInfo.Address);
+            const DWORD error = BluetoothRemoveDevice(&rInfo.Address);
+            journal.Write("remove that entry: %s", Journal::GetError(error).c_str());
         }
     });
 
@@ -150,35 +190,59 @@ void PortPairRemotes(const std::function<bool()>& isDone,
     Clock::time_point lastTime;
 
     bool useHost = false;
+    int search = 0;
     report(PortPairStep::Search, 0);
     while (!isDone()) {
+        const Clock::time_point searchTime = Clock::now();
+        int num = 0;
+        search++;
         FILETIME start;
         GetSystemTimeAsFileTime(&start);
         ForRemotes(radio, true, [&](BLUETOOTH_DEVICE_INFO& rInfo) {
+            const bool seen = IsSeenSince(rInfo, start);
+            num++;
+            journal.Write("search %d, %.1f s: a remote, %s, %s, %s", search, Journal::GetSeconds(searchTime),
+                          seen ? "answers" : "does not answer", rInfo.fAuthenticated ? "paired" : "not paired",
+                          rInfo.fConnected ? "connected" : "not connected");
             if (isDone() || rInfo.fConnected ||
                 (rInfo.Address.ullLong == last.ullLong && Clock::now() - lastTime < std::chrono::seconds(20))) {
                 return;
             }
-            if (rInfo.fAuthenticated) {
-                // Paired before, and wants to be paired again. The next search takes it
-                if (IsSeenSince(rInfo, start)) {
-                    BluetoothRemoveDevice(&rInfo.Address);
+            const bool old = rInfo.fAuthenticated;
+            if (old) {
+                if (!seen) {
+                    return;
                 }
-                return;
+                // Paired before, and wants to be paired again. At once, because a remote
+                // waits only 20 seconds, and the next search takes 4 of them
+                const DWORD error = BluetoothRemoveDevice(&rInfo.Address);
+                journal.Write("remove its old pairing: %s", Journal::GetError(error).c_str());
+                rInfo.fAuthenticated = FALSE;
+                rInfo.fRemembered = FALSE;
             }
             report(PortPairStep::Found, 0);
-            const DWORD error = Pair(radio, rInfo, useHost ? host.address : rInfo.Address);
+            journal.Write("pair with the code for %s", useHost ? "the red button" : "1 and 2");
+            const Clock::time_point pairTime = Clock::now();
+            const DWORD error = Pair(radio, rInfo, useHost ? host.address : rInfo.Address, journal);
+            journal.Write("pairing took %.1f s: %s", Journal::GetSeconds(pairTime), Journal::GetError(error).c_str());
             if (error == ERROR_SUCCESS) {
                 last = rInfo.Address;
                 lastTime = Clock::now();
                 report(useHost ? PortPairStep::Forever : PortPairStep::Once, 0);
                 useHost = false;
             } else {
-                useHost = !useHost;
+                // Without an answer of the remote, this says nothing about the code
+                if (!old || error == ERROR_NOT_AUTHENTICATED) {
+                    useHost = !useHost;
+                }
                 report(PortPairStep::Again, error);
             }
         });
+        if (num == 0) {
+            journal.Write("search %d, %.1f s: no remote", search, Journal::GetSeconds(searchTime));
+        }
     }
+    journal.Write("end of the search");
     CloseHandle(radio);
 }
 
