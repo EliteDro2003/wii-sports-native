@@ -1,9 +1,33 @@
-# Wii Sports Native
+# Wii Sports PC port for Windows
 
-A native Windows version of **Wii Sports** (US Revision 1), in progress.
-It builds on the matching decompilation in [wii-sports-decompilation](https://github.com/EliteDro2003/wii-sports-decompilation), which started from [doldecomp/ogws](https://github.com/doldecomp/ogws).
+An unofficial **Wii Sports PC port**: the 2006 Nintendo Wii game as a native Windows program, without an emulator.
+It is built from the finished [Wii Sports decompilation](https://github.com/EliteDro2003/wii-sports-decompilation), which started from [doldecomp/ogws](https://github.com/doldecomp/ogws), and it runs from your own disc image.
 
-**Status: playable in parts.** The game starts from your disc image, with its menus, music, sounds and save data. All five sports run in all their modes, and so does the fitness test. A real Wii Remote works, and so does its Nunchuk, which Boxing needs. A person has played all five sports with them.
+- **All five sports:** Tennis, Baseball, Bowling, Golf and Boxing, with their training games and the fitness test
+- **Real Wii Remote and Nunchuk** over Bluetooth, or mouse and keyboard
+- **Higher resolutions:** tested up to 2560x1440, with anti-aliasing, in a window or full screen
+- **Your own Miis,** from files or from a Wii Remote
+- **Save data** on your PC
+
+[Screenshots](#screenshots) · [Progress](#progress) · [Build it](#build-and-play-wii-sports-on-windows) · [FAQ](#faq) · [Documentation](#documentation) · [License](#license)
+
+**Status: playable, in progress.** There is no download yet, you build it yourself. The game starts from your disc image, with its menus, music, sounds and save data. All five sports run in all their modes, and so does the fitness test. A real Wii Remote works, and so does its Nunchuk, which Boxing needs. A person has played all five sports with them.
+
+## Screenshots
+
+Taken from this port at 2560x1440 with 4x anti-aliasing. Click one for the full size.
+
+| Tennis | Baseball |
+| --- | --- |
+| [![Wii Sports Tennis running natively on a Windows PC](docs/images/tennis.jpg)](docs/images/tennis.jpg) | [![Wii Sports Baseball running natively on a Windows PC](docs/images/baseball.jpg)](docs/images/baseball.jpg) |
+
+| Bowling | Golf |
+| --- | --- |
+| [![Wii Sports Bowling running natively on a Windows PC](docs/images/bowling.jpg)](docs/images/bowling.jpg) | [![Wii Sports Golf running natively on a Windows PC](docs/images/golf.jpg)](docs/images/golf.jpg) |
+
+| Boxing | Pairing a Wii Remote |
+| --- | --- |
+| [![Wii Sports Boxing running natively on a Windows PC](docs/images/boxing.jpg)](docs/images/boxing.jpg) | [![The window that pairs real Wii Remotes with the PC](docs/images/controller-pairing.png)](docs/images/controller-pairing.png) |
 
 ## Progress
 
@@ -48,16 +72,18 @@ The code itself is further than that:
 
 | Code | Progress | | |
 | --- | --- | --- | --- |
-| Compiles, as 32-bit and 64-bit | `█████████████████████████` | **100%** | 866 of 866 files |
+| Compiles, as 32-bit and 64-bit | `█████████████████████████` | **100%** | 869 of 869 files |
 | Links, as 64-bit | `█████████████████████████` | **100%** | nothing is missing |
 
-## Try it
+## Build and play Wii Sports on Windows
 
-You need Visual Studio with C++, Python and a disc image of revision 1 (`RSPE01`):
+You need Visual Studio with C++, Python and a disc image of your own copy of Wii Sports, US Revision 1 (`RSPE01`):
 
 1. `python tools/aurora_build.py` downloads and builds [Aurora](https://github.com/encounter/aurora), the graphics library. This is needed once.
 2. `python tools/link_check.py --aurora` builds `build/64-Release/wii-sports.exe`.
 3. `build/64-Release/wii-sports.exe <path of the disc image>`
+
+**Setting it up with an AI assistant?** Tell it to read [AGENTS.md](AGENTS.md) first. It has each step, how to check it, and what to do about errors.
 
 The mouse is the pointer. Its left button or Space is A, its right button is B. The keys 1 and 2, the arrows, Enter (plus), Tab (minus) and Backspace (Home) are the other buttons. The save data is in the folder `save` next to the program.
 
@@ -65,17 +91,60 @@ The mouse is the pointer. Its left button or Space is A, its right button is B. 
 
 "Launch" also opens a window that pairs up to four real Wii Remotes. Without the settings program, add `--remotes` for it, see [Real Wii Remote](docs/wii_remote.md).
 
-## More
+## FAQ
 
-- [What works, with the evidence](docs/findings.md)
-- [Things that fans may enjoy](docs/fan_findings.md): leftovers, hidden inputs, bugs of the original
-- [Port notes](docs/port_notes.md): what was copied, what is left to do
-- [Map of the game code](docs/code_map.md): where things are
+### Can I play Wii Sports on PC without an emulator?
+
+Yes. This port turns the game's code into a normal Windows program. It does not need Dolphin or another emulator. You build it yourself, and you need a disc image of your own copy.
+
+### Where can I download the Wii Sports PC port?
+
+There is no finished program to download yet. Clone this repository and follow [the build steps](#build-and-play-wii-sports-on-windows).
+
+### Does it include the game, a ROM or an ISO?
+
+No. It contains no game files. It reads the pictures, sounds and levels from your own disc image.
+
+### Which version of Wii Sports do I need?
+
+US Revision 1, game ID `RSPE01`. Other versions are not supported.
+
+### Does it work with a real Wii Remote?
+
+Yes, over Bluetooth. Hold 1 and 2 to pair it, see [how to use a real Wii Remote on PC](docs/wii_remote.md). Boxing needs a Nunchuk. The pointer with a sensor bar, rumble and several real remotes at once are not confirmed yet.
+
+### Can I play without a Wii Remote?
+
+You can use the menus with mouse and keyboard. To swing, throw or punch you need the motion of a Wii Remote.
+
+### Is this a Wii Sports recomp?
+
+Not in the strict sense. A recompilation (recomp) translates the machine code of a game by program. This is a source port: it compiles readable C++ code from the decompilation (decomp). For a player the result is similar, a native PC version.
+
+### Does it run on Linux, macOS or Steam Deck?
+
+Not now. The port is made for Windows and was only tested on Windows 11.
+
+### Does it support Wii Sports Resort?
+
+No. This is only the first Wii Sports.
+
+## Documentation
+
+| Guide | What it covers |
+| --- | --- |
+| [Real Wii Remote on PC](docs/wii_remote.md) | Pairing, Nunchuk, tests and problems |
+| [What works](docs/findings.md) | Every part of the port, with the evidence |
+| [Unused content and bugs](docs/fan_findings.md) | Leftovers of the developers, hidden inputs and bugs of the original |
+| [Setup guide for AI agents](AGENTS.md) | The same setup, step by step, for an AI assistant |
+| [Port notes](docs/port_notes.md) | What was copied, what is left to do |
+| [Map of the game code](docs/code_map.md) | Where things are |
+| [Aurora](docs/aurora.md) | The graphics library, and what it provides |
 
 ## License
 
 The copied code is [CC0](licenses/wii-sports-decompilation-CC0.txt), except the headers in `include/revolution/BTE`, which are under the [Apache License 2.0](include/revolution/BTE/MODULE_LICENSE_APACHE2).
 
-This repository does not contain any game files. You need your own copy of the game.
+This repository does not contain any game files. You need your own copy of the game. The screenshots show the game, and what they show belongs to Nintendo.
 
 This is an unofficial fan project. It is not affiliated with or endorsed by Nintendo. Wii and Wii Sports are trademarks of Nintendo.

@@ -1,6 +1,6 @@
-# Real Wii Remote
+# How to use a real Wii Remote on PC
 
-The game can use real Wii Remotes over Bluetooth. The owner played with a real one on 2026-12-26 and said that it seems to work well. There are no separate results for the pointer, rumble or a whole game.
+The Wii Sports PC port can use real Wii Remotes and Nunchuks over Bluetooth, on Windows. The owner played all five sports with them on 2026-12-26. There are no separate results for the pointer or rumble.
 
 ## What you need
 
