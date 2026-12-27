@@ -29,6 +29,7 @@ Not done yet. The owner said not to rebuild until they say so.
 3. The picture of the remote that is being paired should pulse.
 4. The remote sometimes struggles to connect. **Possible cause, not proven:** if Windows still knows the remote from an earlier pairing, `PortPairRemotes` first removes it and pairs only after the next search. A search takes about 4 seconds, and the remote gives up after about 20. Note 1 should show it.
 5. The owner chose the 2560x1440 screen, and the game opened on the 1920x1080 one, larger than that screen. The saved settings were right: `Window=window`, 2560x1440, the screen at 1920, -93, both screens at 100%. **Certain:** the config program offers a window as large as the screen, and with its frame it does not fit. **Not known:** why it was on the other screen. `PortAuroraStart` opens the window on the main screen and then moves it. Try it with a real window.
+6. "Launch" in the config program started the game without the pairing window. **Cause:** `Launch()` in `Config.cpp` starts `wii-sports.exe` without `--remotes`, and only that option opens the window. The first start has the same gap, because the game goes on with the options it was started with. Both should open the pairing window. A remote that is connected already should show there as connected.
 
 ## Start here
 
