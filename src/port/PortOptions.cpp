@@ -192,7 +192,7 @@ void Play() {
 }
 
 // The settings of the player, from wii-sports-config.exe
-void ReadSettings(bool game, bool hasDisc) {
+void ReadSettings(bool game, bool hasDisc, bool remotes) {
     PortSettings settings;
     PortSettingsLoad(settings);
     // The first start. Tests do not wait for anybody
@@ -202,6 +202,8 @@ void ReadSettings(bool game, bool hasDisc) {
                 std::_Exit(0);
             }
             PortSettingsLoad(settings);
+            // "Launch" goes on to the remotes, as it does later
+            sRemoteWindow = remotes;
         }
         PortSettingsTerminal(settings.terminal);
     }
@@ -265,7 +267,7 @@ const char* PortOptionsRead(int argc, char** argv) {
         }
     }
 
-    ReadSettings(!test && !(pair && pPath == NULL), pPath != NULL);
+    ReadSettings(!test && !(pair && pPath == NULL), pPath != NULL, remotes);
 
     if (pair && !PortAuroraPairRemote(60)) {
         std::_Exit(1);

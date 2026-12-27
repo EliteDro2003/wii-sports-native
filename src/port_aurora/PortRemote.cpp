@@ -25,6 +25,7 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -878,7 +879,13 @@ private:
                 }
                 return rRemote->IsDone();
             });
+            std::erase_if(mKnown, [&](const std::string& rPath) {
+                return std::find(paths.begin(), paths.end(), rPath) == paths.end();
+            });
             for (const std::string& rPath : paths) {
+                if (mKnown.insert(rPath).second) {
+                    std::fprintf(stderr, "Wii Remote: Windows has a new one, wait for its answer\n");
+                }
                 if (std::none_of(mRemotes.begin(), mRemotes.end(),
                                  [&](const auto& rRemote) { return rRemote->GetPath() == rPath; })) {
                     mRemotes.push_back(std::make_shared<Remote>(rPath));
@@ -895,6 +902,7 @@ private:
     std::condition_variable mWake;
     bool mStop = false;
     std::vector<std::shared_ptr<Remote>> mRemotes;
+    std::set<std::string> mKnown; // Paths that the terminal has a line about
     std::thread mThread; // The last one, because it starts at once
 };
 

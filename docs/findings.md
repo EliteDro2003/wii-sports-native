@@ -706,3 +706,29 @@ The game also reads the Miis on a remote itself, for its tab "Wii Remote".
 Not tested: a real remote in the config program, the terminal next to a running game, full screen and windows without a frame, Miis from a real remote, the button "Remove" and the windows that choose files. Also not a whole match with anti-aliasing, and how fast it is.
 
 **Checks:** 869 files compile as 32-bit and 64-bit. 230 symbols are missing without Aurora, four more than before, all of them new functions of `PortAurora.h`. Debug misses 358. Nothing is missing with Aurora. Clang on `src/port` and `src/Pack/RPAudio`: no errors in 32 files, 32-bit and 64-bit.
+
+## Ten notes of the owner, 2026-12-26
+
+| Note | Cause | Change |
+| --- | --- | --- |
+| Debug information in the terminal | | `PortPair.cpp` prints each search, what it found, which code it tried, the errors of Windows, and the times. It never prints a Bluetooth address |
+| Loop too loud | | Half the volume after 5 seconds, only that sound |
+| Pulse | | The remote that is being paired grows, shrinks and glows |
+| A remote struggles to connect | Windows still knew it. The program removed it and paired only after the next search, about 4 seconds later. **Likely, not proven with a real remote** | It pairs at once |
+| Wrong screen, window too large | The window opened on the main screen and was moved later. It was as large as the screen, without room for its frame | It opens on the chosen screen and shrinks until the frame fits. The picture keeps its shape |
+| Launch without the pairing window | "Launch" did not pass `--remotes` | It does, and the first start goes on to the window too |
+| Silent opening sound | Windows plays only one such sound at a time, and the next one cut it off. A slow start of the sound device may add to it | The window plays through SDL. The device opens first, the first sound follows half a second later, and sounds do not cut each other |
+| Strap screen | The pictures of the disc are small | The game takes `pictures/strap.szs` next to the program, if it is there |
+| Results doubled | The blur takes samples a few dots apart. Its two copies had the size of the window, so the samples no longer touched | Both copies have the size of the Wii |
+| Tennis introduction doubled | The same, in the lighter kind of the depth blur | The copy that depth blur and glow share has the size of the Wii (`eggScreenEffectBase.cpp`). This corrects the glow of Boxing too |
+
+**Redrawn strap screen:** `python tools/strap_pictures.py ARCHIVE PICTURES OUT` puts PNG pictures into a copy of `strap.szs`. ARCHIVE is the file from the player's own disc, PICTURES a folder with PNGs named like the pictures in it, OUT is `build/64-Release/pictures/strap.szs`. It adds smaller copies of each picture for small windows. `TexMap` of the layout code stores the LOD bias without a sign, so a value below 0 turns into a large one and the picture gets soft. The tool uses 0.
+
+**Tested:**
+
+- Pairing with simulated remotes: a new one, one that Windows still knew, a slow one and a wrong code. The sound was recorded to a file. The opening sound is in it, and the loop falls to half.
+- Tennis introduction, "Hitting Home Runs" and Boxing at 2560x1440 with 4x anti-aliasing, next to the old program and to a run at 854x480.
+- Real windows on both screens of the owner: 1440p and 1080p windows, borderless and full screen. The 1440p window became 2405x1353 on the 1440p screen.
+- "Launch" and the first start, and a short run into each sport.
+
+**Not tested:** a real remote, and the sound through real speakers. The results of the other sports use the same blur, but were not compared.

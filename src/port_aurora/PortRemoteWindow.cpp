@@ -10,8 +10,10 @@
 #include <windows.h>
 #include <windowsx.h>
 
-#include <mmsystem.h>
 #include <objidl.h>
+
+#include <SDL3/SDL_audio.h>
+#include <SDL3/SDL_init.h>
 
 #include <algorithm>
 #include <array>
@@ -19,6 +21,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <initializer_list>
 #include <map>
@@ -34,7 +37,6 @@ using std::min;
 #include <gdiplus.h>
 
 #pragma comment(lib, "gdiplus.lib")
-#pragma comment(lib, "winmm.lib")
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "gdi32.lib")
 
@@ -64,6 +66,8 @@ const unsigned int BUTTON_A = 0x0800;
 // Between two sounds, if sounds.ini has no other times
 const int LOOP_TIME = 1600; // While a remote pairs
 const int WAIT_TIME = 4000; // While no remote is there
+const int LOOP_LOUD_TIME = 5000; // After that, the loop has half the volume
+const int WARM_UP_TIME = 500;    // Of the speakers, before the first sound
 
 /******************************************************************************
  * Files of the disc. All numbers have the high byte first
@@ -219,6 +223,11 @@ std::unique_ptr<Bitmap> DecodePicture(const Bytes& rData) {
 class Tint {
 public:
     Tint(Color light, Color dark = Color(255, 0, 0, 0)) {
+        Set(light, dark);
+        mAttributes.SetWrapMode(Gdiplus::WrapModeTileFlipXY); // No light edges
+    }
+
+    void Set(Color light, Color dark = Color(255, 0, 0, 0)) {
         Gdiplus::ColorMatrix matrix = {};
         const BYTE lights[3] = {light.GetR(), light.GetG(), light.GetB()};
         const BYTE darks[3] = {dark.GetR(), dark.GetG(), dark.GetB()};
@@ -229,7 +238,6 @@ public:
         matrix.m[3][3] = light.GetA() / 255.0f;
         matrix.m[4][4] = 1.0f;
         mAttributes.SetColorMatrix(&matrix);
-        mAttributes.SetWrapMode(Gdiplus::WrapModeTileFlipXY); // No light edges
     }
 
     const Gdiplus::ImageAttributes* Get() const {
@@ -435,6 +443,85 @@ private:
 };
 
 /******************************************************************************
+ * Sounds
+ ******************************************************************************/
+// Mixes the sounds, so that one does not cut off another. The device stays open, or
+// speakers that sleep swallow the start of each sound
+class Speaker {
+public:
+    ~Speaker() {
+        for (SDL_AudioStream* pStream : mStreams) {
+            SDL_DestroyAudioStream(pStream);
+        }
+        if (mDevice != 0) {
+            SDL_CloseAudioDevice(mDevice);
+        }
+    }
+
+    // A hidden test is silent, but it can write the sound to a file
+    void Open(bool hidden) {
+        const char* pDriver = SDL_getenv("SDL_AUDIO_DRIVER");
+        if (hidden && (pDriver == nullptr || std::strcmp(pDriver, "disk") != 0)) {
+            return;
+        }
+        if (SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+            mDevice = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+        }
+        if (mDevice == 0) {
+            std::fprintf(stderr, "Pairing window: no sound, %s\n", SDL_GetError());
+        }
+    }
+
+    void Play(const std::wstring& rPath, bool loop, float volume) {
+        if (mDevice == 0) {
+            return;
+        }
+        std::erase_if(mStreams, [](SDL_AudioStream* pStream) {
+            const bool done = SDL_GetAudioStreamQueued(pStream) == 0 && SDL_GetAudioStreamAvailable(pStream) == 0;
+            if (done) {
+                SDL_DestroyAudioStream(pStream);
+            }
+            return done;
+        });
+
+        char path[MAX_PATH * 3];
+        SDL_AudioSpec spec;
+        Uint8* pData = nullptr;
+        Uint32 size = 0;
+        if (WideCharToMultiByte(CP_UTF8, 0, rPath.c_str(), -1, path, sizeof(path), nullptr, nullptr) == 0 ||
+            !SDL_LoadWAV(path, &spec, &pData, &size)) {
+            return;
+        }
+        if (SDL_AudioStream* pStream = SDL_CreateAudioStream(&spec, nullptr)) {
+            SDL_SetAudioStreamGain(pStream, volume);
+            SDL_BindAudioStream(mDevice, pStream); // First, it sets the format to convert to
+            if (!SDL_PutAudioStreamData(pStream, pData, static_cast<int>(size)) || !SDL_FlushAudioStream(pStream)) {
+                std::fprintf(stderr, "Pairing window: no sound, %s\n", SDL_GetError());
+            }
+            mStreams.push_back(pStream);
+            if (loop) {
+                mpLoop = pStream;
+            }
+        }
+        SDL_free(pData);
+    }
+
+    void StopLoop() {
+        const auto it = std::find(mStreams.begin(), mStreams.end(), mpLoop);
+        if (it != mStreams.end()) {
+            SDL_DestroyAudioStream(*it);
+            mStreams.erase(it);
+        }
+        mpLoop = nullptr;
+    }
+
+private:
+    SDL_AudioDeviceID mDevice = 0;
+    std::vector<SDL_AudioStream*> mStreams;
+    SDL_AudioStream* mpLoop = nullptr; // Only valid if it is in the list
+};
+
+/******************************************************************************
  * The window
  ******************************************************************************/
 const RectF START_BUTTON(972, 640, 260, 66);
@@ -449,12 +536,13 @@ const Color PLAYER_COLORS[PLAYER_MAX] = {Color(255, 30, 110, 220), Color(255, 22
 class Window {
 public:
     int Run(bool hidden, bool barBelow) {
-        mHidden = hidden;
         Gdiplus::GdiplusStartupInput input;
         ULONG_PTR token;
         if (Gdiplus::GdiplusStartup(&token, &input, nullptr) != Gdiplus::Ok) {
             return 1;
         }
+        mpSpeaker->Open(hidden);
+        const ULONGLONG openTime = GetTickCount64();
         Load();
 
         const HINSTANCE instance = GetModuleHandleW(nullptr);
@@ -496,7 +584,7 @@ public:
                 SetForegroundWindow(mWindow);
             }
             LoadTimes();
-            Play({L"Menu", L"remotes", L"strap_push_ab"});
+            mMenuTime = openTime + WARM_UP_TIME;
             mNextWait = GetTickCount64() + mWaitTime;
             SetTimer(mWindow, 1, 30, nullptr);
 
@@ -518,9 +606,11 @@ public:
                 PortPairDisconnect(); // One that was paired at the last moment
             }
         }
-        if (!mStart) {
-            PlaySoundW(nullptr, nullptr, 0); // The last sound may go on while the game loads
+        if (mStart) {
+            // The last sound goes on while the game loads
+            std::thread([pSpeaker = std::move(mpSpeaker)] { Sleep(3000); }).detach();
         }
+        mpSpeaker.reset();
         SetThreadDpiAwarenessContext(old);
         UnregisterClassW(L"PortRemoteWindow", instance);
 
@@ -568,17 +658,14 @@ private:
         mWaitTime = read(L"Waiting", WAIT_TIME);
     }
 
-    // Plays the first of these files that is there. A new sound ends the old one
-    void Play(std::initializer_list<const wchar_t*> names) {
-        if (mHidden) {
-            return;
-        }
+    // Plays the first of these files that is there
+    void Play(std::initializer_list<const wchar_t*> names, bool loop = false, float volume = 1.0f) {
         const std::wstring folder = GetFolder();
         for (const wchar_t* pName : names) {
             for (const wchar_t* pPlace : {L"sounds\\", L""}) {
                 const std::wstring path = folder + pPlace + pName + L".wav";
                 if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) {
-                    PlaySoundW(path.c_str(), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+                    mpSpeaker->Play(path, loop, volume);
                     return;
                 }
             }
@@ -599,6 +686,10 @@ private:
         if (newStep && step == PortPairStep::Found) {
             mPairTime = now;
         }
+        if (mMenuTime != 0 && now >= mMenuTime) {
+            mMenuTime = 0;
+            Play({L"Menu", L"remotes", L"strap_push_ab"});
+        }
 
         if (connected || lost) {
             mNextLoop = now + mLoopTime;
@@ -606,6 +697,9 @@ private:
         const bool waiting = GetNum() == 0 && (step == PortPairStep::Search || step == PortPairStep::NoBluetooth);
         if (!waiting || lost) {
             mNextWait = now + mWaitTime;
+        }
+        if (connected || lost || (newStep && step != PortPairStep::Found)) {
+            mpSpeaker->StopLoop(); // Also in the middle
         }
         if (connected) {
             if (GetNum() == PLAYER_MAX) {
@@ -622,10 +716,13 @@ private:
         } else if (newStep && step == PortPairStep::Again && !IsPairedConnected()) {
             Play({L"Again"});
             mNextLoop = now + mLoopTime;
-        } else if (newStep && (step == PortPairStep::Once || step == PortPairStep::Forever) && !IsPairedConnected()) {
-            PlaySoundW(nullptr, nullptr, 0); // Paired, so the loop ends in the middle
         } else if (step == PortPairStep::Found && !IsPairedConnected() && now >= mNextLoop) {
-            Play({L"Choose 4", L"calibration_checking_loop"});
+            // The second try soon after the first is still the same loop
+            if (mLoopTimeLast == 0 || now - mLoopTimeLast > 10000 || mConnectTime > mLoopTimeLast) {
+                mLoopStart = now;
+            }
+            mLoopTimeLast = now;
+            Play({L"Choose 4", L"calibration_checking_loop"}, true, now - mLoopStart >= LOOP_LOUD_TIME ? 0.5f : 1.0f);
             mNextLoop = now + mLoopTime;
         } else if (waiting && now >= mNextWait) {
             Play({L"Waiting"});
@@ -771,6 +868,20 @@ private:
                                               [](const PortRemoteState& rState) { return rState.connected; }));
     }
 
+    // The place that the remote gets that is pairing now, or -1
+    int GetPairingPlayer(ULONGLONG now) const {
+        const PortPairStep step = mStep;
+        const ULONGLONG age = now - mStepTime;
+        const bool pairing = step == PortPairStep::Found || (step == PortPairStep::Again && age < 8000) ||
+                             ((step == PortPairStep::Once || step == PortPairStep::Forever) && age < 15000);
+        if (!pairing || IsPairedConnected()) {
+            return -1;
+        }
+        const auto it = std::find_if(mRemotes.begin(), mRemotes.end(),
+                                     [](const PortRemoteState& rState) { return !rState.connected; });
+        return it != mRemotes.end() ? static_cast<int>(it - mRemotes.begin()) : -1;
+    }
+
     enum Mood { MOOD_WAIT, MOOD_WORK, MOOD_GOOD, MOOD_BAD };
 
     // The newest thing that happened
@@ -908,7 +1019,7 @@ private:
                    Color(255, 20, 40, 52), pText, true);
     }
 
-    void DrawRemote(Graphics& g, int player, ULONGLONG now) const {
+    void DrawRemote(Graphics& g, int player, bool pairing, ULONGLONG now) const {
         const PortRemoteState& rState = mRemotes[player];
         const float x = 48 + player * 296.0f;
         if (player > 0) {
@@ -918,11 +1029,18 @@ private:
 
         // It shakes with the real one
         const float shake = now < mRumbleEnd[player] ? 3 * std::sin(now * 0.09f) : 0.0f;
-        const RectF r(x + 40 + shake, 500, 38, 109);
+        RectF r(x + 40 + shake, 500, 38, 109);
+        Tint tint(rState.connected ? WHITE : Color(110, 150, 160, 170));
         if (rState.connected) {
             FillRound(g, RectF(x + 28, 497, 62, 116), 16, Color(70, 150, 240, 255));
+        } else if (pairing) {
+            // Grows and lights up, about once per second
+            const float beat = 0.5f - 0.5f * std::cos(now * 0.0063f);
+            FillRound(g, RectF(x + 28, 497, 62, 116), 16, Color(static_cast<BYTE>(20 + 110 * beat), 255, 214, 90));
+            r.Inflate(-2.5f + 2.5f * beat, -7.0f + 7.0f * beat);
+            tint.Set(Color(static_cast<BYTE>(120 + 135 * beat), 255, 255, 255));
         }
-        DrawPicture(g, mpSmall.get(), r, rState.connected ? Tint(WHITE) : Tint(Color(110, 150, 160, 170)));
+        DrawPicture(g, mpSmall.get(), r, tint);
 
         const std::string name = "Player " + std::to_string(player + 1);
         mFont.Draw(g, x + 112, 512, 27, rState.connected ? WHITE : Color(255, 130, 160, 180), name.c_str());
@@ -984,8 +1102,9 @@ private:
         }
         mFont.Draw(g, 114, 440, 25, mood == MOOD_WAIT ? WHITE : colors[mood], status.c_str());
 
+        const int pairing = GetPairingPlayer(now);
         for (int i = 0; i < PLAYER_MAX; i++) {
-            DrawRemote(g, i, now);
+            DrawRemote(g, i, i == pairing, now);
         }
 
         bool hover = mMouseInside && START_BUTTON.Contains(mMouse);
@@ -1065,12 +1184,15 @@ private:
     HWND mWindow = nullptr;
     std::atomic<bool> mClosed = false;
     bool mStart = false;
-    bool mHidden = false;
+    std::shared_ptr<Speaker> mpSpeaker = std::make_shared<Speaker>();
+    ULONGLONG mMenuTime = 0; // Of the first sound, until it played
     ULONGLONG mSoundStepTime = 0;
     ULONGLONG mNextLoop = 0;
     ULONGLONG mNextWait = 0;
     int mLoopTime = LOOP_TIME;
     int mWaitTime = WAIT_TIME;
+    ULONGLONG mLoopStart = 0;
+    ULONGLONG mLoopTimeLast = 0;
     ULONGLONG mFoundTime = 0;
     ULONGLONG mPairTime = 0;
     std::array<ULONGLONG, PLAYER_MAX> mReadyTime = {};

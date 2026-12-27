@@ -15,4 +15,12 @@
 bool PortPathNextToProgram(wchar_t (&rOut)[PORT_PATH_MAX],
                            const wchar_t* pName);
 
+/**
+ * @brief Reads a whole file next to the program
+ * @details Its memory stays until the program ends.
+ *
+ * @return NULL if there is no such file
+ */
+const void* PortPathReadFile(const wchar_t* pName, unsigned int& rSize);
+
 #endif

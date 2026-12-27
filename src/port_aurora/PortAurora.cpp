@@ -15,9 +15,11 @@
 
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_hints.h>
+#include <SDL3/SDL_init.h>
 #include <SDL3/SDL_timer.h>
 #include <SDL3/SDL_video.h>
 
+#include <algorithm>
 #include <mutex>
 #include <string>
 
@@ -65,6 +67,27 @@ SDL_DisplayID FindScreen() {
     }
     SDL_free(pDisplays);
     return found;
+}
+
+// The frame of the window also needs room on the screen
+void FitWindow(SDL_Window* pWindow, SDL_DisplayID screen) {
+    SDL_Rect room;
+    int top = 0, left = 0, bottom = 0, right = 0;
+    if (!SDL_GetDisplayUsableBounds(screen, &room)) {
+        return;
+    }
+    SDL_GetWindowBordersSize(pWindow, &top, &left, &bottom, &right);
+    const float maxWidth = static_cast<float>(room.w - left - right);
+    const float maxHeight = static_cast<float>(room.h - top - bottom);
+    const float scale = std::min({1.0f, maxWidth / sWindow.width, maxHeight / sWindow.height});
+    const int width = static_cast<int>(sWindow.width * scale);
+    const int height = static_cast<int>(sWindow.height * scale);
+    if (scale < 1.0f) {
+        SDL_SetWindowSize(pWindow, width, height);
+    }
+    SDL_SetWindowPosition(pWindow, room.x + left + (static_cast<int>(maxWidth) - width) / 2,
+                          room.y + top + (static_cast<int>(maxHeight) - height) / 2);
+    SDL_SyncWindow(pWindow);
 }
 
 const char* const NAME = "Wii Sports Native";
@@ -174,6 +197,16 @@ void PortAuroraStart(int hidden) {
     config.windowHeight = full ? 720 : sWindow.height;
     const bool main = sScreen.x == 0 && sScreen.y == 0;
     config.startFullscreen = full && main;
+    // Opens on the right screen from the start. Moving a large window later failed once
+    SDL_DisplayID screen = 0;
+    if (!hidden && SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+        screen = FindScreen();
+        if (screen == 0) {
+            screen = SDL_GetPrimaryDisplay();
+        }
+        config.windowPosX = static_cast<int>(SDL_WINDOWPOS_CENTERED_DISPLAY(screen));
+        config.windowPosY = config.windowPosX;
+    }
     config.logLevel = LOG_WARNING;
     // GXCopyDisp decides what the screen shows, and it can clear the picture
     config.emulateXfb = true;
@@ -201,19 +234,16 @@ void PortAuroraStart(int hidden) {
         SDL_SetWindowBordered(pWindow, false);
         SDL_SetWindowResizable(pWindow, false);
         SDL_SetWindowSize(pWindow, sWindow.width, sWindow.height);
-        SDL_SetWindowPosition(pWindow, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+        const int center = static_cast<int>(SDL_WINDOWPOS_CENTERED_DISPLAY(screen));
+        SDL_SetWindowPosition(pWindow, center, center);
+        SDL_SyncWindow(pWindow);
+    } else if (!hidden && !full) {
+        FitWindow(aurora_get_window(), screen);
     }
-    if (!hidden && !main) {
-        // Aurora cannot open a window there
+    if (!hidden && full && !main) {
+        // Aurora can do this only on the main screen
         SDL_Window* pWindow = aurora_get_window();
-        if (const SDL_DisplayID screen = FindScreen()) {
-            const int center = static_cast<int>(SDL_WINDOWPOS_CENTERED_DISPLAY(screen));
-            SDL_SetWindowPosition(pWindow, center, center);
-            SDL_SyncWindow(pWindow);
-        }
-        if (full) {
-            SDL_SetWindowFullscreen(pWindow, true);
-        }
+        SDL_SetWindowFullscreen(pWindow, true);
         SDL_SyncWindow(pWindow);
     }
     OpenFrame();
