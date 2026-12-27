@@ -22,7 +22,7 @@ This is a source port, not a static recompilation.
 
 ## Notes from the owner's test, 2026-12-26
 
-**All ten are done.** Causes and tests are in [docs/findings.md](docs/findings.md#ten-notes-of-the-owner-2026-12-26). The owner has not looked at them yet. Two need their ears and their remote: whether a real remote connects faster (4), and whether the opening sound can be heard (7).
+**Nine are done, and the redrawn strap screen (8) is set aside.** Causes and tests are in [docs/findings.md](docs/findings.md#ten-notes-of-the-owner-2026-12-26). The owner has not looked at them yet. Two need their ears and their remote: whether a real remote connects faster (4), and whether the opening sound can be heard (7).
 
 1. The terminal shows debug information about the pairing.
 2. The sound of the pairing loop drops to half the volume after 5 seconds.
@@ -31,7 +31,7 @@ This is a source port, not a static recompilation.
 5. The window opens on the chosen screen and fits it with its frame.
 6. "Launch" and the first start open the pairing window.
 7. The sound for opening the window plays.
-8. The strap screen can use redrawn pictures. They are in `build/strap-remaster`, only on the PC of the owner. The French and Spanish texts are not redrawn. **Never put these pictures or `strap.szs` in git,** they are made after Nintendo's.
+8. **The strap screen shows the original pictures again.** The owner tried the redrawn ones in the game and said that they still look off. What exactly is not written down yet, so ask before you go on. The pictures and the finished `strap.szs` are saved in `build/strap-remaster`, only on the PC of the owner. To try them again, copy `strap.szs` to `build/64-Release/pictures/`. The French and Spanish texts are not redrawn. **Never put these pictures or `strap.szs` in git,** they are made after Nintendo's.
 9. The background of the training results is no longer doubled.
 10. Nor is the one of the Tennis introduction.
 
@@ -173,4 +173,4 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-26 (Pause menu, Home Menu):** both work, in scripted tests. Fixed: "Reconnect" in the Home Menu turned the remote off for good, and the volume there would have sent sounds to a speaker that the port does not have. All runs were hidden. Nobody has tried Reconnect with a real remote.
 - **2026-12-26 (Own Miis):** the folder `miis` next to the program holds Miis of the player, and the game keeps their records. See the end of [docs/findings.md](docs/findings.md). Not tried with Miis of a real Wii.
 - **2026-12-26 (Config program):** `wii-sports-config.exe` sets the window, screen, aspect ratio, resolution and anti-aliasing, and adds Miis from files or a Wii Remote. "Launch" starts the game, and the game opens it at the first start. It connects remotes while it is open, and can give the game a terminal. `tools/link_check.py --aurora` builds it too. The game reads Miis from the remote. Anti-aliasing needed a fix in Aurora: run `tools/aurora_build.py` again. All runs were hidden. The owner wants to test it on a 2560x1440 screen.
-- **2026-12-26 (Ten notes of the owner):** pairing messages, sounds, pulse, faster pairing, the right screen, the pairing window after "Launch", redrawn strap pictures, and no more doubled backgrounds. See the end of [docs/findings.md](docs/findings.md#ten-notes-of-the-owner-2026-12-26).
+- **2026-12-26 (Ten notes of the owner):** pairing messages, sounds, pulse, faster pairing, the right screen, the pairing window after "Launch", support for redrawn strap pictures (not in use), and no more doubled backgrounds. See the end of [docs/findings.md](docs/findings.md#ten-notes-of-the-owner-2026-12-26).
