@@ -1,4 +1,4 @@
-# Findings for fans
+# Wii Sports unused content, leftovers and bugs
 
 Things in Wii Sports that a player was never meant to see, or would not notice: leftovers of the developers, hidden inputs, unused content and bugs. They come from the decompilation and from work on this port. Add to this page whenever something turns up.
 

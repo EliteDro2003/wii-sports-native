@@ -1,4 +1,4 @@
-# Map of the game code
+# Map of the Wii Sports game code
 
 This page is for a first visit to the code: where things are, how the parts work together, and what the names mean. It covers the game itself, in `src/Pack` and `include/Pack`. For the libraries below it, see the project structure in [contributing.md](https://github.com/EliteDro2003/wii-sports-decompilation/blob/master/docs/contributing.md#project-structure).
 
