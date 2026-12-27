@@ -25,15 +25,19 @@ The pictures and the letters come from the disc image. The back of the remote wi
 | When | File |
 | --- | --- |
 | The window opens | `Menu.wav`, `remotes.wav`, `strap_push_ab.wav` |
+| No remote is there, every 4 seconds | `Waiting.wav` |
 | A click, or a button of a connected remote | `Select.wav` |
 | It found a remote | `Found.wav`, `calibration_check_in.wav` |
 | It pairs, every 1.6 seconds | `Choose 4.wav`, `calibration_checking_loop.wav` |
+| The first try failed, and it tries again | `Again.wav` |
 | A remote connects | `Approved.wav`, `calibration_ok.wav` |
 | The fourth remote connects | `All connected.wav`, `calibration_all_ok.wav`, `Approved.wav`, `calibration_ok.wav` |
 | A remote is gone | `Back.wav` |
 | The game starts | `Load.wav`, `calibration_all_ok.wav` |
 
-**Deferred (2026-12-26):** the owner finds some of the sounds and some parts of the look still off. Which ones is not written down yet. No files named `Menu`, `Select`, `Choose 4`, `Approved`, `Back` or `Load` were there when the window was made, so other sounds took their place, and `Select` and `Back` are silent.
+The file `sounds.ini` in that folder can set the two times for the repeats, in milliseconds: `Pairing` and `Waiting` under `[Repeat]`.
+
+**Chosen by the owner on 2026-12-26:** sounds of Wii Sports for eight of the moments, and none for waiting and for a click. They are only on the PC of the owner. **Deferred:** some parts of the look of the window are still off. Which ones is not written down yet.
 
 ### Without the window
 
@@ -97,8 +101,9 @@ Things to look at: the pointer in the menus, the swing and the release of B, spi
 - The pointer is computed the way KPAD does it, with roll, with one visible end of the bar, and with gravity as a check. Aurora's own way mixes up left and right and ignores roll.
 - A Nunchuk can go in and out at any time. The remote says so by itself and then stops its reports. The program lets the Nunchuk send without its code, reads its calibration, and asks for report 0x37. That one has less room for the dots of the camera, so the camera gets another mode too. Where the stick is at first counts as its middle, as on the Wii.
 - `WPADControlMotor` goes to the real remote first, and else to Aurora.
+- The Miis on the remote are in its memory at 0x0FCA, in two copies. The game asks for them on the tab "Wii Remote" of the choice of Miis, and a thread reads them. `--save-miis FILE` writes them into a file, and the config program uses that. `--remote-miis FILE` takes such a file as the memory of a remote, for tests. The program only reads this memory, it never writes to it.
 - The search is off with `--hidden`, `--play` and `--speed`.
 
 The facts about the reports come from the decompiled WPAD and KPAD and from public documentation. No code of an emulator was used.
 
-**Not supported:** the Classic Controller, the speaker of the remote (the TV plays its sounds), the battery level in the HOME menu, and Mii data on the remote.
+**Not supported:** the Classic Controller, the speaker of the remote (the TV plays its sounds) and the battery level in the HOME menu.

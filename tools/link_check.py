@@ -12,7 +12,7 @@ missing_all.txt and covers the whole source with src/main.cpp. Files that do
 not compile are left out: what they define is missing, and what they need is not
 in the list. They are named at the end of the list, and others.log has the
 errors. --aurora writes missing_aurora.txt. If nothing is missing, it makes the
-program wii-sports.exe instead. Run tools/aurora_build.py first.
+program wii-sports.exe instead, and wii-sports-config.exe. Run tools/aurora_build.py first.
 """
 
 import argparse
@@ -28,6 +28,9 @@ VSWHERE = os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x
                        r"Microsoft Visual Studio\Installer\vswhere.exe")
 TARGET = "bowling_link_check"
 PROGRAM = "wii-sports.exe"
+# A program of its own for the settings, without the game and Aurora
+CONFIG = "wii-sports-config.exe"
+CONFIG_FILES = ["src/config/Config.cpp", "src/port/PortPath.cpp", "src/port/PortSettings.cpp"]
 MISSING = re.compile(r"error LNK20(?:01|19): unresolved external symbol (.*?)(?: referenced in function .*)?$")
 DOUBLE = re.compile(r"(?:error LNK2005|warning LNK4006): (.*)$")
 OBJECT = re.compile(r"CMakeFiles[\\/][^\\/]+\.dir[\\/](src[\\/].*)\.obj")
@@ -118,6 +121,17 @@ def copy_libraries(build):
             shutil.copy2(path, target)
 
 
+def build_config(env, name):
+    folder = f"{name}/config"
+    os.makedirs(os.path.join(ROOT, folder), exist_ok=True)
+    code, text = run(["cl", "/nologo", "/std:c++17", "/EHsc", "/O2", "/MT", "/W3", "/utf-8", "/DUNICODE", "/D_UNICODE",
+                      "/D_CRT_SECURE_NO_WARNINGS", "/Iinclude", f"/Fo{folder}/", f"/Fe{name}/{CONFIG}", *CONFIG_FILES,
+                      "/link", "/subsystem:windows", "/incremental:no", "/manifest:embed"], env, folder + "/build.log")
+    if code:
+        sys.exit(text[-3000:] + f"\n{CONFIG} does not compile")
+    print(f"The settings are in {name}/{CONFIG}")
+
+
 def sdk_names():
     """Name to library, for each function and variable in the SDK headers."""
     names = {}
@@ -198,6 +212,7 @@ def main():
         if args.aurora and not code:
             copy_libraries(build)
             print(f"The program is {name}/{PROGRAM}")
+            build_config(env, name)
     else:
         code, text = run(["cmake", "--build", name, "--target", TARGET], env, build + "/link.log")
     if not code:

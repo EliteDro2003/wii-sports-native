@@ -335,6 +335,35 @@ void Update(State& rState) {
 
 } // namespace
 
+void PortMiiTurnRemote(void* pData) {
+    // RFLiCtrlBuf. Its header does not go together with the one of Windows
+    const u32 COPY_SIZE = 0x2F0;
+    const u32 MIIS = 8;
+    const u32 DELETED = 0x2EC;
+    const u32 CHECKSUM = 0x2EE;
+
+    for (int i = 0; i < 2; i++) {
+        u8* pCopy = static_cast<u8*>(pData) + i * COPY_SIZE;
+        if (RFLiCalculateCRC(pCopy, COPY_SIZE) != 0) {
+            std::memset(pCopy, 0, COPY_SIZE);
+            continue;
+        }
+        {
+            PortEndian copy(pCopy, COPY_SIZE);
+            copy.Word(0);
+            copy.Halves(4, 2);
+            copy.Half(DELETED);
+        }
+        for (int j = 0; j < RFL_CONTROLLERDB_SIZE; j++) {
+            PortEndianFaceData(pCopy + MIIS + j * MII_SIZE);
+        }
+        std::memset(pCopy + CHECKSUM, 0, 2);
+        const u16 crc = RFLiCalculateCRC(pCopy, COPY_SIZE);
+        pCopy[CHECKSUM] = static_cast<u8>(crc >> 8);
+        pCopy[CHECKSUM + 1] = static_cast<u8>(crc);
+    }
+}
+
 void PortMiiUpdateDatabase(void) {
     static bool sDone;
     if (sDone) {

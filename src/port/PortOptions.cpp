@@ -1,6 +1,8 @@
 #include <port/PortAurora.h>
+#include <port/PortDevice.h>
 #include <port/PortInterrupt.h>
 #include <port/PortOptions.h>
+#include <port/PortSettings.h>
 #include <port/PortSound.h>
 #include <port/PortVideo.h>
 
@@ -34,6 +36,7 @@ u8 AuroraReadbackGet(u64 stream, AuroraReadback* pReadback, u32 num);
 } // extern "C"
 
 bool gPortDebugMenu;
+bool gPortStandardAspect;
 
 namespace {
 
@@ -188,6 +191,29 @@ void Play() {
     }
 }
 
+// The settings of the player, from wii-sports-config.exe
+void ReadSettings(bool game, bool hasDisc) {
+    PortSettings settings;
+    PortSettingsLoad(settings);
+    // The first start. Tests do not wait for anybody
+    if (!settings.found && game && !gPortVideoHidden && gPortSpeed == 1 &&
+        sStepNum == 0) {
+        if (!PortSettingsShow(hasDisc)) {
+            std::_Exit(0);
+        }
+        PortSettingsLoad(settings);
+    }
+    gPortStandardAspect = settings.aspect == PORT_ASPECT_STD;
+    // A test without the file gets the picture of the Wii
+    if (gPortVideoHidden && !settings.found) {
+        return;
+    }
+    const f32 ASPECTS[PORT_ASPECT_MAX] = {16.0f / 9.0f, 4.0f / 3.0f, 0.0f};
+    PortAuroraSetScreen(settings.screenX, settings.screenY);
+    PortAuroraSetWindow(settings.window, settings.width, settings.height,
+                        ASPECTS[settings.aspect], settings.smooth);
+}
+
 } // namespace
 
 const char* PortOptionsRead(int argc, char** argv) {
@@ -216,6 +242,10 @@ const char* PortOptionsRead(int argc, char** argv) {
             pair = true;
         } else if (std::strcmp(argv[i], "--test-remote") == 0) {
             test = true;
+        } else if (std::strcmp(argv[i], "--save-miis") == 0 && i + 1 < argc) {
+            std::_Exit(PortAuroraSaveMiis(argv[i + 1], 60) ? 0 : 1);
+        } else if (std::strcmp(argv[i], "--remote-miis") == 0 && i + 1 < argc) {
+            PortDeviceSetMiis(argv[++i]);
         } else if (std::strcmp(argv[i], "--scale") == 0 && i + 1 < argc) {
             sScale = static_cast<f32>(std::atof(argv[++i]));
         } else if (std::strcmp(argv[i], "--play") == 0 && i + 1 < argc) {
@@ -228,6 +258,8 @@ const char* PortOptionsRead(int argc, char** argv) {
             pPath = argv[i];
         }
     }
+
+    ReadSettings(!test && !(pair && pPath == NULL), pPath != NULL);
 
     if (pair && !PortAuroraPairRemote(60)) {
         std::_Exit(1);

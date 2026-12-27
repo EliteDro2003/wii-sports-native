@@ -5,6 +5,8 @@
 /**
  * @brief Reads the parameters of the program, see src/port/PortOptions.cpp
  * @details These are for tests:
+ * Without a settings.ini, the game first opens wii-sports-config.exe, see
+ * PortSettingsShow. Not with --hidden, --play or --speed.
  * --hidden            runs the game without a window and without sound
  * --pictures SECONDS  saves the picture on the screen again and again
  * --play FILE         takes the place of the first Wii Remote. Each line of the
@@ -39,6 +41,9 @@
  *                     or without a disc image the same as --test-remote
  * --test-remote       prints what a real Wii Remote sends, for a minute, and does
  *                     not start the game
+ * --save-miis FILE    copies the Miis of a real Wii Remote into a file, and does not
+ *                     start the game. wii-sports-config.exe uses it
+ * --remote-miis FILE  takes such a file as the Miis of all remotes, for tests
  * --no-remote         does not look for real Wii Remotes
  * --bar-below         the sensor bar is below the screen, not above it
  * --sound FILE        writes the sound to a WAV file, also with the two options
@@ -50,6 +55,9 @@ const char* PortOptionsRead(int argc, char** argv);
 
 //! Whether Bowling starts with its debug menu, from --debug-menu
 extern bool gPortDebugMenu;
+
+//! Whether the picture is 4:3, from settings.ini
+extern bool gPortStandardAspect;
 
 /**
  * @brief Does what the options ask for, before a picture goes to the screen

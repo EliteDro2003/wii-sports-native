@@ -1,0 +1,149 @@
+#include <port/PortPath.h>
+#include <port/PortSettings.h>
+
+#include <cstdio>
+#include <cwchar>
+
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+namespace {
+
+const wchar_t* const FILE_NAME = L"settings.ini";
+const wchar_t* const SECTION = L"Picture";
+const wchar_t* const SECTION_GAME = L"Game";
+const wchar_t* const PROGRAM = L"wii-sports-config.exe";
+
+const wchar_t* const WINDOWS[PORT_WINDOW_MAX] = {L"window", L"borderless",
+                                                 L"fullscreen"};
+const wchar_t* const ASPECTS[PORT_ASPECT_MAX] = {L"16:9", L"4:3", L"stretch"};
+
+int ReadWord(const wchar_t* pPath, const wchar_t* pKey,
+             const wchar_t* const* ppWords, int num) {
+    wchar_t text[32];
+    GetPrivateProfileStringW(SECTION, pKey, L"", text, 32, pPath);
+    for (int i = 0; i < num; i++) {
+        if (_wcsicmp(text, ppWords[i]) == 0) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+// Windows writes letters of all languages only into a file that is UTF-16 already
+void CreateSettingsFile(const wchar_t* pPath) {
+    const HANDLE file = CreateFileW(pPath, GENERIC_WRITE, 0, NULL, CREATE_NEW,
+                                    FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file != INVALID_HANDLE_VALUE) {
+        const wchar_t mark = 0xFEFF;
+        DWORD written;
+        WriteFile(file, &mark, sizeof(mark), &written, NULL);
+        CloseHandle(file);
+    }
+}
+
+} // namespace
+
+void PortSettingsLoad(PortSettings& rSettings) {
+    rSettings.found = false;
+    rSettings.window = PORT_WINDOW_NORMAL;
+    rSettings.aspect = PORT_ASPECT_WIDE;
+    rSettings.screenX = 0;
+    rSettings.screenY = 0;
+    rSettings.width = 1280;
+    rSettings.height = 720;
+    rSettings.smooth = false;
+
+    wchar_t path[PORT_PATH_MAX];
+    if (!PortPathNextToProgram(path, FILE_NAME) ||
+        GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) {
+        return;
+    }
+    rSettings.found = true;
+    rSettings.window = ReadWord(path, L"Window", WINDOWS, PORT_WINDOW_MAX);
+    rSettings.aspect = ReadWord(path, L"Aspect", ASPECTS, PORT_ASPECT_MAX);
+
+    // GetPrivateProfileIntW gives a negative number as the same bits
+    rSettings.screenX =
+        static_cast<int>(GetPrivateProfileIntW(SECTION, L"ScreenX", 0, path));
+    rSettings.screenY =
+        static_cast<int>(GetPrivateProfileIntW(SECTION, L"ScreenY", 0, path));
+    rSettings.smooth =
+        GetPrivateProfileIntW(SECTION, L"AntiAliasing", 0, path) == 4;
+
+    const int width = GetPrivateProfileIntW(SECTION, L"Width", 0, path);
+    const int height = GetPrivateProfileIntW(SECTION, L"Height", 0, path);
+    const bool full = rSettings.window == PORT_WINDOW_FULLSCREEN;
+    if ((full && width == 0 && height == 0) ||
+        (width >= PORT_SIZE_MIN_X && width <= PORT_SIZE_MAX &&
+         height >= PORT_SIZE_MIN_Y && height <= PORT_SIZE_MAX)) {
+        rSettings.width = width;
+        rSettings.height = height;
+    }
+}
+
+bool PortSettingsSave(const PortSettings& rSettings) {
+    wchar_t path[PORT_PATH_MAX];
+    if (!PortPathNextToProgram(path, FILE_NAME)) {
+        return false;
+    }
+    CreateSettingsFile(path);
+    wchar_t width[16], height[16], screenX[16], screenY[16];
+    std::swprintf(screenX, 16, L"%d", rSettings.screenX);
+    std::swprintf(screenY, 16, L"%d", rSettings.screenY);
+    std::swprintf(width, 16, L"%d", rSettings.width);
+    std::swprintf(height, 16, L"%d", rSettings.height);
+    return WritePrivateProfileStringW(SECTION, L"Window",
+                                      WINDOWS[rSettings.window], path) &&
+           WritePrivateProfileStringW(SECTION, L"Aspect",
+                                      ASPECTS[rSettings.aspect], path) &&
+           WritePrivateProfileStringW(SECTION, L"ScreenX", screenX, path) &&
+           WritePrivateProfileStringW(SECTION, L"ScreenY", screenY, path) &&
+           WritePrivateProfileStringW(SECTION, L"Width", width, path) &&
+           WritePrivateProfileStringW(SECTION, L"Height", height, path) &&
+           WritePrivateProfileStringW(SECTION, L"AntiAliasing",
+                                      rSettings.smooth ? L"4" : L"0", path);
+}
+
+bool PortSettingsGetDisc(wchar_t (&rPath)[PORT_PATH_MAX]) {
+    wchar_t path[PORT_PATH_MAX];
+    if (!PortPathNextToProgram(path, FILE_NAME)) {
+        return false;
+    }
+    return GetPrivateProfileStringW(SECTION_GAME, L"Disc", L"", rPath,
+                                    PORT_PATH_MAX, path) > 0 &&
+           GetFileAttributesW(rPath) != INVALID_FILE_ATTRIBUTES;
+}
+
+bool PortSettingsSetDisc(const wchar_t* pPath) {
+    wchar_t path[PORT_PATH_MAX];
+    if (!PortPathNextToProgram(path, FILE_NAME)) {
+        return false;
+    }
+    CreateSettingsFile(path);
+    return WritePrivateProfileStringW(SECTION_GAME, L"Disc", pPath, path) !=
+           FALSE;
+}
+
+bool PortSettingsShow(bool hasDisc) {
+    wchar_t path[PORT_PATH_MAX];
+    if (!PortPathNextToProgram(path, PROGRAM)) {
+        return true;
+    }
+    wchar_t command[64];
+    std::swprintf(command, 64, L"%ls --first%ls", PROGRAM,
+                  hasDisc ? L" --has-disc" : L"");
+    STARTUPINFOW startup = {sizeof(startup)};
+    PROCESS_INFORMATION process;
+    if (!CreateProcessW(path, command, NULL, NULL, FALSE, 0, NULL, NULL,
+                        &startup, &process)) {
+        return true;
+    }
+    WaitForSingleObject(process.hProcess, INFINITE);
+    DWORD result = 0;
+    GetExitCodeProcess(process.hProcess, &result);
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return result == PORT_SETTINGS_LAUNCH;
+}

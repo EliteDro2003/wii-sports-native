@@ -9,11 +9,14 @@
 #include <dolphin/gx.h>
 #include <dolphin/gx/GXAurora.h>
 
+#include "gfx/efb.hpp"
 #include "gx/fifo.hpp"
+#include "window.hpp"
 
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_timer.h>
+#include <SDL3/SDL_video.h>
 
 #include <mutex>
 #include <string>
@@ -35,6 +38,34 @@ namespace {
 
 bool sStarted;
 bool sFrame;
+
+struct WindowSettings {
+    int type = PORT_AURORA_NORMAL;
+    int width = 1280;
+    int height = 720;
+    float aspect = 0.0f;
+    bool fixed = false; // Whether the size is for the picture, not for the window
+    bool smooth = false;
+};
+
+WindowSettings sWindow;
+SDL_Point sScreen;
+bool sHidden;
+
+// 0 if there is no such screen
+SDL_DisplayID FindScreen() {
+    int num = 0;
+    SDL_DisplayID* pDisplays = SDL_GetDisplays(&num);
+    SDL_DisplayID found = 0;
+    for (int i = 0; i < num && found == 0; i++) {
+        SDL_Rect rect;
+        if (SDL_GetDisplayBounds(pDisplays[i], &rect) && rect.x == sScreen.x && rect.y == sScreen.y) {
+            found = pDisplays[i];
+        }
+    }
+    SDL_free(pDisplays);
+    return found;
+}
 
 const char* const NAME = "Wii Sports Native";
 
@@ -116,19 +147,33 @@ PortAuroraResult OpenFrame() {
 
 extern "C" {
 
+void PortAuroraSetWindow(int type, int width, int height, float aspect, int smooth) {
+    sWindow = {type, width, height, aspect, true, smooth != 0};
+}
+
+void PortAuroraSetScreen(int x, int y) {
+    sScreen = {x, y};
+}
+
 void PortAuroraStart(int hidden) {
     if (sStarted) {
         return;
     }
     sStarted = true;
+    sHidden = hidden != 0;
 
     AuroraConfig config = {};
     config.appName = NAME;
     config.vsync = true;
+    config.msaa = sWindow.smooth ? 4 : 1; // The graphics card can do no other number
     config.windowPosX = -1;
     config.windowPosY = -1;
-    config.windowWidth = 1280;
-    config.windowHeight = 720;
+    // In full screen, this is the window that Windows shows when the player leaves it
+    const bool full = sWindow.type == PORT_AURORA_FULLSCREEN;
+    config.windowWidth = full ? 1280 : sWindow.width;
+    config.windowHeight = full ? 720 : sWindow.height;
+    const bool main = sScreen.x == 0 && sScreen.y == 0;
+    config.startFullscreen = full && main;
     config.logLevel = LOG_WARNING;
     // GXCopyDisp decides what the screen shows, and it can clear the picture
     config.emulateXfb = true;
@@ -151,12 +196,38 @@ void PortAuroraStart(int hidden) {
     SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES, "0x057e/0x0306,0x057e/0x0330");
 
     aurora_initialize(0, nullptr, &config);
+    if (!hidden && sWindow.type == PORT_AURORA_BORDERLESS) {
+        SDL_Window* pWindow = aurora_get_window();
+        SDL_SetWindowBordered(pWindow, false);
+        SDL_SetWindowResizable(pWindow, false);
+        SDL_SetWindowSize(pWindow, sWindow.width, sWindow.height);
+        SDL_SetWindowPosition(pWindow, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    }
+    if (!hidden && !main) {
+        // Aurora cannot open a window there
+        SDL_Window* pWindow = aurora_get_window();
+        if (const SDL_DisplayID screen = FindScreen()) {
+            const int center = static_cast<int>(SDL_WINDOWPOS_CENTERED_DISPLAY(screen));
+            SDL_SetWindowPosition(pWindow, center, center);
+            SDL_SyncWindow(pWindow);
+        }
+        if (full) {
+            SDL_SetWindowFullscreen(pWindow, true);
+        }
+        SDL_SyncWindow(pWindow);
+    }
     OpenFrame();
 }
 
 void PortAuroraSetup(void) {
     // The Wii stretches 640 x 456 dots to the whole screen, 4:3 or 16:9
     AuroraSetViewportPolicy(AURORA_VIEWPORT_STRETCH);
+    if (sWindow.fixed) {
+        const bool size = sHidden || sWindow.type == PORT_AURORA_FULLSCREEN;
+        if (aurora::gfx::efb::set_content(sWindow.aspect, size ? sWindow.width : 0, size ? sWindow.height : 0)) {
+            aurora::window::notify_frame_buffer_change();
+        }
+    }
     // Otherwise things are missing until their shader is ready
     AuroraSetDrawsBlocking(true);
 }

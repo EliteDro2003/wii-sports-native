@@ -18,6 +18,32 @@ typedef enum {
     PORT_AURORA_CLOSE_NOW,  // The same, and there is no frame to go on with
 } PortAuroraResult;
 
+typedef enum {
+    PORT_AURORA_NORMAL,
+    PORT_AURORA_BORDERLESS,
+    PORT_AURORA_FULLSCREEN,
+} PortAuroraWindowType;
+
+/**
+ * @brief Sets the window and the picture. Before PortAuroraStart
+ *
+ * @param type One of PortAuroraWindowType
+ * @param width Size of the window. In full screen and without a window, that of
+ * the picture, or 0 for the one of the screen
+ * @param height The same
+ * @param aspect Width of the picture through its height. Black bars fill the rest
+ * of the window. 0 fills the window with the picture
+ * @param smooth Whether to smooth edges, with 4 samples for each dot
+ */
+void PortAuroraSetWindow(int type, int width, int height, float aspect,
+                         int smooth);
+
+/**
+ * @brief Sets the screen for the window by its place on the desktop
+ * @details The main screen is at 0, 0. Before PortAuroraStart
+ */
+void PortAuroraSetScreen(int x, int y);
+
 /**
  * @brief Opens the window and the first frame
  * @param hidden Draw without a window, for tests
@@ -109,6 +135,26 @@ void PortAuroraOpenRemotes(int barBelow);
  * @return 0 if this player has no real remote
  */
 int PortAuroraSetMotor(int player, int on);
+
+/**
+ * @brief Reads the Miis in the memory of a real Wii Remote
+ * @details Takes about a second. The first call starts it, and later calls ask for
+ * the result. The remote is not changed.
+ *
+ * @param data Gets both copies in the order of the Wii, PORT_AURORA_MII_SIZE bytes
+ * @return 1 if they are there, 0 if they are on their way, -1 if it failed
+ */
+#define PORT_AURORA_MII_SIZE 0x5E0
+int PortAuroraReadMiis(int player, void* data);
+
+/**
+ * @brief Waits for a Wii Remote, pairs it if it needs that, and writes its Miis into
+ * a file, without the game
+ * @details For wii-sports-config.exe. Prints a word for each step.
+ *
+ * @return 0 if there are no Miis from a remote
+ */
+int PortAuroraSaveMiis(const char* path, int seconds);
 
 /**
  * @brief Pairs a Wii Remote with Windows, with the code that it wants

@@ -7,6 +7,9 @@
 
 #include "window.hpp"
 
+#define NOMINMAX
+#include <windows.h>
+
 #include <SDL3/SDL_hidapi.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_timer.h>
@@ -431,6 +434,23 @@ public:
         mMotor = on;
     }
 
+    // The first call lets the thread read them. See PortAuroraReadMiis
+    int ReadMiis(uint8_t* pData) {
+        int state = MIIS_DONE;
+        if (mMiiState.compare_exchange_strong(state, MIIS_NONE)) {
+            std::memcpy(pData, mMiis, sizeof(mMiis));
+            return 1;
+        }
+        if (state == MIIS_FAILED) {
+            mMiiState = MIIS_NONE;
+            return -1;
+        }
+        if (state == MIIS_NONE) {
+            mMiiState = MIIS_WANTED;
+        }
+        return 0;
+    }
+
     // Where the mouse is, for a PC without a sensor bar
     void SetMouse(const AuroraWpadPointer& rMouse, uint64_t moved) {
         const std::lock_guard lock(mMutex);
@@ -623,6 +643,20 @@ private:
         return false;
     }
 
+    // Two copies, behind the calibration. The game asks for them with address 0
+    void LoadMiis() {
+        const int START = 0x0FCA;
+        const int PART = 0xE0;
+        for (int i = 0; i < static_cast<int>(sizeof(mMiis)); i += PART) {
+            const int size = std::min(PART, static_cast<int>(sizeof(mMiis)) - i);
+            if (!ReadMemory(0, START + i, size, mMiis + i)) {
+                mMiiState = MIIS_FAILED;
+                return;
+            }
+        }
+        mMiiState = MIIS_DONE;
+    }
+
     bool LoadCalibration() {
         uint8_t values[20] = {};
         Calibration calibration;
@@ -735,6 +769,10 @@ private:
                 return;
             }
 
+            if (mMiiState == MIIS_WANTED) {
+                LoadMiis();
+            }
+
             const uint64_t now = SDL_GetTicksNS();
             if (now - mHeard > SILENCE_MAX) {
                 return;
@@ -764,6 +802,11 @@ private:
     std::atomic<bool> mConnected = false;
     std::atomic<bool> mMotor = false;
     std::atomic<int> mPlayer = -1;
+
+    // The data belongs to the thread, except when it is done
+    enum { MIIS_NONE, MIIS_WANTED, MIIS_DONE, MIIS_FAILED };
+    std::atomic<int> mMiiState = MIIS_NONE;
+    uint8_t mMiis[PORT_AURORA_MII_SIZE];
 
     // Only for the thread
     SDL_hid_device* mpDevice = nullptr;
@@ -979,6 +1022,70 @@ int PortAuroraSetMotor(int player, int on) {
     }
     sPlayers[player]->SetMotor(on != 0);
     return 1;
+}
+
+int PortAuroraReadMiis(int player, void* data) {
+    if (player < 0 || player >= REMOTE_MAX || sPlayers[player] == nullptr || !sPlayers[player]->IsConnected()) {
+        return -1;
+    }
+    return sPlayers[player]->ReadMiis(static_cast<uint8_t*>(data));
+}
+
+int PortAuroraSaveMiis(const char* path, int seconds) {
+    const auto say = [](const char* pWord) {
+        std::printf("%s\n", pWord);
+        std::fflush(stdout);
+    };
+    // The other program sets this to end the search
+    const HANDLE stop = CreateEventW(nullptr, TRUE, FALSE, L"Local\\WiiSportsNativeStopMiis");
+    std::atomic<bool> done = false;
+    say("search");
+    PortAuroraOpenRemotes(0);
+    std::thread pairing([&] {
+        PortPairRemotes([&] { return done.load(); },
+                        [&](PortPairStep step, unsigned long) {
+                            say(step == PortPairStep::NoBluetooth ? "no-bluetooth"
+                                : step == PortPairStep::Found     ? "found"
+                                : step == PortPairStep::Again     ? "again"
+                                : step == PortPairStep::Search    ? "search"
+                                                                  : "paired");
+                        });
+    });
+
+    uint8_t data[PORT_AURORA_MII_SIZE];
+    int result = 0;
+    int tries = 0;
+    bool reading = false;
+    const Clock::time_point end = Clock::now() + std::chrono::seconds(seconds);
+    while (result != 1 && tries < 3 && Clock::now() < end && WaitForSingleObject(stop, 20) != WAIT_OBJECT_0) {
+        AssignPlayers();
+        for (int i = 0; i < REMOTE_MAX && result != 1; i++) {
+            if (sPlayers[i] == nullptr) {
+                continue;
+            }
+            if (!reading) {
+                reading = true;
+                say("read");
+            }
+            result = PortAuroraReadMiis(i, data);
+            tries += result < 0;
+        }
+    }
+    done = true;
+
+    bool written = false;
+    if (result == 1) {
+        if (std::FILE* pFile = std::fopen(path, "wb")) {
+            written = std::fwrite(data, 1, sizeof(data), pFile) == sizeof(data);
+            written = std::fclose(pFile) == 0 && written;
+        }
+    }
+    say(written ? "done" : reading ? "failed" : "none");
+    PortRemoteEnd();
+    pairing.join(); // Up to 4 seconds, if it searches
+    PortPairDisconnect(); // One that was paired at the last moment
+    CloseHandle(stop);
+    return written;
 }
 
 int PortAuroraTestRemote(int seconds, int barBelow) {
