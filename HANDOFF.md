@@ -35,6 +35,13 @@ This is a source port, not a static recompilation.
 9. The background of the training results is no longer doubled.
 10. Nor is the one of the Tennis introduction.
 
+**Deferred by the owner: the sound for a point in the Tennis training sounds cut off at the start.** The cause is not known. It is `SE_TR_Common_Sports_Training_GoodLong`, played in `RPTnsRuleRenzoku.cpp` when a ball lands in. What was checked:
+
+- The sound on the disc starts from silence and is not cut (stereo, 0.97 seconds). This was read from `SE_TR_Common_Sports_Training_GoodLong` in the archive of Bowling.
+- The mixer plays it from its first sample. A test copy of the game started the sound at a missed ball, and the recording (`--sound`) was loud within the first 3 ms.
+- **Not checked:** the way from the mixer to Windows (`PortSoundOutput.cpp`) at the moment of a point. `Fill` skips sound if more than 120 ms are waiting, and goes silent if nothing is. Either could cut a start, if the picture stalls when a point is scored. A run at normal speed, 2560x1440 and 4x anti-aliasing had no such gap in 100 seconds, but no point was scored in it.
+- **Next:** print each skip and each empty ring in `Fill`, and score points at normal speed. `ten.txt`-like scripts rarely hit the ball, so force `EEvent_In` in a test copy. Ask the owner if every point is cut or only some.
+
 ## Start here
 
 1. Run `python tools/clang_check.py`. It should print the numbers in the next section. `--bits 32 -j 6` and `--bits 64 -j 6` can run at the same time.
