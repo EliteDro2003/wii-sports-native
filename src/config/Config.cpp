@@ -643,8 +643,7 @@ private:
     // The disc image that the game will find. See PortDiscOpen
     bool FindDisc() {
         wchar_t path[PORT_PATH_MAX] = L"";
-        if (mHasDisc || GetFileAttributesW(GetProgramPath(L"game.iso").c_str()) != INVALID_FILE_ATTRIBUTES ||
-            PortSettingsGetDisc(path)) {
+        if (mHasDisc || PortSettingsFindDisc() || PortSettingsGetDisc(path)) {
             return true;
         }
         path[0] = L'\0';

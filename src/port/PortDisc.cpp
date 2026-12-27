@@ -153,6 +153,7 @@ void PortDiscOpen(const char* pPath) {
                                    PORT_PATH_MAX) > 0 &&
                Open(path);
     } else {
+        PortSettingsFindDisc();
         open = PortPathNextToProgram(path, L"game.iso") && Open(path);
         if (!open && PortSettingsGetDisc(path)) {
             chosen = true;
