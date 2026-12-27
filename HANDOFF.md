@@ -22,16 +22,16 @@ This is a source port, not a static recompilation.
 
 ## Notes from the owner's test, 2026-12-26
 
-**Nine are done, and the redrawn strap screen (8) is set aside.** Causes and tests are in [docs/findings.md](docs/findings.md#ten-notes-of-the-owner-2026-12-26). The owner played with this build and confirmed four of them: a real remote connects faster (4), the opening sound can be heard (7), and the doubled backgrounds are gone (9, 10). They named no fault in the others.
+**Nine are done, and the redrawn strap screen (8) waits for the owner's opinion.** Causes and tests are in [docs/findings.md](docs/findings.md#ten-notes-of-the-owner-2026-12-26). The owner played with this build and confirmed four of them: a real remote connects faster (4), the opening sound can be heard (7), and the doubled backgrounds are gone (9, 10). They named no fault in the others.
 
 1. The terminal shows debug information about the pairing.
 2. The sound of the pairing loop drops to half the volume after 5 seconds.
-3. The picture of the remote that is being paired pulses.
+3. The picture of the remote that is being paired pulses, and only then.
 4. A remote that Windows still knows is paired at once, not after the next search.
-5. The window opens on the chosen screen and fits it with its frame.
+5. The window opens on the chosen screen and fits it with its frame. Since 2026-12-27 so do the pairing window, the settings and the terminal.
 6. "Launch" and the first start open the pairing window.
 7. The sound for opening the window plays.
-8. **The strap screen shows the original pictures again.** The owner tried the redrawn ones in the game and said that they still look off. What exactly is not written down yet, so ask before you go on. The pictures and the finished `strap.szs` are saved in `build/strap-remaster`, only on the PC of the owner. To try them again, copy `strap.szs` to `build/64-Release/pictures/`. The French and Spanish texts are not redrawn. **Never put these pictures or `strap.szs` in git,** they are made after Nintendo's.
+8. **The strap screen is redrawn a second time (2026-12-27), and the owner has not judged it yet.** The first version looked off to the owner and was lost with an old `build` folder. This one is traced from the pictures of the disc: both cards at the right, the hand at the left, the logo and the English texts in their original letters. Everything is in `build/strap-remaster`, only on the PC of the owner. The game uses `build/64-Release/pictures/strap.szs`; without that file it shows the original pictures. The French and Spanish texts are not redrawn. **Never put these pictures or `strap.szs` in git,** they are made after Nintendo's. How it works: [docs/findings.md](docs/findings.md#ten-notes-of-the-owner-2026-12-26).
 9. The background of the training results is no longer doubled.
 10. Nor is the one of the Tennis introduction.
 
@@ -125,6 +125,7 @@ The check finds compile errors only. It says nothing about linking or about corr
 
 ## Open decisions for the owner
 
+- **Photos in the public repository.** `assets/credits` has the profile photos of 43 GitHub accounts, some with real faces. A push publishes them. The other way is to keep only the names in git and to load the photos while building.
 - **License** for the port's own code. The copied source is CC0, and the headers in `include/revolution/BTE` are Apache 2.0. Using SportsRecomp code would require the GPL.
 - **Install LLVM** or the Clang tools of Visual Studio, or build with MSVC first.
 
@@ -178,3 +179,8 @@ The check finds compile errors only. It says nothing about linking or about corr
 - **2026-12-26 (Ten notes of the owner):** pairing messages, sounds, pulse, faster pairing, the right screen, the pairing window after "Launch", support for redrawn strap pictures (not in use), and no more doubled backgrounds. See the end of [docs/findings.md](docs/findings.md#ten-notes-of-the-owner-2026-12-26).
 - **2026-12-26 (Search and setup guide):** the README names what people search for ("Wii Sports PC port", "Windows", "recomp") and has a FAQ. [AGENTS.md](AGENTS.md) leads an AI assistant through the setup on the PC of a player. `site/index.html` is a landing page like the one of the decompilation. The README shows six screenshots at 2560x1440 with Guest B. The one of the pairing window comes from a test copy with a simulated remote. The owner made the repository public on the same day. The page is online at https://elitedro2003.github.io/wii-sports-native/, from the branch `gh-pages`. After a change of `site/index.html`, put the new file there too. When a claim in the README changes, change the page and the GitHub description too.
 - **2026-12-27 (Tennis point sound):** looked for the cut in the point sound and found none, from the sound file to the buffer of Windows. No code was changed. The owner compared three recordings, found them fine and closed it.
+- **2026-12-27 (Credits):** a page with everybody who made this possible shows for 5 seconds between the pairing window and the game. `tools/credits_update.py` updates it from GitHub. An earlier version that scrolls is saved in `build/credits-scroll`, only on the PC of the owner, with a note on how to bring it back. See the end of [docs/findings.md](docs/findings.md#the-credits-2026-12-27). Not tried with a real remote.
+- **2026-12-27 (Notices):** a page with the disclaimers shows before every start and waits for A. See [docs/findings.md](docs/findings.md#the-notices-2026-12-27) for the reasons and the tests. The folder `build` was missing at the start of this day, and with it the sounds that the owner had chosen for the pairing window.
+- **2026-12-27 (Five notes on the pairing window):** sounds from the disc, a pulse only while it pairs, smooth movement, black gaps between the pages, and all windows on the chosen screen. The owner has not judged it yet. See [docs/findings.md](docs/findings.md#five-notes-on-the-pairing-window-2026-12-27).
+- **2026-12-27 (Restart of the PC):** the Bluetooth driver of Windows crashed the PC, most likely because the program ended while it sent the pairing code. A helper program pairs now, which nothing cuts off. Nobody has tried it with a real remote since. The terminal closes with the game, and errors are in `error.txt`. See [docs/findings.md](docs/findings.md#the-pc-restarted-while-the-port-ran-2026-12-27).
+- **2026-12-27 (Left mouse button):** it is A also with a real remote, and very short clicks count. The owner chose new sounds for the pairing window, see [docs/wii_remote.md](docs/wii_remote.md). See [docs/findings.md](docs/findings.md#the-left-mouse-button-is-a-2026-12-27).

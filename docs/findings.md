@@ -479,7 +479,7 @@ The game rumbles with its own pattern when a remote connects, and on the buttons
 
 **Error found and fixed:** the first pairing hung. Windows does one thing at a time with a Bluetooth handle, and the code was sent with the handle that was still pairing. It has its own now (`PortPair.cpp`). Before that, the remote was in Windows without a code. It looked fine there, but the remote only flashed.
 
-**The window for pairing** (`--remotes`, `PortRemoteWindow.cpp`) takes its pictures and letters from the disc: the remotes from `rimoconEntry.arc` and `homeBtn_ENG.arc`, the letters from `US/Font/font.carc`. The font of the HOME menu cannot be used, because it lacks digits and many capital letters. A test ran it hidden, with programs that act like remotes and like the Bluetooth of Windows: one remote with 1 and 2, one with the red button, a lost remote, a PC without Bluetooth, "Start game" with the hand of a remote, and Esc. One picture takes 10 to 20 ms at 1280 x 720, 30 times per second. The order of the sounds was read from a list, not heard. The owner has used it with a real remote. Some sounds and parts of its look are still off, which is deferred.
+**The window for pairing** (`--remotes`, `PortRemoteWindow.cpp`) takes its pictures and letters from the disc: the remotes from `rimoconEntry.arc` and `homeBtn_ENG.arc`, the letters from `US/Font/font.carc`. The font of the HOME menu cannot be used, because it lacks digits and many capital letters. A test ran it hidden, with programs that act like remotes and like the Bluetooth of Windows: one remote with 1 and 2, one with the red button, a lost remote, a PC without Bluetooth, "Start game" with the hand of a remote, and Esc. The open back with the red button is drawn by the program since 2026-12-27 (`DrawBackDetails`), after a picture that the owner showed. Only its white body comes from the disc. Until 2026-12-27 one picture took 10 to 20 ms at 1280 x 720, 30 times per second, see [the five notes](#five-notes-on-the-pairing-window-2026-12-27). The order of the sounds was read from a list, not heard. The owner has used it with a real remote. Some sounds and parts of its look are still off, which is deferred.
 
 The disc of Wii Sports has no sound for the screen with the strap in its lists of names.
 
@@ -488,7 +488,7 @@ The disc of Wii Sports has no sound for the screen with the strap in its lists o
 **Open:**
 
 - The owner says that a real remote seems to work well in the game. The pointer with a sensor bar, rumble and the delay of 15 ms have no results of their own. Pairing with the red button was not tried.
-- The sounds and the look of the pairing window, deferred by the owner.
+- The look of the pairing window: the owner has not judged it. They chose its sounds on 2026-12-27.
 - The "-TR" model, a DolphinBar, and more than one remote in the game.
 - Nunchuk, for Boxing. The other sports do not need it.
 
@@ -676,7 +676,7 @@ Not tested: Miis and a `RFL_DB.dat` from a real Wii. The test Miis were made for
 | Aspect ratio | 16:9, 4:3 or stretched. With 4:3 the game uses its own layout for it, as on a Wii with that setting |
 | Resolution | The size of the window. In full screen the size of the picture, also above that of the screen |
 | Anti-aliasing | 4 samples for each dot |
-| Terminal | Opens a window with the messages of the game. It stays open after an error |
+| Terminal | Opens a window with the messages of the game. It closes with the game. After an error, the messages are in `error.txt` next to the program |
 | Miis | Adds Miis from files, from the `RFL_DB.dat` of a Wii and from a Wii Remote. Removes them into the recycle bin |
 
 "Launch" saves the settings and starts the game. If there is no `game.iso` next to the program, an `.iso` with another name there gets this name. It must have the size of a Wii disc (4,699,979,776 bytes) and start like Wii Sports for the USA, Revision 1, because other games have the same size. The game does this too if it gets no path. Files in other folders keep their names. If there is none, "Launch" asks for the disc image and writes its path into `settings.ini`. The game takes that one if it gets no path. If it is the wrong disc, the game forgets it again.
@@ -696,7 +696,7 @@ The game also reads the Miis on a remote itself, for its tab "Wii Remote".
 | "Launch", and a file that is no disc | The game starts with the disc of the settings. The other file is forgotten |
 | "Copy from Wii Remote", with a simulated remote | The button follows the connection. The Miis are added. "Launch" keeps the remote and "Close" does not |
 | The real search for remotes | Starts, and ends with the config program, with "Launch" and if the game runs |
-| The terminal, with a game that stopped with an error | Shows the error and stays open |
+| The terminal, with a game that stopped with an error | Closes since 2026-12-27, and `error.txt` has the messages |
 | Bowling at 2560x1440 | Looks right, with and without anti-aliasing |
 | Tennis, Boxing and Baseball in 4:3 | The menus, Baseball at bat and the start of Tennis look right |
 | Menus, stretched to 2560x1080 | Look right |
@@ -718,11 +718,18 @@ Not tested: a real remote in the config program, the terminal next to a running 
 | Wrong screen, window too large | The window opened on the main screen and was moved later. It was as large as the screen, without room for its frame | It opens on the chosen screen and shrinks until the frame fits. The picture keeps its shape |
 | Launch without the pairing window | "Launch" did not pass `--remotes` | It does, and the first start goes on to the window too |
 | Silent opening sound | Windows plays only one such sound at a time, and the next one cut it off. A slow start of the sound device may add to it | The window plays through SDL. The device opens first, the first sound follows half a second later, and sounds do not cut each other |
-| Strap screen | The pictures of the disc are small | The game takes `pictures/strap.szs` next to the program, if it is there. The owner went back to the original pictures, so it is not there now |
+| Strap screen | The pictures of the disc are small | The game takes `pictures/strap.szs` next to the program, if it is there. The owner went back to the original pictures on 2026-12-26. A second version is there since 2026-12-27 |
 | Results doubled | The blur takes samples a few dots apart. Its two copies had the size of the window, so the samples no longer touched | Both copies have the size of the Wii |
 | Tennis introduction doubled | The same, in the lighter kind of the depth blur | The copy that depth blur and glow share has the size of the Wii (`eggScreenEffectBase.cpp`). This corrects the glow of Boxing too |
 
 **Redrawn strap screen:** `python tools/strap_pictures.py ARCHIVE PICTURES OUT` puts PNG pictures into a copy of `strap.szs`. ARCHIVE is the file from the player's own disc, PICTURES a folder with PNGs named like the pictures in it, OUT is `build/64-Release/pictures/strap.szs`. It adds smaller copies of each picture for small windows. `TexMap` of the layout code stores the LOD bias without a sign, so a value below 0 turns into a large one and the picture gets soft. The tool uses 0.
+
+**The second version (2026-12-27)** is traced in `build/strap-remaster/source`, which is not in git:
+
+- **Drawings:** `card1.js`, `card2.js`, `strap.js` and `logo.js` hold the lines and areas as points in the dots of the original. A fitter (`core.js`) draws them in the size of the original, compares and moves the points. Crowded parts, such as the lock, are set by hand.
+- **Letters:** none of the 189 font families on the PC of the owner matches, nor does the game's own font (`pac_nRodDb`, which has another "g"). `letters.js` describes each letter by its strokes, and `fitletters.js` fits it to every place where it occurs. What stays unexplained, as squared difference over squared ink, is 1.3 % for the blue text and 3.3 % for the gray one. The best fonts left 12 to 27 %, each placed letter by letter or word by word.
+- **Size:** the pictures have 6 times the size of the originals, and `strap.szs` has 71 MB.
+- **Tested:** a hidden run at 4 times the size of the Wii showed both pages in the places of the original, and the arm has no seam where two pictures meet. Not tested: French and Spanish, which keep their original texts, and a normal window.
 
 **Tested:**
 
@@ -755,3 +762,115 @@ The owner heard `SE_TR_Common_Sports_Training_GoodLong` cut off at the start, at
 **How:** a test copy, not in the repository. Its player counted each ball as a point. It ran hidden, at normal speed for the output and at double speed for the run without the bounce. The device got silence.
 
 **Not tested:** a real remote, a window, the sound device of the owner. Nothing was compared with a Wii.
+
+## The credits, 2026-12-27
+
+After "Start game" in the pairing window, a page in white on black shows everybody who worked on the decompilation, its forks, the references, the tools and this port. It fades in and out for 0.8 seconds each, 5 seconds in all, and then the [notices](#the-notices-2026-12-27) follow. Both pages fade through black, so the background never changes between them. The pairing page fades out in 0.5 seconds, and each page has 1 second of black before it. Clicks and Enter do not skip it, Esc closes the program. Without `--remotes` there is no pairing window and no credits.
+
+- **Code:** `PortCredits` in `src/port_aurora/PortRemoteWindow.cpp`. The letters are Segoe UI, because the ones of the game are wide and hard to read when they are small.
+- **Data:** `assets/credits` has the list (`credits.txt`), the photos, and the number and photo address of each account (`accounts.json`). `tools/link_check.py` copies the folder next to the program. The head of the list explains its form.
+- **A longer list** makes the page smaller, so that all of it fits. Two very long names side by side can touch.
+
+`python tools/credits_update.py` brings it up to date and needs the GitHub CLI, signed in. It follows accounts with a new name, loads changed photos, and adds people with a commit in the decompilation or a reference, a fork with commits of their own, or an open pull request. It removes nobody. A line `-name` keeps somebody out. `--check` only tells, `--photos` does not look for new people. The native port, the tools and all notes are written by hand.
+
+| Checked | Result |
+| --- | --- |
+| Page at 1280 x 720, 2584 x 1421 and 884 x 661 | Everybody is there, once. The window was off the screen |
+| Time, at the two larger sizes | 5.0 and 5.1 seconds. Later in white on black, measured from one page to the next: the background stays black, and only the text and the photos fade |
+| Esc during the credits | The program ends with 0 |
+| 18 more entries | All fit |
+| The script, on a copy of the list | A renamed account, a missing person, a changed photo, an account that is gone and a line `-name` came out right. A second run changed nothing |
+| The script, on the real list | 43 people, nobody missing. It takes about 20 seconds |
+
+**Who is on it:** forks without commits of their own are left out. Aurora is one entry, because its contributors did not work on Wii Sports itself. "co-author" in the list means that the person is named in commits, and that nobody looked up what they did.
+
+**Not tested:** a real remote. The fades were only checked at single moments.
+
+## The notices, 2026-12-27
+
+The last page before the game, white on black (`DrawNotices` in `PortRemoteWindow.cpp`). It waits for A: a remote, a click or Space, but not in the first 0.8 seconds. Enter does nothing there, because it is plus in the game. The prompt pulses every 2.4 seconds, slowly on purpose, so that it does not flash. Without `--remotes` the page is the only one. It does not show with `--hidden`, `--play` or `--speed`, unless `--notices` is there.
+
+**Why each of them is there.** No source found requires one of them on a screen. This is research, not legal advice.
+
+| Notice | Reason |
+| --- | --- |
+| Not made or endorsed by Nintendo, trademarks | A US court counted a clear one in favor of the user, though none is required ([Toyota v. Tabari](https://cases.justia.com/federal/appellate-courts/ca9/07-55344/920100708/0.pdf)) |
+| Own copy, no game files | Usual for such ports |
+| No warranty | Usual for free software |
+
+**Left out by the owner:** health and safety (strap, room, breaks, seizures), because the game and the system cover it. The game shows its strap screen after this page.
+
+**Do not write there:** "no copyright infringement intended" (no defense), "this is legal", or "contains no code of Nintendo" (the source is a decompilation).
+
+**Before a finished program is published,** the license texts of Aurora, Dawn, SDL and the other libraries have to go with it. `licenses` only has the one of the decompilation.
+
+| Test, in a window outside the screen | Result |
+| --- | --- |
+| After the credits, and with only the notices | The page shows, fades and pulses |
+| Space on the earlier pages, Space too early, Space that is held, Enter | Nothing happens |
+| Nobody presses anything for 5 seconds | The page still waits |
+| Space, and a click | The page closes, the game runs |
+| Esc | The program ends with 0 |
+| `--hidden` alone | No page, the game runs |
+| Sounds, with test tones recorded to a file | `Menu.wav` when the page appears, `Load.wav` with A |
+
+**Not tested:** A on a real remote.
+
+## Five notes on the pairing window, 2026-12-27
+
+| Note of the owner | Cause | Now |
+| --- | --- | --- |
+| No sound | It only played files from `build/64-Release/sounds`, which were lost with the folder | `PortRemoteSound.cpp` plays the sounds from `rp_Common_Sports.brsar` on the disc. Files still come first |
+| Pulses without a pairing | The rings on 1, 2 and the red button always pulsed, and the picture of the remote went on for 8 seconds after a failed try | Both pulse only from "Found" until the remote is connected, 15 seconds at most |
+| Shaky | A timer and a clock in steps of 16 ms, all letters drawn again for each picture, and a pulse that began with a jump | One picture for each one of the screen (`DwmFlush`), an exact clock, and the letters are drawn only when they change. The pulse starts and ends at rest |
+| Pages too close | The next one began at once | 1 second of black before the credits and before the notices |
+| Wrong screen and size | The window took the main screen and 1280 x 720 | `GetPlace` calculates like `FitWindow`. The settings and the terminal open on the chosen screen too |
+
+`PortRemoteSoundMake` turns a sequence of the archive into samples: notes, instruments, volume, pitch and the filter. It covers what these sounds need, not music. The connecting sound was compared with a recording of the port's game: correlation 0.99 over the whole sound. The game plays it at 0.45 of this volume.
+
+| Test, with a simulated pairing | Result |
+| --- | --- |
+| Time between two pictures at 1920 x 1080 | 16.7 ms in the middle, 18.3 ms at most while idle or pairing. Single gaps of 30 to 52 ms when the state changes |
+| Picture of player 1 and the rings | Do not change while idle, after a failed try and when connected. They pulse during the pairing |
+| Black between the pages | 1.2 seconds, then 1.2 seconds |
+| Sound, recorded to a file | Opening, found, loop, second try, start, notices, A |
+| Place and size on a second screen at 1920, -93 | The picture of the pairing, the notices and the game all at 2240, 74 with 1920 x 1080. The settings are in the middle of that screen, the terminal at its corner |
+| 40 damaged sound archives | No crash |
+
+**Not tested:** a real remote, borderless and fullscreen, screens with another scale, and the sounds by ear.
+
+## The left mouse button is A, 2026-12-27
+
+With a real remote, the game took the place of the mouse but not its buttons, and with a sensor bar not even the place. Now a click is A of the first player there (`SetMouse` in `PortRemote.cpp`). If the sensor bar had the hand, it moves to the mouse 50 ms before A. A click is at least 80 ms long, also without a remote: a touchpad presses and releases between two pictures, and Aurora missed that.
+
+| Test: the strap screen, with clicks sent to the window | Result |
+| --- | --- |
+| No remote, a click of 150 ms and one of no length | The title comes. Before, the second one did nothing |
+| Simulated remote, with and without a sensor bar | The title comes |
+
+**Not tested:** a real mouse, a real remote, and a button in a menu.
+
+A few starts in a row ended with "No displays available" from SDL. It came back once, and then Windows itself had no active screen and no reachable desktop for these seconds, as with a locked PC. The port cannot help that.
+
+## The PC restarted while the port ran, 2026-12-27
+
+Windows stopped with error 0x3B (0xC0000005) in `BTHport.sys`, its own Bluetooth driver. The crash file, read with a script and without the names of Microsoft, says:
+
+- The program was `wii-sports.exe`.
+- It was in the request 0x411004. Only `BluetoothSendAuthenticationResponseEx` sends that one: the code for the remote.
+- Windows cancelled the request (`IoCancelIrp`, 0xC0000120), and the driver then used an empty pointer.
+
+So the program most likely ended while it sent the code. The file does not say what ended it. Closing the terminal could do it, and so could "Launch" in the settings during a pairing. The driver should not crash from this, but we can avoid it.
+
+**Now a program of its own pairs** (`--pair-helper`, started by `PortPairRemotes` in `PortPair.cpp`). It has no window and no terminal, and ends only between two requests. If the game is gone, it finishes, turns the remote off and ends. All programs of the port also take turns with Bluetooth (`Turn`), and each remote is disconnected once.
+
+**Keep to this in every change:** never send the code outside of the helper, never end the helper from outside, and change nothing in Bluetooth outside of a `Turn`.
+
+| Test with a stand-in for the Bluetooth of Windows | Before | Now |
+| --- | --- | --- |
+| Program killed, or its terminal closed, while it sends the code | The code is cut off | The helper finishes it and disconnects the remote |
+| Window closed, or "Start game", while it sends the code | The code is cut off if it takes longer than the pairing | Waits for it |
+| The same after the pairing, during a search | Killed or terminal closed: a request is cut off | Nothing is cut off |
+| The game itself, killed while it sends the code | | The code is finished, no program is left |
+
+**Not tested:** the real Bluetooth of Windows, since the restart. Ending the helper in the Task Manager while it pairs could still crash the PC.

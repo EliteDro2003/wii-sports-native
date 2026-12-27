@@ -286,8 +286,12 @@ public:
         const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
         RECT rect = {0, 0, Px(WIDTH), Px(HEIGHT)};
         AdjustWindowRectExForDpi(&rect, style, FALSE, WS_EX_CONTROLPARENT, mDpi);
-        RECT work;
-        SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+        // On the screen of the game
+        PortSettings settings;
+        PortSettingsLoad(settings);
+        long room[4];
+        PortSettingsGetRoom(settings, room);
+        const RECT work = {room[0], room[1], room[2], room[3]};
         const int width = rect.right - rect.left;
         const int height = rect.bottom - rect.top;
         CreateWindowExW(WS_EX_CONTROLPARENT, windowClass.lpszClassName, L"Wii Sports Native - Settings", style,
@@ -678,7 +682,8 @@ private:
         // The game goes on with the remotes that are connected
         if (mProcess != NULL) {
             SetEvent(mKeep);
-            WaitForSingleObject(mProcess, 3000);
+            // It lets go of the remotes at once. Its search ends later, and the game waits for that
+            WaitForSingleObject(mProcess, 1000);
         }
         AllowSetForegroundWindow(ASFW_ANY);
         if (mFirst) {
@@ -1041,7 +1046,7 @@ private:
 
 } // namespace
 
-// Keeps the terminal of the game open after an error, or nobody could read it
+// The terminal closes with the game. After an error, its text is in error.txt next to the program
 int Hold(DWORD game) {
     const HANDLE process = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, game);
     if (process == NULL || !AttachConsole(game)) {
@@ -1054,13 +1059,26 @@ int Hold(DWORD game) {
         return 0;
     }
     const HANDLE output = CreateFileW(L"CONOUT$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
-    const HANDLE input = CreateFileW(L"CONIN$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-    wchar_t text[128];
-    const int length = std::swprintf(text, 128, L"\r\nThe game stopped with the error 0x%lX. Press Enter to close this window.\r\n", result);
-    DWORD size;
-    WriteConsoleW(output, text, length, &size, NULL);
-    FlushConsoleInputBuffer(input);
-    ReadConsoleW(input, text, 1, &size, NULL);
+    CONSOLE_SCREEN_BUFFER_INFO info;
+    const std::wstring path = GetProgramPath(L"error.txt");
+    std::FILE* pFile = GetConsoleScreenBufferInfo(output, &info) ? _wfopen(path.c_str(), L"wb") : NULL;
+    if (pFile == NULL) {
+        return 1;
+    }
+    std::fprintf(pFile, "The game stopped with the error 0x%lX. The last messages:\r\n\r\n", result);
+    std::vector<wchar_t> line(info.dwSize.X);
+    std::vector<char> text(line.size() * 3);
+    for (SHORT y = 0; y <= info.dwCursorPosition.Y; y++) {
+        DWORD size = 0;
+        ReadConsoleOutputCharacterW(output, line.data(), static_cast<DWORD>(line.size()), {0, y}, &size);
+        while (size != 0 && line[size - 1] == L' ') {
+            size--;
+        }
+        const int length = size == 0 ? 0 : WideCharToMultiByte(CP_UTF8, 0, line.data(), size, text.data(), static_cast<int>(text.size()), NULL, NULL);
+        std::fwrite(text.data(), 1, length, pFile);
+        std::fputs("\r\n", pFile);
+    }
+    std::fclose(pFile);
     return 0;
 }
 

@@ -2,6 +2,8 @@
 
 #include "PortPair.hpp"
 #include "PortRemote.hpp"
+#include "PortRemoteSound.hpp"
+#include "PortWindow.hpp"
 
 #include <port/PortAurora.h>
 
@@ -10,7 +12,9 @@
 #include <windows.h>
 #include <windowsx.h>
 
+#include <dwmapi.h>
 #include <objidl.h>
+#include <shellscalingapi.h>
 
 #include <SDL3/SDL_audio.h>
 #include <SDL3/SDL_init.h>
@@ -23,6 +27,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
 #include <initializer_list>
 #include <map>
 #include <memory>
@@ -36,14 +41,20 @@ using std::min;
 } // namespace Gdiplus
 #include <gdiplus.h>
 
+#pragma comment(lib, "dwmapi.lib")
 #pragma comment(lib, "gdiplus.lib")
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "gdi32.lib")
+#pragma comment(lib, "shcore.lib")
 
 /**
- * The window that pairs Wii Remotes, before the game starts. It looks like the
- * menus of the game. All pictures and the letters come from the player's disc, so
+ * The window that pairs Wii Remotes, before the game starts. After that it shows the
+ * credits for 5 seconds, from the folder "credits", and then the notices until the player
+ * presses A. Without the pairing it shows only the notices. The first page looks like the
+ * menus of the game. All pictures, sounds and letters come from the player's disc, so
  * none of them are in this repository.
+ *
+ * It has the place, the size and the kind of the game's window, so that one follows the other.
  *
  * The places of things are for a window of 1280 x 720. Another size is scaled.
  */
@@ -64,10 +75,19 @@ const float HEIGHT = 720.0f;
 const int PLAYER_MAX = 4;
 const unsigned int BUTTON_A = 0x0800;
 // Between two sounds, if sounds.ini has no other times
-const int LOOP_TIME = 1600; // While a remote pairs
+const int LOOP_TIME = 1250; // While a remote pairs
 const int WAIT_TIME = 4000; // While no remote is there
 const int LOOP_LOUD_TIME = 5000; // After that, the loop has half the volume
 const int WARM_UP_TIME = 500;    // Of the speakers, before the first sound
+
+// In milliseconds. The clock of GetTickCount64 only moves every 16 ms, which makes a moving
+// picture shake
+ULONGLONG GetTime() {
+    LARGE_INTEGER frequency, now;
+    QueryPerformanceFrequency(&frequency);
+    QueryPerformanceCounter(&now);
+    return now.QuadPart / frequency.QuadPart * 1000 + now.QuadPart % frequency.QuadPart * 1000 / frequency.QuadPart;
+}
 
 /******************************************************************************
  * Files of the disc. All numbers have the high byte first
@@ -472,18 +492,11 @@ public:
         }
     }
 
-    void Play(const std::wstring& rPath, bool loop, float volume) {
-        if (mDevice == 0) {
-            return;
-        }
-        std::erase_if(mStreams, [](SDL_AudioStream* pStream) {
-            const bool done = SDL_GetAudioStreamQueued(pStream) == 0 && SDL_GetAudioStreamAvailable(pStream) == 0;
-            if (done) {
-                SDL_DestroyAudioStream(pStream);
-            }
-            return done;
-        });
+    bool IsOpen() const {
+        return mDevice != 0;
+    }
 
+    void Play(const std::wstring& rPath, bool loop, float volume) {
         char path[MAX_PATH * 3];
         SDL_AudioSpec spec;
         Uint8* pData = nullptr;
@@ -492,18 +505,13 @@ public:
             !SDL_LoadWAV(path, &spec, &pData, &size)) {
             return;
         }
-        if (SDL_AudioStream* pStream = SDL_CreateAudioStream(&spec, nullptr)) {
-            SDL_SetAudioStreamGain(pStream, volume);
-            SDL_BindAudioStream(mDevice, pStream); // First, it sets the format to convert to
-            if (!SDL_PutAudioStreamData(pStream, pData, static_cast<int>(size)) || !SDL_FlushAudioStream(pStream)) {
-                std::fprintf(stderr, "Pairing window: no sound, %s\n", SDL_GetError());
-            }
-            mStreams.push_back(pStream);
-            if (loop) {
-                mpLoop = pStream;
-            }
-        }
+        Play(spec, pData, static_cast<int>(size), loop, volume);
         SDL_free(pData);
+    }
+
+    void Play(const PortRemoteSound& rSound, bool loop, float volume) {
+        const SDL_AudioSpec spec = {SDL_AUDIO_F32, 1, PortRemoteSound::RATE};
+        Play(spec, rSound.samples.data(), static_cast<int>(rSound.samples.size() * sizeof(float)), loop, volume);
     }
 
     void StopLoop() {
@@ -516,10 +524,284 @@ public:
     }
 
 private:
+    void Play(const SDL_AudioSpec& rSpec, const void* pData, int size, bool loop, float volume) {
+        if (mDevice == 0) {
+            return;
+        }
+        std::erase_if(mStreams, [](SDL_AudioStream* pStream) {
+            const bool done = SDL_GetAudioStreamQueued(pStream) == 0 && SDL_GetAudioStreamAvailable(pStream) == 0;
+            if (done) {
+                SDL_DestroyAudioStream(pStream);
+            }
+            return done;
+        });
+        if (SDL_AudioStream* pStream = SDL_CreateAudioStream(&rSpec, nullptr)) {
+            SDL_SetAudioStreamGain(pStream, volume);
+            SDL_BindAudioStream(mDevice, pStream); // First, it sets the format to convert to
+            if (!SDL_PutAudioStreamData(pStream, pData, size) || !SDL_FlushAudioStream(pStream)) {
+                std::fprintf(stderr, "Pairing window: no sound, %s\n", SDL_GetError());
+            }
+            mStreams.push_back(pStream);
+            if (loop) {
+                mpLoop = pStream;
+            }
+        }
+    }
+
     SDL_AudioDeviceID mDevice = 0;
     std::vector<SDL_AudioStream*> mStreams;
     SDL_AudioStream* mpLoop = nullptr; // Only valid if it is in the list
 };
+
+/******************************************************************************
+ * For the pages after the pairing, in white on black
+ ******************************************************************************/
+const float EDGE = 40;
+const Color BLACK{255, 0, 0, 0};
+const Color GRAY{255, 165, 165, 165};
+
+std::wstring Widen(const std::string& rText) {
+    return std::wstring(rText.begin(), rText.end());
+}
+
+// The letters of the game are wide and hard to read when they are small, so this takes
+// the ones of Windows
+void DrawText(Graphics& g, const std::wstring& rText, float x, float y, float size, bool bold, Color color,
+              bool centered = false) {
+    const Gdiplus::FontFamily family(bold ? L"Segoe UI Semibold" : L"Segoe UI");
+    const Gdiplus::Font font(family.IsAvailable() ? &family : Gdiplus::FontFamily::GenericSansSerif(), size,
+                             Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::StringFormat format(Gdiplus::StringFormat::GenericTypographic());
+    format.SetAlignment(centered ? Gdiplus::StringAlignmentCenter : Gdiplus::StringAlignmentNear);
+    format.SetFormatFlags(format.GetFormatFlags() | Gdiplus::StringFormatFlagsNoWrap);
+    const SolidBrush brush(color);
+    g.DrawString(rText.c_str(), -1, &font, PointF(x, y), &format, &brush);
+}
+
+void DrawLine(Graphics& g, float y) {
+    const SolidBrush brush(Color(255, 58, 58, 58));
+    g.FillRectangle(&brush, RectF(EDGE, y, WIDTH - 2 * EDGE, 1));
+}
+
+/******************************************************************************
+ * The credits: everybody who worked on the decompilation and on this port, on one page
+ ******************************************************************************/
+const int CREDITS_TIME = 5000; // With both fades
+const int FADE_TIME = 800; // Also of the notices
+const int LEAVE_TIME = 500; // Until the pairing page is black
+const int GAP_TIME = 1000; // Black between two pages
+
+class PortCredits {
+public:
+    // Each line is a "[stage]" or "name | what they did | note on the page". False if there
+    // is nobody
+    bool Load(const std::wstring& rFolder) {
+        mStages.clear();
+        std::ifstream file((rFolder + L"credits.txt").c_str());
+        std::string line;
+        bool found = false;
+        while (std::getline(file, line)) {
+            line = Trim(line);
+            if (line.empty() || line[0] == '#' || line[0] == '-') {
+                continue;
+            }
+            if (line[0] == '[') {
+                mStages.push_back({line.substr(1, line.find(']') - 1), {}});
+            } else if (!mStages.empty()) {
+                const size_t first = line.find('|');
+                const size_t second = first == std::string::npos ? first : line.find('|', first + 1);
+                Person person;
+                person.name = Trim(line.substr(0, first));
+                person.note = second == std::string::npos ? "" : Trim(line.substr(second + 1));
+                if (person.name[0] == '*') {
+                    person.name.erase(0, 1); // A project, without a photo
+                } else {
+                    person.photo = LoadPhoto(rFolder + std::wstring(person.name.begin(), person.name.end()));
+                }
+                mStages.back().people.push_back(std::move(person));
+                found = true;
+            }
+        }
+        return found && mStages.size() == 5;
+    }
+
+    // White on black. One row for each stage, with its name on the left. All of them share a
+    // grid of ten columns, and the last two stages share a row
+    void Draw(Graphics& g) const {
+        g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+        g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAlias);
+
+        DrawText(g, L"This recompilation was possible thanks to", WIDTH / 2, 12, 40, false, WHITE, true);
+
+        // A longer list gets smaller, so that all of it stays on the page
+        const float start = 82;
+        const float height = GetHeight(mStages[0], 1, 1, POD_COLUMNS) + GetHeight(mStages[1], 0) +
+                             GetHeight(mStages[2], 0) + GetHeight(mStages[3], 0, 2);
+        const float scale = std::min(1.0f, (HEIGHT - 62 - start) / height);
+        const Gdiplus::GraphicsState state = g.Save();
+        g.TranslateTransform(WIDTH / 2 * (1 - scale), start * (1 - scale));
+        g.ScaleTransform(scale, scale);
+        float y = start;
+        const float next = DrawStage(g, mStages[0], 1, y, 1, POD_COLUMNS);
+        DrawPod(g, mStages[0].people, RectF(GRID + 8, (y + next - 212) / 2, 252, 212));
+        y = DrawStage(g, mStages[1], 0, next);
+        y = DrawStage(g, mStages[2], 0, y);
+        DrawPeople(g, mStages[4], 0, y + PAD, 8, 1);
+        DrawText(g, Widen(mStages[4].name), GRID + 6.9f * COLUMN, y + PAD + 11, 16, true, WHITE);
+        y = DrawStage(g, mStages[3], 0, y, 2);
+        DrawLine(g, y);
+        g.Restore(state);
+        y = start + height * scale;
+        DrawText(g, L"And everyone who shared their work with the community. Thank you!", WIDTH / 2, y + 15, 21, false,
+                 WHITE, true);
+    }
+
+    void Free() {
+        mStages.clear();
+    }
+
+private:
+    static constexpr float GRID = 198;
+    static constexpr int COLUMNS = 10;
+    static constexpr float COLUMN = (WIDTH - EDGE + 6 - GRID) / COLUMNS;
+    static constexpr float PAD = 14;
+    static constexpr float PHOTO = 44;
+    static constexpr float ROW = 86;
+    static constexpr int POD_COLUMNS = 3;
+    static constexpr int PHOTO_SIZE = 128;
+
+    struct Person {
+        std::string name;
+        std::string note;
+        std::unique_ptr<Bitmap> photo;
+    };
+    struct Stage {
+        std::string name;
+        std::vector<Person> people;
+    };
+
+    static std::string Trim(const std::string& rText) {
+        const size_t first = rText.find_first_not_of(" \t\r");
+        return first == std::string::npos ? "" : rText.substr(first, rText.find_last_not_of(" \t\r") - first + 1);
+    }
+
+    static void DrawPhoto(Graphics& g, const Person& rPerson, float x, float y, float size) {
+        const float radius = size / 2;
+        if (rPerson.photo != nullptr) {
+            g.DrawImage(rPerson.photo.get(), RectF(x, y, size, size));
+            DrawRing(g, x + radius, y + radius, radius, 1, Color(70, 255, 255, 255)); // Dark photos need an edge
+        } else {
+            // A project without a photo gets its first letter
+            FillCircle(g, x + radius, y + radius, radius, WHITE);
+            DrawText(g, Widen(rPerson.name.substr(0, 1)), x + radius, y + size * 0.13f, size * 0.55f, true, BLACK, true);
+        }
+    }
+
+    // The first person of all, large
+    static void DrawPod(Graphics& g, const std::vector<Person>& rPeople, RectF place) {
+        if (rPeople.empty()) {
+            return;
+        }
+        FillRound(g, place, 18, Color(255, 28, 28, 28));
+        const float x = place.X + place.Width / 2;
+        const float top = place.Y + 18;
+        DrawPhoto(g, rPeople[0], x - 52, top, 104);
+        DrawText(g, Widen(rPeople[0].name), x, top + 107, 32, true, WHITE, true);
+        DrawText(g, Widen(rPeople[0].note), x, top + 149, 15, false, GRAY, true);
+    }
+
+    // Each person takes "span" columns. The ones on the left can be taken
+    static void DrawPeople(Graphics& g, const Stage& rStage, size_t first, float y, int column, int span) {
+        const int perRow = (COLUMNS - column) / span;
+        for (size_t i = first; i < rStage.people.size(); i++) {
+            const Person& rPerson = rStage.people[i];
+            const int at = static_cast<int>(i - first);
+            const float x = GRID + (column + (at % perRow + 0.5f) * span) * COLUMN;
+            const float top = y + at / perRow * ROW;
+            DrawPhoto(g, rPerson, x - PHOTO / 2, top, PHOTO);
+            DrawText(g, Widen(rPerson.name), x, top + PHOTO + 4, 13.5f, false, WHITE, true);
+            DrawText(g, Widen(rPerson.note), x, top + PHOTO + 21, 11.5f, false, GRAY, true);
+        }
+    }
+
+    static float GetHeight(const Stage& rStage, size_t first, int span = 1, int column = 0) {
+        const int num = std::max(static_cast<int>(rStage.people.size()) - static_cast<int>(first), 1);
+        const int perRow = (COLUMNS - column) / span;
+        const bool hasNotes = std::any_of(rStage.people.begin(), rStage.people.end(),
+                                          [](const Person& rPerson) { return !rPerson.note.empty(); });
+        return 2 * PAD + (num - 1) / perRow * ROW + PHOTO + (hasNotes ? 36 : 22);
+    }
+
+    // Returns where the next one starts
+    static float DrawStage(Graphics& g, const Stage& rStage, size_t first, float y, int span = 1,
+                           int column = 0) {
+        DrawLine(g, y);
+        DrawText(g, Widen(rStage.name), EDGE, y + PAD + 11, 16, true, WHITE);
+        DrawPeople(g, rStage, first, y + PAD, column, span);
+        return y + GetHeight(rStage, first, span, column);
+    }
+
+    // A round copy, or nullptr
+    static std::unique_ptr<Bitmap> LoadPhoto(const std::wstring& rPath) {
+        for (const wchar_t* pKind : {L".png", L".jpg", L".gif"}) {
+            Bitmap file((rPath + pKind).c_str());
+            if (file.GetLastStatus() != Gdiplus::Ok || file.GetWidth() == 0) {
+                continue;
+            }
+            Bitmap square(PHOTO_SIZE, PHOTO_SIZE, PixelFormat32bppPARGB);
+            {
+                Graphics g(&square);
+                g.Clear(WHITE); // Behind photos with holes
+                g.DrawImage(&file, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
+            }
+            auto pRound = std::make_unique<Bitmap>(PHOTO_SIZE, PHOTO_SIZE, PixelFormat32bppPARGB);
+            Graphics g(pRound.get());
+            g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+            const Gdiplus::TextureBrush brush(&square);
+            g.FillEllipse(&brush, 0, 0, PHOTO_SIZE - 1, PHOTO_SIZE - 1);
+            return pRound;
+        }
+        return nullptr;
+    }
+
+    std::vector<Stage> mStages;
+};
+
+/******************************************************************************
+ * The notices: what the player has to know before the game starts. The reasons for each of
+ * them are in docs/findings.md
+ ******************************************************************************/
+const wchar_t* const NOTICES[] = {
+    L"This is an unofficial fan project. It is not made, sponsored or endorsed by Nintendo.",
+    L"It comes without game files. Play only with a disc image made from a disc that you own.",
+    L"This free software is provided \"as is\", without warranty of any kind.",
+};
+const int PULSE_TIME = 2400; // Slow, so that it does not flash
+
+// White on black
+void DrawNotices(Graphics& g) {
+    g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAlias);
+    DrawText(g, L"Before you play", WIDTH / 2, 150, 44, false, WHITE, true);
+    float y = 266;
+    for (const wchar_t* pLine : NOTICES) {
+        DrawText(g, pLine, WIDTH / 2, y, 23, false, Color(255, 222, 222, 222), true);
+        y += 38;
+    }
+    DrawText(g, L"Not affiliated with Nintendo. Wii and Wii Sports are trademarks of Nintendo.", WIDTH / 2, 660, 16,
+             false, Color(255, 150, 150, 150), true);
+}
+
+// "Press (A) to continue", with the button of the remote. The light is from 0 to 256
+void DrawPrompt(Graphics& g, int light, int time) {
+    const float wave = 0.5f + 0.5f * std::cos(time % PULSE_TIME * 6.2831853f / PULSE_TIME);
+    const Color color(static_cast<BYTE>(std::min(light, 255) * (0.35f + 0.65f * wave)), 255, 255, 255);
+    const float middle = 500;
+    g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAlias);
+    DrawText(g, L"Press", 501, middle - 19, 28, true, color);
+    DrawRing(g, 600, middle, 20, 2.5f, color);
+    DrawText(g, L"A", 600, middle - 17, 25, true, color, true);
+    DrawText(g, L"to continue", 635, middle - 19, 28, true, color);
+}
 
 /******************************************************************************
  * The window
@@ -529,21 +811,41 @@ const RectF START_BUTTON(972, 640, 260, 66);
 // Where 1, 2 and the red button are on the pictures
 const RectF FRONT(104, 112, 84, 287);
 const RectF BACK(700, 112, 84, 287);
+// The details of the back have their own places, on a remote that is 599 high
+const float DETAIL_SCALE = 0.434f;
+const PointF DETAIL_START(680.0f, 89.7f);
+const PointF RED_BUTTON(DETAIL_START.X + 178 * DETAIL_SCALE, DETAIL_START.Y + 584 * DETAIL_SCALE);
 
 const Color PLAYER_COLORS[PLAYER_MAX] = {Color(255, 30, 110, 220), Color(255, 220, 50, 50), Color(255, 30, 160, 70),
                                          Color(255, 220, 150, 0)};
 
+enum Page { PAGE_PAIRING, PAGE_CREDITS, PAGE_NOTICES };
+
+// Sounds of the game, chosen by the owner on 2026-12-27
+const char* const SOUND_ARCHIVE = "/Sound/RPSportsCommon/rp_Common_Sports.brsar";
+const char* const SOUND_OPEN = "RP_COMMON_SE_WIN_OPEN_01";
+const char* const SOUND_FOUND = "RP_COMMON_SE_MESS_OK_01_TVSP";
+const char* const SOUND_PAIRING = "RP_COMMON_SE_CON_Change_01";
+const char* const SOUND_BACK = "RP_COMMON_SE_KEY_BACK_01"; // A failed try, or a remote is gone
+const char* const SOUND_CONNECTED = "RP_COMMON_SE_MESS_OK_02_TVSP";
+const char* const SOUND_START = "RP_COMMON_SE_KEY_A_02";
+
 class Window {
 public:
-    int Run(bool hidden, bool barBelow) {
+    int Run(bool hidden, bool barBelow, bool pair) {
         Gdiplus::GdiplusStartupInput input;
         ULONG_PTR token;
         if (Gdiplus::GdiplusStartup(&token, &input, nullptr) != Gdiplus::Ok) {
             return 1;
         }
         mpSpeaker->Open(hidden);
-        const ULONGLONG openTime = GetTickCount64();
-        Load();
+        LoadSounds();
+        const ULONGLONG openTime = GetTime();
+        if (pair) {
+            Load();
+        } else {
+            mPage = PAGE_NOTICES;
+        }
 
         const HINSTANCE instance = GetModuleHandleW(nullptr);
         WNDCLASSEXW windowClass = {sizeof(windowClass)};
@@ -555,55 +857,67 @@ public:
 
         const DPI_AWARENESS_CONTEXT old =
             SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        const UINT dpi = GetDpiForSystem();
-        RECT rect = {0, 0, MulDiv(1280, dpi, 96), MulDiv(720, dpi, 96)};
-        RECT work;
-        SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
-        const float fit = std::min({1.0f, (work.right - work.left) * 0.92f / rect.right,
-                                    (work.bottom - work.top) * 0.88f / rect.bottom});
-        rect.right = static_cast<LONG>(rect.right * fit);
-        rect.bottom = static_cast<LONG>(rect.bottom * fit);
-        AdjustWindowRectExForDpi(&rect, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi);
-        const int width = rect.right - rect.left;
-        const int height = rect.bottom - rect.top;
-        mWindow = CreateWindowExW(0, L"PortRemoteWindow", L"Wii Sports Native - Controller pairing",
-                                  WS_OVERLAPPEDWINDOW, work.left + (work.right - work.left - width) / 2,
-                                  work.top + (work.bottom - work.top - height) / 2, width, height, nullptr, nullptr,
-                                  instance, this);
+        DWORD style;
+        const RECT place = GetPlace(&style);
+        mWindow = CreateWindowExW(0, L"PortRemoteWindow", GetTitle(), style, place.left, place.top,
+                                  place.right - place.left, place.bottom - place.top, nullptr, nullptr, instance, this);
         if (mWindow != nullptr) {
-            PortAuroraOpenRemotes(barBelow);
-            std::thread pairing([this] {
-                PortPairRemotes([this] { return mClosed.load(); },
-                                [this](PortPairStep step, unsigned long) {
-                                    mStep = step;
-                                    mStepTime = GetTickCount64();
-                                });
-            });
+            std::thread pairing;
+            if (pair) {
+                PortAuroraOpenRemotes(barBelow);
+                pairing = std::thread([this] {
+                    PortPairRemotes([this] { return mClosed.load() || mPage != PAGE_PAIRING || mLeaveTime != 0; },
+                                    [this](PortPairStep step, unsigned long) {
+                                        mStep = step;
+                                        mStepTime = GetTime();
+                                    });
+                });
+            }
             if (!hidden) {
                 ShowWindow(mWindow, SW_SHOWNORMAL);
                 SetForegroundWindow(mWindow);
             }
             LoadTimes();
             mMenuTime = openTime + WARM_UP_TIME;
-            mNextWait = GetTickCount64() + mWaitTime;
-            SetTimer(mWindow, 1, 30, nullptr);
+            mNextWait = GetTime() + mWaitTime;
+            // Only for the time while the player moves the window. Windows does not return then
+            SetTimer(mWindow, 1, 15, nullptr);
 
-            MSG message;
-            while (!mClosed && GetMessageW(&message, nullptr, 0, 0) > 0) {
-                TranslateMessage(&message);
-                DispatchMessageW(&message);
+            while (!mClosed) {
+                MSG message;
+                while (!mClosed && PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+                    TranslateMessage(&message);
+                    DispatchMessageW(&message);
+                }
+                if (mClosed) {
+                    break;
+                }
+                Update();
+                if (mClosed) {
+                    break;
+                }
+                if (IsIconic(mWindow)) {
+                    Sleep(30);
+                    continue;
+                }
+                const HDC dc = GetDC(mWindow);
+                Paint(dc);
+                ReleaseDC(mWindow, dc);
+                // One picture for each one of the screen, at even times
+                if (hidden || FAILED(DwmFlush())) {
+                    Sleep(15);
+                }
             }
             mClosed = true;
             for (int i = 0; i < PLAYER_MAX; i++) {
                 PortAuroraSetMotor(i, 0);
             }
             DestroyWindow(mWindow);
-            if (!mStart) {
-                PortRemoteEnd(); // Before the wait, so that the remotes turn off at once
+            if (pairing.joinable()) {
+                pairing.join(); // Up to 4 seconds, if it searches
             }
-            pairing.join(); // Up to 4 seconds, if it searches
             if (!mStart) {
-                PortPairDisconnect(); // One that was paired at the last moment
+                PortRemoteEnd(); // Never during the search
             }
         }
         if (mStart) {
@@ -620,6 +934,7 @@ public:
         mpSmall.reset();
         mpButton.reset();
         mpHand.reset();
+        mCredits.Free();
         mFont = Font();
         Gdiplus::GdiplusShutdown(token);
         return mWindow == nullptr || mStart;
@@ -636,6 +951,70 @@ private:
         mpHand = DecodePicture(FindInArchive(home, "defcursor_final64_a.tpl"));
         mpSmall = DecodePicture(FindInArchive(entry, "ist_rimoconMini_00.tpl"));
         mpButton = DecodePicture(FindInArchive(entry, "ist_button_00.tpl"));
+    }
+
+    void LoadSounds() {
+        if (!mpSpeaker->IsOpen()) {
+            return;
+        }
+        const Bytes archive = ReadDisc(SOUND_ARCHIVE);
+        for (const char* pName : {SOUND_OPEN, SOUND_FOUND, SOUND_PAIRING, SOUND_BACK, SOUND_CONNECTED, SOUND_START}) {
+            mSounds[pName] = PortRemoteSoundMake(archive, pName);
+            if (mSounds[pName].samples.empty()) {
+                std::fprintf(stderr, "Pairing window: the disc has no sound %s\n", pName);
+            }
+        }
+    }
+
+    // The same place as the window of the game, see PortAuroraStart
+    static RECT GetPlace(DWORD* pStyle) {
+        const PortWindowPlace wanted = PortWindowGetPlace();
+        struct Search {
+            POINT place;
+            HMONITOR found;
+        } search = {{wanted.screenX, wanted.screenY}, nullptr};
+        EnumDisplayMonitors(
+            nullptr, nullptr,
+            [](HMONITOR monitor, HDC, RECT* pRect, LPARAM param) -> BOOL {
+                Search& rSearch = *reinterpret_cast<Search*>(param);
+                if (pRect->left == rSearch.place.x && pRect->top == rSearch.place.y) {
+                    rSearch.found = monitor;
+                }
+                return TRUE;
+            },
+            reinterpret_cast<LPARAM>(&search));
+        if (search.found == nullptr) {
+            search.found = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
+        }
+        MONITORINFO info = {sizeof(info)};
+        GetMonitorInfoW(search.found, &info);
+        const RECT& rScreen = info.rcMonitor;
+        const RECT& rRoom = info.rcWork;
+
+        *pStyle = WS_POPUP;
+        if (wanted.type == PORT_AURORA_FULLSCREEN) {
+            return rScreen;
+        }
+        if (wanted.type == PORT_AURORA_BORDERLESS) {
+            const LONG left = rScreen.left + (rScreen.right - rScreen.left - wanted.width) / 2;
+            const LONG top = rScreen.top + (rScreen.bottom - rScreen.top - wanted.height) / 2;
+            return {left, top, left + wanted.width, top + wanted.height};
+        }
+        // The frame needs room too
+        *pStyle = WS_OVERLAPPEDWINDOW;
+        UINT dpi = 96, dpiY;
+        GetDpiForMonitor(search.found, MDT_EFFECTIVE_DPI, &dpi, &dpiY);
+        RECT frame = {};
+        AdjustWindowRectExForDpi(&frame, *pStyle, FALSE, 0, dpi);
+        const int roomX = rRoom.right - rRoom.left - (frame.right - frame.left);
+        const int roomY = rRoom.bottom - rRoom.top - (frame.bottom - frame.top);
+        const float scale = std::min({1.0f, static_cast<float>(roomX) / wanted.width,
+                                      static_cast<float>(roomY) / wanted.height});
+        const int width = static_cast<int>(wanted.width * scale);
+        const int height = static_cast<int>(wanted.height * scale);
+        const LONG left = rRoom.left + (roomX - width) / 2;
+        const LONG top = rRoom.top + (roomY - height) / 2;
+        return {left, top, left + width + frame.right - frame.left, top + height + frame.bottom - frame.top};
     }
 
     static std::wstring GetFolder() {
@@ -658,8 +1037,12 @@ private:
         mWaitTime = read(L"Waiting", WAIT_TIME);
     }
 
-    // Plays the first of these files that is there
-    void Play(std::initializer_list<const wchar_t*> names, bool loop = false, float volume = 1.0f) {
+    // Plays the first of these files that is there, or else the sound of the disc
+    void Play(std::initializer_list<const wchar_t*> names, const char* pSound = nullptr, bool loop = false,
+              float volume = 1.0f) {
+        if (!mpSpeaker->IsOpen()) {
+            return;
+        }
         const std::wstring folder = GetFolder();
         for (const wchar_t* pName : names) {
             for (const wchar_t* pPlace : {L"sounds\\", L""}) {
@@ -670,6 +1053,9 @@ private:
                 }
             }
         }
+        if (pSound != nullptr) {
+            mpSpeaker->Play(mSounds[pSound], loop, volume);
+        }
     }
 
     // Windows can connect a remote before it says that the pairing is done
@@ -677,20 +1063,15 @@ private:
         return mConnectTime > mPairTime;
     }
 
-    // The sounds are files of the player, next to the program. None are needed
+    // Files of the player next to the program take the place of the sounds of the disc
     void UpdateSound(bool connected, bool lost) {
-        const ULONGLONG now = GetTickCount64();
+        const ULONGLONG now = GetTime();
         const PortPairStep step = mStep;
         const bool newStep = mStepTime != mSoundStepTime;
         mSoundStepTime = mStepTime;
         if (newStep && step == PortPairStep::Found) {
             mPairTime = now;
         }
-        if (mMenuTime != 0 && now >= mMenuTime) {
-            mMenuTime = 0;
-            Play({L"Menu", L"remotes", L"strap_push_ab"});
-        }
-
         if (connected || lost) {
             mNextLoop = now + mLoopTime;
         }
@@ -703,18 +1084,18 @@ private:
         }
         if (connected) {
             if (GetNum() == PLAYER_MAX) {
-                Play({L"All connected", L"calibration_all_ok", L"Approved", L"calibration_ok"});
+                Play({L"All connected", L"calibration_all_ok", L"Approved", L"calibration_ok"}, SOUND_CONNECTED);
             } else {
-                Play({L"Approved", L"calibration_ok"});
+                Play({L"Approved", L"calibration_ok"}, SOUND_CONNECTED);
             }
         } else if (lost) {
-            Play({L"Back"});
+            Play({L"Back"}, SOUND_BACK);
         } else if (newStep && step == PortPairStep::Found && now - mFoundTime > 10000) { // Not for the second try
-            Play({L"Found", L"calibration_check_in"});
+            Play({L"Found", L"calibration_check_in"}, SOUND_FOUND);
             mFoundTime = now;
             mNextLoop = now + mLoopTime;
         } else if (newStep && step == PortPairStep::Again && !IsPairedConnected()) {
-            Play({L"Again"});
+            Play({L"Again"}, SOUND_BACK);
             mNextLoop = now + mLoopTime;
         } else if (step == PortPairStep::Found && !IsPairedConnected() && now >= mNextLoop) {
             // The second try soon after the first is still the same loop
@@ -722,7 +1103,8 @@ private:
                 mLoopStart = now;
             }
             mLoopTimeLast = now;
-            Play({L"Choose 4", L"calibration_checking_loop"}, true, now - mLoopStart >= LOOP_LOUD_TIME ? 0.5f : 1.0f);
+            Play({L"Choose 4", L"calibration_checking_loop"}, SOUND_PAIRING, true,
+                 now - mLoopStart >= LOOP_LOUD_TIME ? 0.5f : 1.0f);
             mNextLoop = now + mLoopTime;
         } else if (waiting && now >= mNextWait) {
             Play({L"Waiting"});
@@ -741,9 +1123,15 @@ private:
         }
 
         switch (message) {
+        case WM_ENTERSIZEMOVE:
+        case WM_EXITSIZEMOVE:
+            pThis->mMoving = message == WM_ENTERSIZEMOVE;
+            return 0;
         case WM_TIMER:
-            pThis->Update();
-            InvalidateRect(window, nullptr, FALSE);
+            if (pThis->mMoving) {
+                pThis->Update();
+                InvalidateRect(window, nullptr, FALSE);
+            }
             return 0;
         case WM_ERASEBKGND:
             return 1;
@@ -766,23 +1154,33 @@ private:
         case WM_MOUSELEAVE:
             pThis->mMouseInside = false;
             return 0;
+        case WM_LBUTTONDOWN:
+            pThis->Accept();
+            return 0;
         case WM_LBUTTONUP:
+            if (!pThis->IsPairing()) {
+                return 0;
+            }
             if (START_BUTTON.Contains(pThis->ToPlace(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)))) {
-                pThis->Close(true);
+                pThis->Start();
             } else {
                 pThis->Play({L"Select"});
             }
             return 0;
         case WM_KEYDOWN:
             if (wParam == VK_RETURN) {
-                pThis->Close(true);
+                pThis->Start();
+            } else if (wParam == VK_SPACE && (lParam & 1 << 30) == 0) { // Not one that is held
+                pThis->Accept();
             } else if (wParam == VK_ESCAPE) {
                 pThis->Close(false);
             }
             return 0;
         case WM_SETCURSOR:
-            if (LOWORD(lParam) == HTCLIENT && pThis->mpHand != nullptr) {
-                SetCursor(nullptr); // The hand of the game is there
+            if (LOWORD(lParam) == HTCLIENT) {
+                // The first page has the hand of the game
+                SetCursor(pThis->mPage != PAGE_NOTICES && pThis->mpHand != nullptr ? nullptr
+                                                                                  : LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)));
                 return TRUE;
             }
             break;
@@ -793,15 +1191,61 @@ private:
         return DefWindowProcW(window, message, wParam, lParam);
     }
 
+    const wchar_t* GetTitle() const {
+        return mPage == PAGE_PAIRING   ? L"Wii Sports Native - Controller pairing"
+               : mPage == PAGE_CREDITS ? L"Wii Sports Native - Credits"
+                                       : L"Wii Sports Native - Press A, Space or the left mouse button";
+    }
+
+    bool IsPairing() const {
+        return mPage == PAGE_PAIRING && mLeaveTime == 0;
+    }
+
+    void ShowPage(Page page) {
+        mPage = page;
+        mPageStart = 0; // Until it is drawn
+        mGap = GAP_TIME;
+        mAcceptTime = 0;
+        mMenuTime = page == PAGE_NOTICES ? GetTime() + GAP_TIME : 0; // The same sound as the first page
+        SetWindowTextW(mWindow, GetTitle());
+        FreeSurface();
+    }
+
+    // Shows the credits and the notices, and then the game starts. The search for new remotes
+    // ends here
+    void Start() {
+        if (mClosed || !IsPairing()) {
+            return;
+        }
+        Play({L"Load", L"calibration_all_ok"}, SOUND_START);
+        mpSpeaker->StopLoop();
+        mLeaveTime = GetTime();
+        for (int i = 0; i < PLAYER_MAX; i++) {
+            mRumbleEnd[i] = 0;
+        }
+    }
+
+    // A on the notices. Not before one can read them
+    void Accept() {
+        if (mClosed || mPage != PAGE_NOTICES || mAcceptTime != 0 || GetPageTime() < FADE_TIME) {
+            return;
+        }
+        Play({L"Load", L"calibration_all_ok"}, SOUND_START); // The same as "Start"
+        mAcceptTime = GetTime();
+    }
+
+    // How long the page is on the screen. Below 0 in the black gap before it
+    int GetPageTime() const {
+        return (mPageStart == 0 ? 0 : static_cast<int>(GetTime() - mPageStart)) - mGap;
+    }
+
     void Close(bool start) {
         if (mClosed) {
             return;
         }
         mStart = start;
         mClosed = true;
-        if (start) {
-            Play({L"Load", L"calibration_all_ok"});
-        } else {
+        if (!start) {
             Play({L"Select"});
         }
         ShowWindow(mWindow, SW_HIDE);
@@ -823,14 +1267,31 @@ private:
     }
 
     void Update() {
+        if (mMenuTime != 0 && GetTime() >= mMenuTime) {
+            mMenuTime = 0;
+            Play({L"Menu", L"remotes", L"strap_push_ab"}, SOUND_OPEN);
+        }
+        if (mPage == PAGE_PAIRING && mLeaveTime != 0 && GetTime() - mLeaveTime >= LEAVE_TIME) {
+            ShowPage(mCredits.Load(GetFolder() + L"credits\\") ? PAGE_CREDITS : PAGE_NOTICES);
+        }
+        if (mPage == PAGE_CREDITS && GetPageTime() >= CREDITS_TIME) {
+            ShowPage(PAGE_NOTICES);
+        }
+        if (mAcceptTime != 0 && GetTime() - mAcceptTime >= FADE_TIME / 2) {
+            Close(true);
+            return;
+        }
         PortRemoteAssign();
-        const ULONGLONG now = GetTickCount64();
+        const ULONGLONG now = GetTime();
         bool connected = false;
         bool lost = false;
+        // Aurora is not there to ask 200 times per second
+        mAsked = std::max(mAsked, now > 50 ? now - 50 : 0);
+        const int asks = std::max(static_cast<int>((now - mAsked) / 5), 1);
+        mAsked += asks * 5;
         for (int i = 0; i < PLAYER_MAX; i++) {
             const PortRemoteState old = mRemotes[i];
-            // Aurora is not there to ask 200 times per second
-            for (int j = 0; j < 6; j++) {
+            for (int j = 0; j < asks; j++) {
                 mRemotes[i] = PortRemoteGet(i);
             }
             const PortRemoteState& rNew = mRemotes[i];
@@ -848,15 +1309,45 @@ private:
             PortAuroraSetMotor(i, now < mRumbleEnd[i]);
 
             const unsigned int pressed = rNew.buttons & ~old.buttons;
+            if (!IsPairing()) {
+                if ((pressed & BUTTON_A) != 0 && old.connected) {
+                    Accept();
+                }
+                continue;
+            }
             if ((pressed & BUTTON_A) != 0 && rNew.pointer && START_BUTTON.Contains(GetHand(rNew))) {
-                Close(true);
+                Start();
                 return;
             }
             if (pressed != 0 && old.connected && now >= mReadyTime[i]) {
                 Play({L"Select"});
             }
         }
-        UpdateSound(connected, lost);
+        if (IsPairing()) {
+            UpdateSound(connected, lost);
+        }
+        if (mPage == PAGE_PAIRING) {
+            UpdatePulse(now);
+        }
+    }
+
+    // Only the remote that pairs now pulses. The pulse starts and ends at the size at rest
+    void UpdatePulse(ULONGLONG now) {
+        const float change = std::min<ULONGLONG>(now - mPulseTime, 100) / 350.0f;
+        mPulseTime = now;
+        const int pairing = GetPairingPlayer(now);
+        for (int i = 0; i < PLAYER_MAX; i++) {
+            if (i == pairing && mPulses[i].strength == 0) {
+                mPulses[i].start = now;
+            }
+            mPulses[i].strength = std::clamp(mPulses[i].strength + (i == pairing ? change : -change), 0.0f, 1.0f);
+        }
+    }
+
+    // From 0 to 1, about once per second
+    float GetPulse(int player, ULONGLONG now) const {
+        const Pulse& rPulse = mPulses[player];
+        return rPulse.strength * (0.5f - 0.5f * std::cos((now - rPulse.start) % 1100 * 6.2831853f / 1100));
     }
 
     static PointF GetHand(const PortRemoteState& rState) {
@@ -872,7 +1363,7 @@ private:
     int GetPairingPlayer(ULONGLONG now) const {
         const PortPairStep step = mStep;
         const ULONGLONG age = now - mStepTime;
-        const bool pairing = step == PortPairStep::Found || (step == PortPairStep::Again && age < 8000) ||
+        const bool pairing = step == PortPairStep::Found ||
                              ((step == PortPairStep::Once || step == PortPairStep::Forever) && age < 15000);
         if (!pairing || IsPairedConnected()) {
             return -1;
@@ -886,7 +1377,7 @@ private:
 
     // The newest thing that happened
     std::string GetStatus(Mood* pMood) const {
-        const ULONGLONG now = GetTickCount64();
+        const ULONGLONG now = GetTime();
         const PortPairStep step = mStep;
         const ULONGLONG stepAge = now - mStepTime;
         const bool recentConnect = mConnectTime != 0 && now - mConnectTime < 6000;
@@ -930,6 +1421,14 @@ private:
 
     // What never changes. It is drawn once for each size of the window
     void DrawStatic(Graphics& g) {
+        if (mPage == PAGE_CREDITS) {
+            mCredits.Draw(g);
+            return;
+        }
+        if (mPage == PAGE_NOTICES) {
+            DrawNotices(g);
+            return;
+        }
         // The blue room of the menus
         const Gdiplus::LinearGradientBrush blue(RectF(0, 80, WIDTH, 560), Color(255, 24, 118, 190),
                                                 Color(255, 150, 214, 246), 35.0f);
@@ -960,18 +1459,25 @@ private:
         DrawPanel(g, ways);
         const Gdiplus::Pen split(Color(255, 44, 62, 78), 4);
         g.DrawLine(&split, 640.0f, 100.0f, 640.0f, 412.0f);
+        for (const RectF& rPlace : {FRONT, BACK}) {
+            for (int i = 0; i < 5; i++) { // A soft shadow
+                RectF shadow(rPlace.X + 9, rPlace.Y + 21, 64, 260);
+                shadow.Inflate(5.0f - i * 2, 5.0f - i * 2);
+                FillRound(g, shadow, 13.0f - i, Color(22, 0, 12, 28));
+            }
+        }
         DrawPicture(g, mpBack.get(), FRONT, WHITE);
         DrawPicture(g, mpButtons.get(), FRONT, WHITE);
         DrawPicture(g, mpBack.get(), BACK, WHITE);
-        DrawBattery(g);
+        DrawBackDetails(g);
 
         const Color soft(255, 196, 224, 240);
-        mFont.Draw(g, 252, 131, 30, WHITE, "Hold 1 and 2");
-        DrawTag(g, 252, 178, Color(255, 28, 150, 190), "One time");
-        mFont.Draw(g, 252, 236, 22, soft, "Hold both buttons until the\nstatus says connected.\n\nThe remote forgets this PC\nwhen it turns off.");
-        mFont.Draw(g, 848, 131, 30, WHITE, "Press the red button");
-        DrawTag(g, 848, 178, Color(255, 206, 44, 44), "Permanent");
-        mFont.Draw(g, 848, 236, 22, soft, "It is under the battery cover\non the back.\n\nAny button connects it later.\nIt forgets your Wii.");
+        mFont.Draw(g, 252, 142, 30, WHITE, "Hold 1 and 2");
+        DrawTag(g, 252, 189, Color(255, 28, 150, 190), "One time");
+        mFont.Draw(g, 252, 247, 22, soft, "Hold both buttons until the\nstatus says connected.\n\nThe remote forgets this PC\nwhen it turns off.");
+        mFont.Draw(g, 848, 142, 30, WHITE, "Press the red button");
+        DrawTag(g, 848, 189, Color(255, 206, 44, 44), "Permanent");
+        mFont.Draw(g, 848, 247, 22, soft, "It is under the battery cover\non the back.\n\nAny button connects it later.\nIt forgets your Wii.");
 
         DrawPanel(g, RectF(48, 426, 1184, 54));
         DrawPanel(g, RectF(48, 492, 1184, 126));
@@ -983,22 +1489,83 @@ private:
         mFont.Draw(g, x + 18, y + 6, 22, WHITE, pText);
     }
 
-    // The open battery case, on the plain back of a remote
-    static void DrawBattery(Graphics& g) {
-        const float x = BACK.X + BACK.Width / 2;
-        FillRound(g, RectF(x - 28, BACK.Y + 118, 56, 140), 7, Color(255, 120, 126, 132));
-        FillRound(g, RectF(x - 25, BACK.Y + 121, 50, 134), 5, Color(255, 176, 182, 188));
-        for (int i = 0; i < 2; i++) {
-            const RectF cell(x - 22 + i * 23, BACK.Y + 126, 21, 100);
-            const Gdiplus::LinearGradientBrush metal(RectF(cell.X - 1, cell.Y, cell.Width + 2, cell.Height),
-                                                     Color(255, 236, 240, 244), Color(255, 128, 136, 146),
-                                                     Gdiplus::LinearGradientModeHorizontal);
-            g.FillRectangle(&metal, cell);
-            const SolidBrush band(Color(255, 60, 118, 176));
-            g.FillRectangle(&band, RectF(cell.X, cell.Y + 24, cell.Width, 58));
+    static void FillShade(Graphics& g, RectF r, float radius, Color top, Color bottom) {
+        GraphicsPath path;
+        AddRound(path, r, radius);
+        const Gdiplus::LinearGradientBrush brush(RectF(r.X, r.Y - 1, r.Width, r.Height + 2), top, bottom,
+                                                 Gdiplus::LinearGradientModeVertical);
+        g.FillPath(&brush, &path);
+    }
+
+    static void DrawScrew(Graphics& g, float x, float y) {
+        FillCircle(g, x, y, 10, Color(255, 150, 156, 164));
+        FillCircle(g, x, y, 7.5f, Color(255, 214, 218, 222));
+        const Gdiplus::Pen pen(Color(255, 104, 110, 118), 2.5f);
+        g.DrawLine(&pen, x - 4.5f, y, x + 4.5f, y);
+        g.DrawLine(&pen, x, y - 4.5f, x, y + 4.5f);
+    }
+
+    // The spring that holds a battery
+    static void DrawSpring(Graphics& g, RectF r) {
+        PointF points[6];
+        for (int i = 0; i < 6; i++) {
+            points[i] = PointF(r.X + r.Width * i / 5, i % 2 == 0 ? r.Y : r.GetBottom());
         }
-        FillCircle(g, x, BACK.Y + 241, 7.5f, Color(255, 120, 20, 20));
-        FillCircle(g, x, BACK.Y + 241, 6, Color(255, 226, 34, 34));
+        Gdiplus::Pen dark(Color(255, 112, 118, 126), 6);
+        Gdiplus::Pen light(Color(255, 222, 226, 230), 2.5f);
+        dark.SetLineJoin(Gdiplus::LineJoinRound);
+        light.SetLineJoin(Gdiplus::LineJoinRound);
+        g.DrawLines(&dark, points, 6);
+        g.DrawLines(&light, points, 6);
+    }
+
+    // The B button, and the back without its cover and batteries, on the plain back of a remote
+    static void DrawBackDetails(Graphics& g) {
+        const Gdiplus::GraphicsState state = g.Save();
+        g.TranslateTransform(DETAIL_START.X, DETAIL_START.Y);
+        g.ScaleTransform(DETAIL_SCALE, DETAIL_SCALE);
+        const Color edge(255, 158, 165, 174);
+
+        // The B button
+        FillRound(g, RectF(110, 176, 61, 84), 11, Color(255, 176, 182, 190));
+        FillShade(g, RectF(113, 179, 55, 78), 9, Color(255, 226, 230, 234), WHITE);
+        FillShade(g, RectF(116, 228, 49, 26), 8, WHITE, Color(255, 214, 219, 224));
+
+        // Inside
+        FillRound(g, RectF(74, 303, 133, 366), 13, edge);
+        FillShade(g, RectF(77, 306, 127, 360), 11, Color(255, 246, 248, 249), Color(255, 226, 230, 233));
+
+        // The place of the batteries
+        FillRound(g, RectF(83, 316, 115, 234), 7, Color(255, 140, 148, 158));
+        FillShade(g, RectF(86, 321, 109, 226), 5, Color(255, 188, 195, 203), Color(255, 224, 229, 233));
+        const SolidBrush metal(Color(255, 128, 135, 144));
+        const SolidBrush shine(Color(255, 226, 230, 234));
+        g.FillRectangle(&metal, RectF(88, 322, 46, 14));
+        g.FillRectangle(&shine, RectF(91, 325, 40, 4));
+        DrawSpring(g, RectF(161, 325, 29, 15));
+        FillRound(g, RectF(127, 341, 27, 26), 3, Color(255, 44, 104, 84)); // The circuit board
+        FillRound(g, RectF(135, 337, 11, 17), 2, Color(255, 196, 203, 210));
+        FillRound(g, RectF(131, 378, 19, 44), 5, edge);
+        FillShade(g, RectF(133, 378, 15, 41), 4, WHITE, Color(255, 232, 236, 239));
+        DrawScrew(g, 99, 407);
+        DrawScrew(g, 182, 407);
+        for (const float x : {99.0f, 182.0f}) {
+            FillCircle(g, x, 434, 5, Color(255, 92, 98, 106));
+        }
+        DrawSpring(g, RectF(92, 526, 32, 15));
+        g.FillRectangle(&metal, RectF(147, 531, 46, 14));
+        g.FillRectangle(&shine, RectF(150, 534, 40, 4));
+
+        // Below them: the red button and the plug
+        FillCircle(g, 178, 584, 17, Color(255, 128, 134, 142));
+        FillCircle(g, 178, 584, 14, Color(255, 120, 14, 18));
+        FillCircle(g, 178, 583, 12, Color(255, 226, 30, 34));
+        FillCircle(g, 174, 578, 4, Color(150, 255, 190, 190));
+        FillRound(g, RectF(110, 630, 61, 24), 4, Color(255, 112, 118, 126));
+        FillRound(g, RectF(118, 636, 45, 10), 2, Color(255, 214, 219, 224));
+        DrawScrew(g, 93, 643);
+        DrawScrew(g, 188, 643);
+        g.Restore(state);
     }
 
     void DrawStartButton(Graphics& g, bool hover) const {
@@ -1019,7 +1586,27 @@ private:
                    Color(255, 20, 40, 52), pText, true);
     }
 
-    void DrawRemote(Graphics& g, int player, bool pairing, ULONGLONG now) const {
+    bool IsMoving(int player, ULONGLONG now) const {
+        return now < mRumbleEnd[player] || mPulses[player].strength > 0;
+    }
+
+    void DrawRemotePicture(Graphics& g, int player, ULONGLONG now) const {
+        // It shakes with the real one
+        const float shake = now < mRumbleEnd[player] ? 3 * std::sin(now % 1000000 * 0.09f) : 0.0f;
+        RectF r(48 + player * 296.0f + 40 + shake, 500, 38, 109);
+        if (mRemotes[player].connected) {
+            DrawPicture(g, mpSmall.get(), r, WHITE);
+            return;
+        }
+        // The one that pairs grows and lights up
+        const float pulse = GetPulse(player, now);
+        const auto mix = [&](int from) { return static_cast<BYTE>(from + (255 - from) * pulse); };
+        r.Inflate(1.6f * pulse, 4.5f * pulse);
+        DrawPicture(g, mpSmall.get(), r, Color(mix(165), mix(172), mix(186), mix(198)));
+    }
+
+    // Without its picture, if that moves
+    void DrawRemote(Graphics& g, int player, ULONGLONG now) const {
         const PortRemoteState& rState = mRemotes[player];
         const float x = 48 + player * 296.0f;
         if (player > 0) {
@@ -1027,25 +1614,17 @@ private:
             g.DrawLine(&pen, x, 508.0f, x, 602.0f);
         }
 
-        // It shakes with the real one
-        const float shake = now < mRumbleEnd[player] ? 3 * std::sin(now * 0.09f) : 0.0f;
-        RectF r(x + 40 + shake, 500, 38, 109);
-        Tint tint(rState.connected ? WHITE : Color(110, 150, 160, 170));
         if (rState.connected) {
             FillRound(g, RectF(x + 28, 497, 62, 116), 16, Color(70, 150, 240, 255));
-        } else if (pairing) {
-            // Grows and lights up, about once per second
-            const float beat = 0.5f - 0.5f * std::cos(now * 0.0063f);
-            FillRound(g, RectF(x + 28, 497, 62, 116), 16, Color(static_cast<BYTE>(20 + 110 * beat), 255, 214, 90));
-            r.Inflate(-2.5f + 2.5f * beat, -7.0f + 7.0f * beat);
-            tint.Set(Color(static_cast<BYTE>(120 + 135 * beat), 255, 255, 255));
         }
-        DrawPicture(g, mpSmall.get(), r, tint);
+        if (!IsMoving(player, now)) {
+            DrawRemotePicture(g, player, now);
+        }
 
         const std::string name = "Player " + std::to_string(player + 1);
-        mFont.Draw(g, x + 112, 512, 27, rState.connected ? WHITE : Color(255, 130, 160, 180), name.c_str());
-        FillCircle(g, x + 120, 566, 6, rState.connected ? Color(255, 110, 230, 120) : Color(255, 84, 108, 126));
-        mFont.Draw(g, x + 134, 557, 18, rState.connected ? Color(255, 170, 240, 180) : Color(255, 130, 160, 180),
+        mFont.Draw(g, x + 112, 512, 27, rState.connected ? WHITE : Color(255, 186, 210, 226), name.c_str());
+        FillCircle(g, x + 120, 566, 6, rState.connected ? Color(255, 110, 230, 120) : Color(255, 120, 148, 168));
+        mFont.Draw(g, x + 134, 557, 18, rState.connected ? Color(255, 170, 240, 180) : Color(255, 168, 196, 214),
                    rState.connected ? "Connected" : "Not connected");
         if (rState.connected) {
             // Four bars, as on the HOME Menu
@@ -1069,50 +1648,89 @@ private:
         DrawPicture(g, mpHand.get(), RectF(place.X - 17, place.Y - 5, 58, 58), Tint(WHITE, color));
     }
 
-    void DrawMoving(Graphics& g) const {
-        const ULONGLONG now = GetTickCount64();
-        const float beat = 0.5f + 0.5f * std::sin(now * 0.005f);
+    bool IsStartHover() const {
+        return (mMouseInside && START_BUTTON.Contains(mMouse)) ||
+               std::any_of(mRemotes.begin(), mRemotes.end(), [](const PortRemoteState& rState) {
+                   return rState.pointer && START_BUTTON.Contains(GetHand(rState));
+               });
+    }
 
-        // 1 and 2, and the red button
+    static Color GetMoodColor(Mood mood) {
+        const Color colors[] = {Color(255, 150, 200, 230), Color(255, 255, 214, 90), Color(255, 110, 230, 120),
+                                Color(255, 255, 120, 100)};
+        return colors[mood];
+    }
+
+    // Everything that DrawStill shows. It is drawn again when this changes
+    std::string GetStillState(ULONGLONG now) const {
+        Mood mood;
+        std::string state = GetStatus(&mood);
+        state += static_cast<char>(mood);
+        state += static_cast<char>(IsStartHover());
+        for (int i = 0; i < PLAYER_MAX; i++) {
+            const PortRemoteState& rState = mRemotes[i];
+            state += static_cast<char>(rState.connected | (rState.buttons != 0) << 1 | IsMoving(i, now) << 2);
+            state += static_cast<char>(rState.battery);
+        }
+        return state;
+    }
+
+    // What changes only now and then. The letters take too long for every picture
+    void DrawStill(Graphics& g, ULONGLONG now) const {
+        Mood mood;
+        const std::string status = GetStatus(&mood);
+        if (!IsBusy(mood)) {
+            FillCircle(g, 84, 453, 10, GetMoodColor(mood));
+        }
+        mFont.Draw(g, 114, 440, 25, mood == MOOD_WAIT ? WHITE : GetMoodColor(mood), status.c_str());
+        for (int i = 0; i < PLAYER_MAX; i++) {
+            DrawRemote(g, i, now);
+        }
+        DrawStartButton(g, IsStartHover());
+    }
+
+    static bool IsBusy(Mood mood) {
+        return mood == MOOD_WAIT || mood == MOOD_WORK;
+    }
+
+    void DrawMoving(Graphics& g, ULONGLONG now) const {
+        // 1 and 2, and the red button. They pulse with the remote that pairs
+        float pulse = 0;
+        for (int i = 0; i < PLAYER_MAX; i++) {
+            pulse = std::max(pulse, GetPulse(i, now));
+        }
         const float scale = FRONT.Width / 96.0f;
         for (const float y : {236.5f, 263.0f}) {
             const float cx = FRONT.X + 46.5f * scale;
             const float cy = FRONT.Y + y * scale;
-            FillCircle(g, cx, cy, 11, Color(static_cast<BYTE>(70 + 110 * beat), 60, 200, 240));
-            DrawRing(g, cx, cy, 11 + 2 * beat, 3, Color(255, 0, 150, 210));
+            FillCircle(g, cx, cy, 8.5f, Color(static_cast<BYTE>(40 + 60 * pulse), 60, 200, 240));
+            DrawRing(g, cx, cy, 8.8f + 1.4f * pulse, 2.5f, Color(255, 0, 150, 210)); // They do not touch
         }
-        const float rx = BACK.X + BACK.Width / 2;
-        DrawRing(g, rx, BACK.Y + 241, 12 + 5 * beat, 3.5f, Color(static_cast<BYTE>(255 - 120 * beat), 255, 40, 40));
+        DrawRing(g, RED_BUTTON.X, RED_BUTTON.Y, 12 + 5 * pulse, 3.5f,
+                 Color(static_cast<BYTE>(255 - 120 * pulse), 255, 40, 40));
 
-        // The status
+        // The dots before the status go around while it works
         Mood mood;
-        const std::string status = GetStatus(&mood);
-        const Color colors[] = {Color(255, 150, 200, 230), Color(255, 255, 214, 90), Color(255, 110, 230, 120),
-                                Color(255, 255, 120, 100)};
-        if (mood == MOOD_WAIT || mood == MOOD_WORK) {
+        GetStatus(&mood);
+        if (IsBusy(mood)) {
+            const Color color = GetMoodColor(mood);
+            const float turn = now % 800 / 100.0f;
             for (int i = 0; i < 8; i++) {
                 const float angle = i * 0.7854f;
-                const int age = static_cast<int>(8 + now / 100 % 8 - i) % 8;
+                const float age = std::fmod(8 + turn - i, 8.0f);
+                // The next dot lights up softly
+                const float light = age > 7 ? (age - 7) * 255 : 255 - age * 32;
                 FillCircle(g, 84 + 11 * std::sin(angle), 453 - 11 * std::cos(angle), 3,
-                           Color(static_cast<BYTE>(255 - age * 28), colors[mood].GetR(), colors[mood].GetG(),
-                                 colors[mood].GetB()));
+                           Color(static_cast<BYTE>(std::clamp(light, 30.0f, 255.0f)), color.GetR(), color.GetG(),
+                                 color.GetB()));
             }
-        } else {
-            FillCircle(g, 84, 453, 10, colors[mood]);
         }
-        mFont.Draw(g, 114, 440, 25, mood == MOOD_WAIT ? WHITE : colors[mood], status.c_str());
 
-        const int pairing = GetPairingPlayer(now);
         for (int i = 0; i < PLAYER_MAX; i++) {
-            DrawRemote(g, i, i == pairing, now);
+            if (IsMoving(i, now)) {
+                DrawRemotePicture(g, i, now);
+            }
         }
-
-        bool hover = mMouseInside && START_BUTTON.Contains(mMouse);
-        for (const PortRemoteState& rState : mRemotes) {
-            hover = hover || (rState.pointer && START_BUTTON.Contains(GetHand(rState)));
-        }
-        DrawStartButton(g, hover);
-
         for (int i = PLAYER_MAX - 1; i >= 0; i--) {
             if (mRemotes[i].pointer) {
                 DrawHand(g, GetHand(mRemotes[i]), PLAYER_COLORS[i]);
@@ -1121,6 +1739,24 @@ private:
         if (mMouseInside) {
             DrawHand(g, mMouse, Color(255, 40, 60, 80));
         }
+    }
+
+    // How much of the page is there: 0 is nothing, 256 is all of it
+    int GetLight() const {
+        if (IsPairing()) {
+            return 256;
+        }
+        const int time = GetPageTime();
+        float part = static_cast<float>(time) / FADE_TIME;
+        if (mPage == PAGE_PAIRING) {
+            part = 1 - static_cast<float>(GetTime() - mLeaveTime) / (LEAVE_TIME - 50);
+        } else if (mPage == PAGE_CREDITS) {
+            part = std::min(part, static_cast<float>(CREDITS_TIME - 50 - time) / FADE_TIME);
+        } else if (mAcceptTime != 0) {
+            part = 1 - static_cast<float>(GetTime() - mAcceptTime) / (FADE_TIME / 2 - 50);
+        }
+        part = std::clamp(part, 0.0f, 1.0f);
+        return static_cast<int>(256 * part * part * (3 - 2 * part)); // Starts and ends softly
     }
 
     void FreeSurface() {
@@ -1161,31 +1797,84 @@ private:
             mStatic.resize(size_t(width) * height * 4);
             Bitmap picture(width, height, width * 4, PixelFormat32bppPARGB, mStatic.data());
             Graphics g(&picture);
-            g.Clear(WHITE);
+            g.Clear(mPage == PAGE_PAIRING ? WHITE : BLACK);
             prepare(g);
             DrawStatic(g);
+            mStillState.clear();
         }
 
         GdiFlush();
-        std::memcpy(mpPixels, mStatic.data(), mStatic.size());
-        {
+        const ULONGLONG now = GetTime();
+        const int light = GetLight();
+        const bool pairing = mPage == PAGE_PAIRING;
+        if (pairing) {
+            std::string state = GetStillState(now);
+            if (state != mStillState) {
+                mStill = mStatic;
+                Bitmap picture(width, height, width * 4, PixelFormat32bppPARGB, mStill.data());
+                Graphics g(&picture);
+                prepare(g);
+                DrawStill(g, now);
+                mStillState = std::move(state);
+            }
+        }
+        const BYTE* pPage = pairing ? mStill.data() : mStatic.data();
+        // Between black and the page
+        const auto darken = [&](const BYTE* pFrom) {
+            BYTE* pTo = static_cast<BYTE*>(mpPixels);
+            for (size_t i = 0; i < mStatic.size(); i++) {
+                pTo[i] = static_cast<BYTE>(pFrom[i] * light / 256);
+            }
+        };
+        if (light == 256 || pairing) {
+            std::memcpy(mpPixels, pPage, mStatic.size());
+        } else {
+            darken(pPage);
+        }
+        if (mPage != PAGE_CREDITS) {
             Bitmap picture(width, height, width * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(mpPixels));
             Graphics g(&picture);
             prepare(g);
-            DrawMoving(g);
+            if (mPage == PAGE_NOTICES) {
+                DrawPrompt(g, light, std::max(GetPageTime(), 0));
+            } else {
+                DrawMoving(g, now);
+            }
+        }
+        if (pairing && light != 256) {
+            darken(static_cast<const BYTE*>(mpPixels));
         }
         const HDC memory = CreateCompatibleDC(dc);
         const HGDIOBJ old = SelectObject(memory, mSurface);
         BitBlt(dc, 0, 0, width, height, memory, 0, 0, SRCCOPY);
         SelectObject(memory, old);
         DeleteDC(memory);
+        if (mPageStart == 0) {
+            mPageStart = GetTime(); // Without the time to draw it
+        }
     }
 
     HWND mWindow = nullptr;
     std::atomic<bool> mClosed = false;
     bool mStart = false;
+    PortCredits mCredits;
+    std::atomic<Page> mPage = PAGE_PAIRING;
+    ULONGLONG mPageStart = 0;  // When the page was on the screen first, or 0
+    ULONGLONG mAcceptTime = 0; // When the player pressed A on the notices, or 0
+    std::atomic<ULONGLONG> mLeaveTime = 0; // When the player pressed "Start game", or 0
+    int mGap = 0;                          // Black before the page
+    bool mMoving = false;                  // The player moves the window
+    ULONGLONG mAsked = 0;
+    std::map<std::string, PortRemoteSound> mSounds;
+
+    struct Pulse {
+        ULONGLONG start = 0;
+        float strength = 0; // From 0 to 1
+    };
+    std::array<Pulse, PLAYER_MAX> mPulses;
+    ULONGLONG mPulseTime = 0;
     std::shared_ptr<Speaker> mpSpeaker = std::make_shared<Speaker>();
-    ULONGLONG mMenuTime = 0; // Of the first sound, until it played
+    ULONGLONG mMenuTime = 0; // Of the sound of a new page, until it played
     ULONGLONG mSoundStepTime = 0;
     ULONGLONG mNextLoop = 0;
     ULONGLONG mNextWait = 0;
@@ -1214,6 +1903,8 @@ private:
     int mWidth = 0;
     int mHeight = 0;
     std::vector<BYTE> mStatic;   // What never changes
+    std::vector<BYTE> mStill;    // The same with what changes now and then
+    std::string mStillState;
     HBITMAP mSurface = nullptr;  // The whole picture
     void* mpPixels = nullptr;
     std::unique_ptr<Bitmap> mpBack;
@@ -1227,9 +1918,9 @@ private:
 
 extern "C" {
 
-int PortAuroraRemoteWindow(int hidden, int barBelow) {
+int PortAuroraRemoteWindow(int hidden, int barBelow, int pair) {
     Window window;
-    return window.Run(hidden != 0, barBelow != 0);
+    return window.Run(hidden != 0, barBelow != 0, pair != 0);
 }
 
 } // extern "C"

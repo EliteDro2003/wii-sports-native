@@ -64,7 +64,75 @@ bool IsDisc(const wchar_t* pPath) {
            std::memcmp(head + 0x18, "\x5D\x1C\x9E\xA3", 4) == 0;
 }
 
+struct ScreenSearch {
+    int x;
+    int y;
+    HMONITOR found;
+};
+
+BOOL CALLBACK OnScreen(HMONITOR screen, HDC, RECT* pRect, LPARAM param) {
+    ScreenSearch& rSearch = *reinterpret_cast<ScreenSearch*>(param);
+    if (pRect->left == rSearch.x && pRect->top == rSearch.y) {
+        rSearch.found = screen;
+    }
+    return TRUE;
+}
+
+const wchar_t* const TERMINAL_TITLE = L"Wii Sports Native - Messages";
+
+// Windows Terminal shows it in a window of its own, if it is the standard terminal
+HWND FindTerminal() {
+    return FindWindowW(L"CASCADIA_HOSTING_WINDOW_CLASS", TERMINAL_TITLE);
+}
+
+// Puts the terminal on the screen of the game. Windows can show it a little later
+DWORD WINAPI MoveTerminal(void* pOld) {
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    PortSettings settings;
+    PortSettingsLoad(settings);
+    long room[4];
+    PortSettingsGetRoom(settings, room);
+    for (int i = 0; i < 40; i++) {
+        HWND window = GetConsoleWindow();
+        RECT rect;
+        // Otherwise this one is only a stand-in without a size
+        if (window == NULL || !GetWindowRect(window, &rect) ||
+            rect.right <= rect.left) {
+            window = FindTerminal();
+        }
+        // Not the one of another game that runs
+        if (window != NULL && window != pOld && IsWindowVisible(window)) {
+            SetWindowPos(window, NULL, room[0] + 24, room[1] + 24, 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                             SWP_ASYNCWINDOWPOS);
+            break;
+        }
+        Sleep(50);
+    }
+    return 0;
+}
+
 } // namespace
+
+void PortSettingsGetRoom(const PortSettings& rSettings, long (&rRoom)[4]) {
+    ScreenSearch search = {rSettings.screenX, rSettings.screenY, NULL};
+    // The settings have the real places, also of screens with another scale
+    const DPI_AWARENESS_CONTEXT old = SetThreadDpiAwarenessContext(
+        DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    EnumDisplayMonitors(NULL, NULL, OnScreen,
+                        reinterpret_cast<LPARAM>(&search));
+    SetThreadDpiAwarenessContext(old);
+    if (search.found == NULL) {
+        const POINT main = {0, 0};
+        search.found = MonitorFromPoint(main, MONITOR_DEFAULTTOPRIMARY);
+    }
+    MONITORINFO info = {sizeof(info)};
+    GetMonitorInfoW(search.found, &info);
+    rRoom[0] = info.rcWork.left;
+    rRoom[1] = info.rcWork.top;
+    rRoom[2] = info.rcWork.right;
+    rRoom[3] = info.rcWork.bottom;
+}
 
 void PortSettingsLoad(PortSettings& rSettings) {
     rSettings.found = false;
@@ -187,10 +255,15 @@ void PortSettingsTerminal(bool on) {
         return;
     }
     FreeConsole();
+    const HWND old = FindTerminal();
     if (!AllocConsole()) {
         return;
     }
-    SetConsoleTitleW(L"Wii Sports Native - Messages");
+    SetConsoleTitleW(TERMINAL_TITLE);
+    const HANDLE mover = CreateThread(NULL, 0, MoveTerminal, old, 0, NULL);
+    if (mover != NULL) {
+        CloseHandle(mover);
+    }
     std::freopen("CONOUT$", "w", stdout);
     std::freopen("CONOUT$", "w", stderr);
     std::setvbuf(stderr, NULL, _IONBF, 0);

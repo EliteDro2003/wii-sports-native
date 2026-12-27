@@ -1,0 +1,62 @@
+# Who made this possible. The program shows all of them on one page before the game starts, see
+# PortCredits in src/port_aurora/PortRemoteWindow.cpp. The page has places for these five stages.
+# A line with [ ] starts a stage. The others are:
+#   GitHub name | what they did, not on the page | note on the page, only for some
+# Everybody is there once, in their main stage. The note names other stages. kiwi515 stays first.
+# A project with a * is not a GitHub account, so it has no photo.
+# Letters are ASCII. tools/credits_update.py updates names and photos and adds new people. To keep
+# somebody out, replace the line with "-name" and delete the photo.
+
+[Decompilation]
+kiwi515 | project lead of ogws, and by far its largest contributor | Lead of the decompilation
+GibHaltmannKill | effects, utility
+vabold | RPSystem, audio
+Tanline666 | RPGraphics, Rev 0
+snailspeed3 | ARC, co-author
+Alex9303 | Bowling, NWC24; fork: Bowling; reference or tool: Forecast Channel | also fork, reference
+elijah-thomas774 | co-author
+muff1n1634 | co-author
+robojumper | co-author
+encounter | build system; reference or tool: decomp-toolkit, objdiff; native port: lead of Aurora | also tools, Aurora
+akiramusic000 | NET, AXFX; fork: own work; reference or tool: Rhae (Wii Play) | also fork, reference
+jpeisach | RPSystem, RPSports; fork: own work | also fork
+plyd823 | EGG math
+roeming | co-author
+ThePlayerRolo | RPGraphics
+mkwcat | co-author
+koopthekoopa | co-author
+cyndifusic | co-author
+CelestialAmber | co-author
+Bsquo | co-author
+
+[Forks and proposals]
+DeathKhan | Bowling, RPSystem
+codewriter3000 | effects
+drindi72-create | Tennis
+fh1599 | Bowling
+ElectronicsArchiver | README
+KooShnoo | clangd support
+charlieduzstuf | Wii-Sported
+nx-mod | ogws-nx
+devxramitha-netizen | build checks
+
+[References]
+GuestDreemurr | Forecast Channel
+ridvansan | Forecast Channel
+abnormalhare | Forecast Channel
+JackPriceBurns | Forecast Channel
+Nikman800 | Wii Play
+diaz-esparza | Rhae (Wii Play)
+revvmp | Pokemon Rumble
+Bratah123 | Pokemon Rumble
+Hottuck71 | SportsRecomp
+dolphin-emu | graphics chip
+
+[Native port]
+EliteDro2003 | fork: finished the decompilation; direction and testing | direction, testing, decomp fork
+claude | fork: finished the decompilation; code | code, decomp fork
+*Aurora | Used as a whole: https://github.com/encounter/aurora | graphics library and its contributors
+
+[Tools]
+matt-kempster | m2c | m2c
+decompals | wibo | wibo

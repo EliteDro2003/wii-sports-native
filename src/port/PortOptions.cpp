@@ -41,6 +41,7 @@ bool gPortStandardAspect;
 namespace {
 
 bool sRemoteWindow;
+bool sNotices;
 bool sBarBelow;
 
 f32 sScale;
@@ -242,10 +243,15 @@ const char* PortOptionsRead(int argc, char** argv) {
             sBarBelow = true;
         } else if (std::strcmp(argv[i], "--remotes") == 0) {
             sRemoteWindow = true;
+        } else if (std::strcmp(argv[i], "--notices") == 0) {
+            sNotices = true;
         } else if (std::strcmp(argv[i], "--pair-remote") == 0) {
             pair = true;
         } else if (std::strcmp(argv[i], "--test-remote") == 0) {
             test = true;
+        } else if (std::strcmp(argv[i], "--pair-helper") == 0) {
+            PortAuroraPairHelper();
+            std::_Exit(0);
         } else if (std::strcmp(argv[i], "--wait-remotes") == 0 &&
                    i + 2 < argc) {
             std::_Exit(PortAuroraWaitRemotes(argv[i + 1],
@@ -288,7 +294,10 @@ const char* PortOptionsRead(int argc, char** argv) {
 }
 
 void PortOptionsBeforeGame() {
-    if (sRemoteWindow && !PortAuroraRemoteWindow(gPortVideoHidden, sBarBelow)) {
+    // Nobody can press A in a test
+    const bool test = gPortVideoHidden || gPortSpeed != 1 || sStepNum != 0;
+    if ((sRemoteWindow || sNotices || !test) &&
+        !PortAuroraRemoteWindow(gPortVideoHidden, sBarBelow, sRemoteWindow)) {
         std::fflush(NULL);
         std::_Exit(0);
     }
