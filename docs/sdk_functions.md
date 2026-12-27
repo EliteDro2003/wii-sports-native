@@ -177,7 +177,7 @@ The linker asks for 194 functions and variables of the SDK when it links the who
 - `WPADEnableMotor` 1
 - `WPADGetInfoAsync` 2
 - `WPADGetSensorBarPosition` 1
-- `WPADGetSpeakerVolume` 2
+- `WPADGetSpeakerVolume` 1
 - `WPADGetWorkMemorySize` 1
 - `WPADIsDpdEnabled` 1
 - `WPADIsMotorEnabled` 2

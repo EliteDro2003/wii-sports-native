@@ -553,6 +553,29 @@ index 33a8c99..a9c561c 100644
        total += div_ceil(static_cast<u32>(mipWidth), 4) * div_ceil(static_cast<u32>(mipHeight), 4) * 64;
        break;
      default:
+diff --git a/lib/revolution/wpad/wpad.cpp b/lib/revolution/wpad/wpad.cpp
+index 1cd4f4f..2778c52 100644
+--- a/lib/revolution/wpad/wpad.cpp
++++ b/lib/revolution/wpad/wpad.cpp
+@@ -20,6 +20,7 @@ struct Channel {
+   u32 format = WPAD_FMT_CORE;
+   bool connected = false;
+   bool disabled = false;
++  u16 hostButton = 0;
+   bool dpd = false;
+   bool notifyConnect = false;
+   bool notifyExtension = false;
+@@ -300,7 +301,9 @@ void aurora::wpad::detail::update_at(uint64_t timestampNs) {
+         channel.notifyExtension = true;
+       }
+ 
+-      if (!present) {
++      // A remote that was turned off comes back with the next button, as on the console.
++      const u16 lastButton = std::exchange(channel.hostButton, host.core.button);
++      if (!present || (host.core.button & ~lastButton) != 0) {
+         channel.disabled = false;
+       }
+ 
 diff --git a/lib/webgpu/gpu.cpp b/lib/webgpu/gpu.cpp
 index 97f886f..06fa376 100644
 --- a/lib/webgpu/gpu.cpp
