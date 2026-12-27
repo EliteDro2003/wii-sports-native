@@ -38,7 +38,10 @@ static bool MakeVolumeData(const s16* pSrc, s16* pDst, int vol, u32 size) {
                        : nw4r::snd::RemoteSpeaker::SAMPLES_PER_AUDIO_PACKET;
 
     for (int i = 0; i < enc_size; i++) {
-        *pDst++ = static_cast<s16>(*pSrc++ * vol / 10);
+        // The file has the byte order of the Wii
+        const u8* pBytes = reinterpret_cast<const u8*>(pSrc++);
+        const s16 sample = static_cast<s16>(pBytes[0] << 8 | pBytes[1]);
+        *pDst++ = static_cast<s16>(sample * vol / 10);
     }
 
     if (size > nw4r::snd::RemoteSpeaker::SAMPLES_PER_AUDIO_PACKET) {
@@ -69,7 +72,8 @@ void RemoteSpk::UpdateSpeaker(OSAlarm* /* pAlarm */,
         if (pInfo->in_pcm != NULL && WPADIsSpeakerEnabled(i)) {
             BOOL intrStatus = OSDisableInterrupts();
 
-            if (WPADCanSendStreamData(i)) {
+            // The port leaves out alarms that are late, so this fills all places
+            if (WPADCanSendStreamData(i)) do {
                 MakeVolumeData(pInfo->in_pcm, pcmBuffer, pInfo->vol,
                                pInfo->length / sizeof(s16));
 
@@ -88,7 +92,8 @@ void RemoteSpk::UpdateSpeaker(OSAlarm* /* pAlarm */,
                     pInfo->seId = -1;
                     pInfo->in_pcm = NULL;
                 }
-            } else {
+            } while (pInfo->in_pcm != NULL && WPADCanSendStreamData(i));
+            else {
                 pInfo->cannotSendCnt++;
 
                 // @bug 300 is out of range of a signed, 8-bit integer

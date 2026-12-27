@@ -112,4 +112,12 @@ Things to look at: the pointer in the menus, the swing and the release of B, spi
 
 The facts about the reports come from the decompiled WPAD and KPAD and from public documentation. No code of an emulator was used.
 
-**Not supported:** the Classic Controller, the speaker of the remote (the TV plays its sounds) and the battery level in the HOME menu.
+**The speaker** plays the sounds of the remote. The volume is in the HOME menu under "Wii Remote Settings". Without a real remote the TV plays them. It sounds duller than on a Wii, because Bluetooth on Windows carries less data to the remote. To test it, with the game closed:
+
+```powershell
+build\64-Release\wii-sports.exe --pair-remote --test-speaker
+```
+
+A remote that is connected already flashes until a program uses it. `--pair-remote` notices that after 10 seconds and goes on.
+
+**Not supported:** the Classic Controller and the battery level in the HOME menu.

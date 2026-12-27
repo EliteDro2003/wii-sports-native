@@ -89,6 +89,24 @@ void OnMiiAlarm(OSAlarm*, OSContext*) {
                           state > 0 ? WPAD_ERR_OK : WPAD_ERR_TRANSFER);
 }
 
+/******************************************************************************
+ * Speaker of the remote
+ ******************************************************************************/
+u8 sSpeakerVolume = 89; // 7 of the 10 bars in the HOME Menu
+
+struct SpeakerAnswer {
+    WPADCallback pCallback;
+    s32 chan;
+    s32 result;
+};
+SpeakerAnswer sSpeakerAnswers[32];
+u32 sSpeakerAnswer;
+
+void RunSpeakerAnswer(void* pArg) {
+    const SpeakerAnswer answer = *static_cast<SpeakerAnswer*>(pArg);
+    answer.pCallback(answer.chan, answer.result);
+}
+
 } // namespace
 
 void PortDeviceSetMiis(const char* pPath) {
@@ -201,9 +219,92 @@ void KPADDisableDPD(s32 chan) {
 /******************************************************************************
  * Speaker of the remote
  ******************************************************************************/
-// Silence: Aurora does not play the data
-s32 WENCGetEncodeData(WENCInfo*, u32, const s16*, s32 samples, u8* adpcmData) {
+BOOL WPADIsSpeakerEnabled(s32 chan) {
+    return PortAuroraHasSpeaker(chan);
+}
+
+// The answers come later, as on the Wii. The HOME Menu depends on it
+s32 WPADControlSpeaker(s32 chan, u32 command, WPADCallback pCallback) {
+    s32 result = WPAD_ERR_OK;
+    if (command == WPAD_SPEAKER_ON) {
+        result = PortAuroraSetSpeaker(chan, sSpeakerVolume) ? WPAD_ERR_OK
+                                                            : WPAD_ERR_INVALID;
+    } else if (command == WPAD_SPEAKER_OFF) {
+        if (PortAuroraHasSpeaker(chan)) {
+            PortAuroraSetSpeaker(chan, -1);
+        }
+    } else if (!PortAuroraHasSpeaker(chan)) {
+        result = WPAD_ERR_INVALID;
+    } else if (command == WPAD_SPEAKER_MUTE || command == WPAD_SPEAKER_UNMUTE) {
+        PortAuroraMuteSpeaker(chan, command == WPAD_SPEAKER_MUTE);
+    }
+
+    if (pCallback != NULL) {
+        SpeakerAnswer* pAnswer = &sSpeakerAnswers[sSpeakerAnswer];
+        sSpeakerAnswer = (sSpeakerAnswer + 1) % ARRAY_SIZE(sSpeakerAnswers);
+        pAnswer->pCallback = pCallback;
+        pAnswer->chan = chan;
+        pAnswer->result = result;
+        PortInterruptPost(RunSpeakerAnswer, pAnswer);
+    }
+    return result;
+}
+
+u8 WPADGetSpeakerVolume(void) {
+    return sSpeakerVolume;
+}
+
+void WPADSetSpeakerVolume(u8 volume) {
+    sSpeakerVolume = volume < WPAD_MAX_SPEAKER_VOLUME ? volume
+                                                      : WPAD_MAX_SPEAKER_VOLUME;
+}
+
+BOOL WPADCanSendStreamData(s32 chan) {
+    return PortAuroraPlaySpeaker(chan, NULL);
+}
+
+s32 WPADSendStreamData(s32 chan, void* pData, u16 len) {
+    if (!PortAuroraHasSpeaker(chan)) {
+        return WPAD_ERR_NO_CONTROLLER;
+    }
+    if (len == PORT_AURORA_SPEAKER_SIZE) {
+        PortAuroraPlaySpeaker(chan, pData);
+    }
+    return WPAD_ERR_OK;
+}
+
+// The ADPCM of Yamaha: 4 bits say how far the next sample is away, in steps that
+// follow the size of the last ones. The first sample is in the upper bits
+s32 WENCGetEncodeData(WENCInfo* info, u32 flag, const s16* pcmData, s32 samples,
+                      u8* adpcmData) {
+    static const s32 FACTORS[8] = {230, 230, 230, 230, 307, 409, 512, 614};
+    const s32 STEP_MIN = 127;
+    const s32 STEP_MAX = 24576;
+
+    s32 last = info->xn;
+    s32 step = info->dl;
+    if (!(flag & WENC_FLAG_USER_INFO) || step < STEP_MIN) {
+        last = 0;
+        step = STEP_MIN;
+    }
     std::memset(adpcmData, 0, (samples + 1) / 2);
+
+    for (s32 i = 0; i < samples; i++) {
+        const s32 change = pcmData[i] - last;
+        const s32 size = change < 0 ? -change : change;
+        s32 code = size * 4 / step;
+        code = code > 7 ? 7 : code;
+
+        const s32 move = step * (code * 2 + 1) / 8;
+        last += change < 0 ? -move : move;
+        last = last > 32767 ? 32767 : last < -32768 ? -32768 : last;
+        step = step * FACTORS[code] >> 8;
+        step = step < STEP_MIN ? STEP_MIN : step > STEP_MAX ? STEP_MAX : step;
+
+        adpcmData[i / 2] |= (code | (change < 0 ? 8 : 0)) << (i % 2 ? 0 : 4);
+    }
+    info->xn = last;
+    info->dl = step;
     return 0;
 }
 

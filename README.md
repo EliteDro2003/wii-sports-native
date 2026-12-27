@@ -59,7 +59,7 @@ Each bar counts the parts of the game that ran and looked right, out of all its 
 | Baseball | A game alone and with two players, all three training games | - |
 | Boxing | A match alone and with two players, all three training games | - |
 | Fitness test | The test, the graph of your results. Only with a guest Mii, which does not keep them | - |
-| Sound | Music, effects, reverb | The speaker of the remote. The TV plays its sounds |
+| Sound | Music, effects, reverb, the speaker of the remote, a little duller than on a Wii | |
 | Controls | Mouse and keyboard, buttons and motion of a real Wii Remote, a real Nunchuk | Pointer with a sensor bar, rumble, several real remotes |
 
 What these numbers do not say:

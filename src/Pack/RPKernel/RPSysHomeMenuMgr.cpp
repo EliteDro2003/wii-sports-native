@@ -404,14 +404,9 @@ void RPSysHomeMenuMgr::checkMenuEnd() {
 
     if (select >= 0) {
         switch (select) {
+        // "Quit Program". The original resets the game here, and has the Wii Menu on
+        // the other button, which is "Return" now
         case HBM_SELECT_BTN2: {
-            mMenuState = EMenuState_Reset;
-            RP_GET_INSTANCE(RPSysSceneMgr)->softReset(true);
-            RP_GET_INSTANCE(RPSndAudioMgr)->stopAllSoundOnPauseOff();
-            break;
-        }
-
-        case HBM_SELECT_BTN1: {
             RP_GET_INSTANCE(RPSysSceneMgr)->returnToMenu(true);
 
             mMenuState = EMenuState_End;

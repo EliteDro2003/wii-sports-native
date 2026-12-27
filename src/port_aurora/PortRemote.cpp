@@ -59,9 +59,21 @@ const uint64_t MS = 1'000'000; // In nanoseconds
 const uint64_t CLICK_MOVE_TIME = 50 * MS;  // The hand is at the mouse before A
 const uint64_t CLICK_TIME = 80 * MS;       // The shortest press of A, a touchpad clicks in no time
 const uint64_t CLICK_KEEP_TIME = 1000 * MS; // Then the sensor bar has the hand again
+const float MOUSE_MOVE = 8.0f;             // From here on the mouse is in use. A table shakes too
+const uint64_t MOUSE_HIDE_TIME = 5000 * MS; // Until the arrow of a mouse that does not move is gone
 const uint64_t DELAY = 15 * MS;
 const uint64_t SILENCE_MAX = 3000 * MS;
 const uint64_t STATUS_INTERVAL = 30'000 * MS;
+
+// The game makes 6000 samples per second for the speaker, in 150 reports. Without the short
+// intervals that a Wii sets for Bluetooth, a remote gets only about 100, and then it croaks.
+// Windows has no function for these intervals, so the remote gets fewer samples
+const int SOUND_RATE_GAME = 6000;
+const int SOUND_RATE = 3000;
+const int SOUND_NUM = PORT_AURORA_SPEAKER_SIZE * 2; // Samples in one report
+const size_t SOUND_WAIT_NUM = 3; // Reports before it starts. The game makes several at once
+const size_t SOUND_MAX = 8;
+const int SOUND_LEAD = 4; // Reports that the remote gets before it needs them. Chosen by ear
 
 const float UNIT = 106.0f; // 1 G in the numbers of WPAD
 const float ACC_MAX = 3.4f; // KPAD cuts off the rest
@@ -180,6 +192,72 @@ void ReadNunchuk(const uint8_t* pData, const Calibration& rCalibration, const in
                         pData[4] << 2 | (pData[5] >> 6 & 3)};
     ToG(raw, rCalibration, pReport->nunchukAcc);
 }
+
+/******************************************************************************
+ * Speaker
+ ******************************************************************************/
+// The ADPCM of Yamaha, see WENCGetEncodeData in PortDevice.cpp
+class SpeakerCode {
+public:
+    int Read(int code) {
+        static const int FACTORS[8] = {230, 230, 230, 230, 307, 409, 512, 614};
+        const int move = mStep * ((code & 7) * 2 + 1) / 8;
+        mLast = std::clamp(mLast + (code & 8 ? -move : move), -32768, 32767);
+        mStep = std::clamp(mStep * FACTORS[code & 7] >> 8, 127, 24576);
+        return mLast;
+    }
+
+    int Write(int sample) {
+        const int change = sample - mLast;
+        const int code = std::min(std::abs(change) * 4 / mStep, 7) | (change < 0 ? 8 : 0);
+        Read(code);
+        return code;
+    }
+
+private:
+    int mLast = 0;
+    int mStep = 127;
+};
+
+// Makes fewer samples per second, without the tones that are too high for them
+class SpeakerFilter {
+public:
+    explicit SpeakerFilter(int rate) : mRate(rate) {}
+
+    void Add(int sample, std::vector<int>* pOut) {
+        if (mRate == SOUND_RATE_GAME) {
+            pOut->push_back(sample);
+            return;
+        }
+        std::copy(mOld.begin() + 1, mOld.end(), mOld.begin());
+        mOld.back() = static_cast<float>(sample);
+        mPart += mRate;
+        if (mPart < SOUND_RATE_GAME) {
+            return;
+        }
+        mPart -= SOUND_RATE_GAME;
+        // How far the new sample is behind the newest one
+        const float behind = static_cast<float>(mPart) / mRate;
+        const float width = 0.9f * mRate / SOUND_RATE_GAME;
+        float sum = 0.0f;
+        float all = 0.0f;
+        for (int i = 0; i < SIZE; i++) {
+            const float place = i - (SIZE / 2 - behind);
+            const float angle = 3.14159265f * place * width;
+            const float wave = std::abs(angle) < 0.001f ? 1.0f : std::sin(angle) / angle;
+            const float factor = wave * (0.5f + 0.5f * std::cos(2.0f * 3.14159265f * place / (SIZE + 2)));
+            sum += mOld[i] * factor;
+            all += factor;
+        }
+        pOut->push_back(std::clamp(static_cast<int>(sum / all), -32768, 32767));
+    }
+
+private:
+    static constexpr int SIZE = 24;
+    std::array<float, SIZE> mOld = {};
+    int mRate;
+    int mPart = 0;
+};
 
 /******************************************************************************
  * Pointer
@@ -440,6 +518,62 @@ public:
         mMotor = on;
     }
 
+    // See PortAuroraSetSpeaker
+    bool SetSpeaker(int volume, int rate = SOUND_RATE, int lead = SOUND_LEAD) {
+        const std::lock_guard lock(mMutex);
+        if (mSpeakerFailed) {
+            return false;
+        }
+        mSounds.clear();
+        mSoundRate = rate;
+        mSoundLead = lead;
+        mSoundLate = mSoundLongest = 0;
+        mFrom = SpeakerCode();
+        mTo = SpeakerCode();
+        mFilter = SpeakerFilter(rate);
+        mSamples.clear();
+        mSpeaker = volume;
+        mMute = false;
+        mSpeakerChange++;
+        return true;
+    }
+
+    void SetMute(bool on) {
+        mMute = on;
+    }
+
+    // nullptr only asks
+    bool Play(const uint8_t* pData) {
+        const std::lock_guard lock(mMutex);
+        if (mSpeaker < 0 || mSpeakerFailed || mSounds.size() >= SOUND_MAX) {
+            return false;
+        }
+        if (pData != nullptr) {
+            mSoundTime = SDL_GetTicksNS();
+            for (int i = 0; i < SOUND_NUM; i++) {
+                mFilter.Add(mFrom.Read(pData[i / 2] >> (i % 2 ? 0 : 4) & 0xF), &mSamples);
+            }
+            PackSounds();
+        }
+        return true;
+    }
+
+    // For the test on the console: the longest delay of a report, and the longest time that
+    // sending one took, in milliseconds
+    void GetSoundTimes(double* pLate, double* pLongest) const {
+        *pLate = static_cast<double>(mSoundLate) / MS;
+        *pLongest = static_cast<double>(mSoundLongest) / MS;
+    }
+
+    bool IsPlaying() {
+        const std::lock_guard lock(mMutex);
+        return !mSounds.empty() || !mSamples.empty();
+    }
+
+    bool HasSpeaker() const {
+        return mSpeaker >= 0 && !mSpeakerFailed;
+    }
+
     // The first call lets the thread read them. See PortAuroraReadMiis
     int ReadMiis(uint8_t* pData) {
         int state = MIIS_DONE;
@@ -458,11 +592,14 @@ public:
     }
 
     // Where the mouse is, for a PC without a sensor bar. A click is A at that place
-    void SetMouse(const AuroraWpadPointer& rMouse, uint64_t moved, uint64_t clicked, bool held) {
+    void SetMouse(const AuroraWpadPointer& rMouse, uint64_t moved, uint64_t used, uint64_t clicked, bool held) {
         const std::lock_guard lock(mMutex);
         const uint64_t now = SDL_GetTicksNS();
         mMouse = rMouse;
         mMouseTime = moved;
+        if (used != 0) {
+            mMouseEnd = std::max(mMouseEnd, used + CLICK_KEEP_TIME);
+        }
         if (clicked != mClicked) {
             mClicked = clicked;
             // Only the hand of the sensor bar has to move first
@@ -754,6 +891,112 @@ private:
                WriteRegister(0xB00030, {0x08});
     }
 
+    // Under the lock
+    void PackSounds() {
+        size_t done = 0;
+        for (; mSamples.size() - done >= SOUND_NUM; done += SOUND_NUM) {
+            if (mSounds.empty()) {
+                mFirstTime = SDL_GetTicksNS();
+            }
+            auto& rSound = mSounds.emplace_back();
+            for (int i = 0; i < SOUND_NUM; i += 2) {
+                const int high = mTo.Write(mSamples[done + i]);
+                rSound[i / 2] = static_cast<uint8_t>(high << 4 | mTo.Write(mSamples[done + i + 1]));
+            }
+        }
+        mSamples.erase(mSamples.begin(), mSamples.begin() + done);
+    }
+
+    // The values are the format (4-bit ADPCM), 12000000 / the speed with the low byte first,
+    // the volume, and two that nobody has an explanation for. This also sets the speaker back
+    // to silence, as the game expects
+    bool StartSpeaker(int volume) {
+        const uint8_t loud = static_cast<uint8_t>(volume * 0x40 / 127);
+        const int speed = 12000000 / mSoundRate;
+        return Command({0x14, 0x06}) && Command({0x19, 0x06}) && WriteRegister(0xA20009, {0x01}) &&
+               WriteRegister(0xA20001, {0x08}) &&
+               WriteRegister(0xA20001, {0x00, 0x00, static_cast<uint8_t>(speed), static_cast<uint8_t>(speed >> 8), loud,
+                                        0x0C, 0x0E}) &&
+               WriteRegister(0xA20008, {0x01}) && Command({0x19, 0x02});
+    }
+
+    // How long the thread may wait for a report, in milliseconds
+    int GetWait() const {
+        const uint64_t now = SDL_GetTicksNS() + GetLead();
+        return mNextSound == 0 ? 20 : mNextSound <= now ? 0 : static_cast<int>(std::min<uint64_t>((mNextSound - now) / MS, 20));
+    }
+
+    uint64_t GetLead() const {
+        return 1000 * MS * SOUND_NUM / mSoundRate * mSoundLead;
+    }
+
+    void UpdateSpeaker() {
+        const int change = mSpeakerChange;
+        if (change != mSpeakerDone) {
+            mSpeakerDone = change;
+            mNextSound = 0;
+            mMuteSent = false;
+            const int volume = mSpeaker;
+            if (volume < 0) {
+                Command({0x19, 0x06});
+                Command({0x14, 0x02});
+            } else if (!StartSpeaker(volume) && !mStop) {
+                std::fprintf(stderr, "Wii Remote: the speaker does not start, the PC plays its sounds\n");
+                mSpeakerFailed = true;
+            }
+        }
+        if (!HasSpeaker()) {
+            return;
+        }
+        if (mMute != mMuteSent) {
+            mMuteSent = mMute;
+            Write({0x19, static_cast<uint8_t>(mMuteSent ? 0x04 : 0x00)});
+        }
+
+        const uint64_t now = SDL_GetTicksNS();
+        const uint64_t time = 1000 * MS * SOUND_NUM / mSoundRate; // Of one report
+        if (mNextSound != 0 && now > mNextSound) {
+            mSoundLate = std::max<uint64_t>(mSoundLate, now - mNextSound);
+        }
+        if (mNextSound != 0 && now > mNextSound + 50 * MS) {
+            mNextSound = now; // Not all of them at once
+        }
+        for (;;) {
+            std::vector<uint8_t> data(2 + PORT_AURORA_SPEAKER_SIZE);
+            {
+                const std::lock_guard lock(mMutex);
+                if (!mSamples.empty() && mSounds.size() <= 1 && now - mSoundTime > 40 * MS) {
+                    mSamples.resize(SOUND_NUM); // The end of a sound
+                    PackSounds();
+                }
+                if (mSounds.empty()) {
+                    // The next sound waits again
+                    mNextSound = mNextSound > now ? mNextSound : 0;
+                    return;
+                }
+                if (mNextSound == 0) {
+                    // One more than it sends at once
+                    const size_t num = std::max<size_t>(SOUND_WAIT_NUM, mSoundLead + 2);
+                    if (mSounds.size() < num && now - mFirstTime < num * time) {
+                        return;
+                    }
+                    mNextSound = now;
+                }
+                if (mNextSound > now + GetLead()) {
+                    return;
+                }
+                std::copy(mSounds.front().begin(), mSounds.front().end(), data.begin() + 2);
+                mSounds.pop_front();
+            }
+            mNextSound += time;
+            data[0] = 0x18;
+            data[1] = PORT_AURORA_SPEAKER_SIZE << 3;
+            const uint64_t start = SDL_GetTicksNS();
+            Write(data);
+            mSoundLongest = std::max<uint64_t>(mSoundLongest, SDL_GetTicksNS() - start);
+        }
+    }
+
     bool Start() {
         // An adapter such as the DolphinBar shows four remotes that may not exist.
         // Only a real one answers
@@ -778,6 +1021,9 @@ private:
                 Listen();
                 mConnected = false;
                 mMotorSent = false;
+                if (HasSpeaker()) {
+                    Write({0x14, 0x00});
+                }
                 Write({0x11, 0x00});
             }
             SDL_hid_close(mpDevice);
@@ -789,9 +1035,10 @@ private:
         uint64_t asked = SDL_GetTicksNS();
         int lamp = -1;
         while (!mStop) {
-            if (!Read(20)) {
+            if (!Read(GetWait())) {
                 return;
             }
+            UpdateSpeaker();
             if (mStatus && !AnswerStatus()) {
                 return;
             }
@@ -829,6 +1076,10 @@ private:
     std::atomic<bool> mConnected = false;
     std::atomic<bool> mMotor = false;
     std::atomic<int> mPlayer = -1;
+    std::atomic<int> mSpeaker = -1; // Its volume, below 0 it is off
+    std::atomic<int> mSpeakerChange = 0;
+    std::atomic<bool> mSpeakerFailed = false;
+    std::atomic<bool> mMute = false;
 
     // The data belongs to the thread, except when it is done
     enum { MIIS_NONE, MIIS_WANTED, MIIS_DONE, MIIS_FAILED };
@@ -840,6 +1091,9 @@ private:
     uint8_t mData[64];
     int mSize = 0;
     bool mMotorSent = false;
+    bool mMuteSent = false;
+    int mSpeakerDone = 0;
+    uint64_t mNextSound = 0; // When the next report is due, 0 if nothing plays
     uint64_t mHeard = 0;
     bool mStatus = false;    // Whether one came
     bool mExtension = false; // Whether something is in the plug
@@ -851,6 +1105,17 @@ private:
     bool mCentered = false;
     int mCenter[2] = {};
     std::deque<Report> mReports;
+    std::deque<std::array<uint8_t, PORT_AURORA_SPEAKER_SIZE>> mSounds;
+    uint64_t mFirstTime = 0;       // When the first of them was ready
+    uint64_t mSoundTime = 0;       // When the game sent the last data
+    std::vector<int> mSamples;     // Not enough for a report yet
+    SpeakerCode mFrom;             // What the game sends
+    SpeakerCode mTo;               // What the remote gets
+    SpeakerFilter mFilter{SOUND_RATE};
+    std::atomic<int> mSoundRate = SOUND_RATE;
+    std::atomic<int> mSoundLead = SOUND_LEAD;
+    std::atomic<uint64_t> mSoundLate = 0;
+    std::atomic<uint64_t> mSoundLongest = 0;
     int mBattery = 0;
     int mNum = 0;
     Pointer mPointer;
@@ -1033,6 +1298,22 @@ void UpdateMouse() {
     if (release) {
         SDL_PushEvent(&*release);
     }
+
+    static SDL_FPoint old = {-1.0f, -1.0f};
+    static uint64_t moved = 0;
+    static bool hidden = false;
+    SDL_FPoint place;
+    SDL_GetMouseState(&place.x, &place.y);
+    const uint64_t now = SDL_GetTicksNS();
+    if (place.x != old.x || place.y != old.y) {
+        old = place;
+        moved = now;
+    }
+    const bool hide = now - moved >= MOUSE_HIDE_TIME;
+    if (hide != hidden) {
+        hidden = hide;
+        hide ? SDL_HideCursor() : SDL_ShowCursor();
+    }
 }
 
 } // namespace
@@ -1069,6 +1350,8 @@ void PortRemoteUpdate() {
     if (sPlayers[0] != nullptr) {
         static SDL_FPoint old = {-1.0f, -1.0f};
         static uint64_t moved = 0;
+        static SDL_FPoint start = {-1.0f, -1.0f}; // Where it was the last time it was in use
+        static uint64_t used = 0;
         SDL_FPoint mouse;
         const bool held = (SDL_GetMouseState(&mouse.x, &mouse.y) & SDL_BUTTON_LMASK) != 0;
         AuroraWpadPointer pointer = {};
@@ -1084,8 +1367,12 @@ void PortRemoteUpdate() {
                 old = mouse;
                 moved = SDL_GetTicksNS();
             }
+            if (std::hypot(mouse.x - start.x, mouse.y - start.y) >= MOUSE_MOVE) {
+                used = start.x < 0.0f ? 0 : SDL_GetTicksNS();
+                start = mouse;
+            }
         }
-        sPlayers[0]->SetMouse(pointer, moved, clicked, held);
+        sPlayers[0]->SetMouse(pointer, moved, used, clicked, held);
     }
 }
 
@@ -1123,6 +1410,26 @@ int PortAuroraSetMotor(int player, int on) {
     }
     sPlayers[player]->SetMotor(on != 0);
     return 1;
+}
+
+int PortAuroraSetSpeaker(int player, int volume) {
+    return player >= 0 && player < REMOTE_MAX && sPlayers[player] != nullptr && sPlayers[player]->IsConnected() &&
+           sPlayers[player]->SetSpeaker(volume);
+}
+
+void PortAuroraMuteSpeaker(int player, int on) {
+    if (player >= 0 && player < REMOTE_MAX && sPlayers[player] != nullptr) {
+        sPlayers[player]->SetMute(on != 0);
+    }
+}
+
+int PortAuroraHasSpeaker(int player) {
+    return player >= 0 && player < REMOTE_MAX && sPlayers[player] != nullptr && sPlayers[player]->IsConnected() &&
+           sPlayers[player]->HasSpeaker();
+}
+
+int PortAuroraPlaySpeaker(int player, const void* data) {
+    return PortAuroraHasSpeaker(player) && sPlayers[player]->Play(static_cast<const uint8_t*>(data));
 }
 
 int PortAuroraReadMiis(int player, void* data) {
@@ -1207,6 +1514,81 @@ int PortAuroraWaitRemotes(const char* path, unsigned long parent) {
     done = true;
     pairing.join(); // Up to 4 seconds, if it searches
     PortRemoteEnd();
+    return 1;
+}
+
+int PortAuroraTestSpeaker(void) {
+    std::printf("Looking for a Wii Remote for 60 seconds. Press a button on the remote.\n");
+    std::fflush(stdout);
+    PortAuroraOpenRemotes(0);
+    const Clock::time_point start = Clock::now();
+    while (sPlayers[0] == nullptr && Clock::now() - start < std::chrono::seconds(60)) {
+        SDL_Delay(20);
+        AssignPlayers();
+    }
+    const std::shared_ptr<Remote> remote = sPlayers[0];
+    if (remote == nullptr) {
+        std::printf("No Wii Remote answered.\n");
+        PortRemoteStop();
+        return 0;
+    }
+    std::printf("Hold the remote to your ear. The same four notes play five times.\n\n");
+    std::fflush(stdout);
+    SDL_Delay(3000);
+
+    // The owner heard 2000, 3000, 4000 and 6000 without a lead: 2000 was the clearest, 3000 had
+    // the better tone
+    const struct {
+        int rate;
+        int lead;
+    } TESTS[] = {{2000, 0}, {3000, 0}, {3000, 2}, {3000, 4}, {2500, 2}};
+    const float NOTES[] = {523.3f, 659.3f, 784.0f, 1046.5f};
+    for (int number = 0; number < static_cast<int>(std::size(TESTS)) && remote->IsConnected(); number++) {
+        std::printf("Number %d: %d samples per second, %d reports ahead ...", number + 1, TESTS[number].rate,
+                    TESTS[number].lead);
+        std::fflush(stdout);
+        remote->SetSpeaker(89, TESTS[number].rate, TESTS[number].lead);
+        SDL_Delay(500);
+        Report report;
+        Calibration calibration;
+        int battery;
+        int before = 0;
+        int after = 0;
+        remote->GetNewest(&report, &calibration, &battery, &before);
+        const uint64_t begin = SDL_GetTicksNS();
+
+        SpeakerCode code;
+        double angle = 0.0;
+        const int LENGTH = SOUND_RATE_GAME / 2; // Of one note
+        for (int i = 0; i < LENGTH * 4 && remote->IsConnected();) {
+            uint8_t data[PORT_AURORA_SPEAKER_SIZE] = {};
+            for (int j = 0; j < SOUND_NUM; j++, i++) {
+                const int place = i % LENGTH;
+                const double loud = std::min({place / 100.0, (LENGTH - place) / 1000.0, 1.0});
+                angle += 2.0 * 3.14159265 * NOTES[std::min(i / LENGTH, 3)] / SOUND_RATE_GAME;
+                data[j / 2] |= code.Write(static_cast<int>(std::sin(angle) * loud * 12000.0)) << (j % 2 ? 0 : 4);
+            }
+            while (!remote->Play(data) && remote->IsConnected()) {
+                SDL_Delay(2);
+            }
+        }
+        while (remote->IsPlaying() && remote->IsConnected()) {
+            SDL_Delay(2);
+        }
+        const double seconds = static_cast<double>(SDL_GetTicksNS() - begin) / (1000 * MS);
+        remote->GetNewest(&report, &calibration, &battery, &after);
+        double late;
+        double longest;
+        remote->GetSoundTimes(&late, &longest);
+        std::printf(" %.2f s instead of 2.00, latest %.0f ms, longest %.0f ms, %.0f reports per second back\n", seconds,
+                    late, longest, (after - before) / seconds);
+        std::fflush(stdout);
+        SDL_Delay(1200);
+    }
+    remote->SetSpeaker(-1);
+    SDL_Delay(200);
+    PortRemoteEnd();
+    std::printf("\nWhich one was the clearest, and which one sounded best?\n");
     return 1;
 }
 

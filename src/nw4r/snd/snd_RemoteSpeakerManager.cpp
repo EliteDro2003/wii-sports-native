@@ -57,18 +57,21 @@ void RemoteSpeakerManager::RemoteSpeakerAlarmProc(OSAlarm* pAlarm,
         return;
     }
 
-    for (int i = 0; i < WPAD_MAX_CONTROLLERS; i++) {
-        if (r.mSpeaker[i].IsAvailable()) {
-            AXRmtGetSamples(i, samples,
-                            RemoteSpeaker::SAMPLES_PER_AUDIO_PACKET);
+    // The port leaves out alarms that are late, so there can be more than one packet
+    do {
+        for (int i = 0; i < WPAD_MAX_CONTROLLERS; i++) {
+            if (r.mSpeaker[i].IsAvailable()) {
+                AXRmtGetSamples(i, samples,
+                                RemoteSpeaker::SAMPLES_PER_AUDIO_PACKET);
 
-            r.mSpeaker[i].UpdateStreamData(samples);
+                r.mSpeaker[i].UpdateStreamData(samples);
+            }
+
+            r.mSpeaker[i].Update();
         }
 
-        r.mSpeaker[i].Update();
-    }
-
-    AXRmtAdvancePtr(RemoteSpeaker::SAMPLES_PER_AUDIO_PACKET);
+        AXRmtAdvancePtr(RemoteSpeaker::SAMPLES_PER_AUDIO_PACKET);
+    } while (AXRmtGetSamplesLeft() >= RemoteSpeaker::SAMPLES_PER_AUDIO_PACKET);
 }
 
 } // namespace detail

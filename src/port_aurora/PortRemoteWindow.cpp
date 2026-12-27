@@ -12,12 +12,14 @@
 #include <windows.h>
 #include <windowsx.h>
 
+#include <commctrl.h>
 #include <dwmapi.h>
 #include <objidl.h>
-#include <shellscalingapi.h>
 
 #include <SDL3/SDL_audio.h>
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_init.h>
+#include <SDL3/SDL_video.h>
 
 #include <algorithm>
 #include <array>
@@ -45,7 +47,7 @@ using std::min;
 #pragma comment(lib, "gdiplus.lib")
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "gdi32.lib")
-#pragma comment(lib, "shcore.lib")
+#pragma comment(lib, "comctl32.lib")
 
 /**
  * The window that pairs Wii Remotes, before the game starts. After that it shows the
@@ -54,7 +56,8 @@ using std::min;
  * menus of the game. All pictures, sounds and letters come from the player's disc, so
  * none of them are in this repository.
  *
- * It has the place, the size and the kind of the game's window, so that one follows the other.
+ * All of it draws in the window of the game, see PortWindowOpen. The game takes it over when
+ * this ends, so there is only one window from the start to the end.
  *
  * The places of things are for a window of 1280 x 720. Another size is scaled.
  */
@@ -587,9 +590,12 @@ void DrawLine(Graphics& g, float y) {
  * The credits: everybody who worked on the decompilation and on this port, on one page
  ******************************************************************************/
 const int CREDITS_TIME = 5000; // With both fades
-const int FADE_TIME = 800; // Also of the notices
+const int FADE_TIME = 800;
+const int NOTICES_FADE_TIME = 250;
 const int LEAVE_TIME = 500; // Until the pairing page is black
 const int GAP_TIME = 1000; // Black between two pages
+const int NOTICES_GAP_TIME = 500; // The same before the notices
+const int MOUSE_TIME = 5000; // Until a mouse that does not move is gone
 
 class PortCredits {
 public:
@@ -847,20 +853,14 @@ public:
             mPage = PAGE_NOTICES;
         }
 
-        const HINSTANCE instance = GetModuleHandleW(nullptr);
-        WNDCLASSEXW windowClass = {sizeof(windowClass)};
-        windowClass.lpfnWndProc = OnMessage;
-        windowClass.hInstance = instance;
-        windowClass.hIcon = LoadIconW(nullptr, reinterpret_cast<LPCWSTR>(IDI_APPLICATION));
-        windowClass.lpszClassName = L"PortRemoteWindow";
-        RegisterClassExW(&windowClass);
-
-        const DPI_AWARENESS_CONTEXT old =
-            SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        DWORD style;
-        const RECT place = GetPlace(&style);
-        mWindow = CreateWindowExW(0, L"PortRemoteWindow", GetTitle(), style, place.left, place.top,
-                                  place.right - place.left, place.bottom - place.top, nullptr, nullptr, instance, this);
+        // Windows sends its messages here first, until the game has the window
+        SDL_Window* pWindow = PortWindowOpen();
+        if (pWindow != nullptr) {
+            mWindow = static_cast<HWND>(SDL_GetPointerProperty(SDL_GetWindowProperties(pWindow),
+                                                               SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
+            SetWindowSubclass(mWindow, OnMessage, 1, reinterpret_cast<DWORD_PTR>(this));
+            SetWindowTextW(mWindow, GetTitle());
+        }
         if (mWindow != nullptr) {
             std::thread pairing;
             if (pair) {
@@ -874,7 +874,7 @@ public:
                 });
             }
             if (!hidden) {
-                ShowWindow(mWindow, SW_SHOWNORMAL);
+                SDL_ShowWindow(pWindow);
                 SetForegroundWindow(mWindow);
             }
             LoadTimes();
@@ -912,12 +912,31 @@ public:
             for (int i = 0; i < PLAYER_MAX; i++) {
                 PortAuroraSetMotor(i, 0);
             }
-            DestroyWindow(mWindow);
+            KillTimer(mWindow, 1);
+            const bool keep = mStart && !hidden;
+            if (keep) {
+                PaintBlack();
+            }
             if (pairing.joinable()) {
-                pairing.join(); // Up to 4 seconds, if it searches
+                // Up to 6 seconds, if it searches. Windows must not think that we hang
+                const HANDLE thread = pairing.native_handle();
+                while (MsgWaitForMultipleObjects(1, &thread, FALSE, INFINITE, QS_ALLINPUT) == WAIT_OBJECT_0 + 1) {
+                    MSG message;
+                    while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+                        DispatchMessageW(&message);
+                    }
+                }
+                pairing.join();
             }
             if (!mStart) {
                 PortRemoteEnd(); // Never during the search
+            }
+            RemoveWindowSubclass(mWindow, OnMessage, 1);
+            if (keep) {
+                SetWindowTextW(mWindow, L"Wii Sports Native");
+                SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_MOUSE_WHEEL); // Not for the game
+            } else {
+                PortWindowClose();
             }
         }
         if (mStart) {
@@ -925,8 +944,6 @@ public:
             std::thread([pSpeaker = std::move(mpSpeaker)] { Sleep(3000); }).detach();
         }
         mpSpeaker.reset();
-        SetThreadDpiAwarenessContext(old);
-        UnregisterClassW(L"PortRemoteWindow", instance);
 
         FreeSurface();
         mpBack.reset();
@@ -964,57 +981,6 @@ private:
                 std::fprintf(stderr, "Pairing window: the disc has no sound %s\n", pName);
             }
         }
-    }
-
-    // The same place as the window of the game, see PortAuroraStart
-    static RECT GetPlace(DWORD* pStyle) {
-        const PortWindowPlace wanted = PortWindowGetPlace();
-        struct Search {
-            POINT place;
-            HMONITOR found;
-        } search = {{wanted.screenX, wanted.screenY}, nullptr};
-        EnumDisplayMonitors(
-            nullptr, nullptr,
-            [](HMONITOR monitor, HDC, RECT* pRect, LPARAM param) -> BOOL {
-                Search& rSearch = *reinterpret_cast<Search*>(param);
-                if (pRect->left == rSearch.place.x && pRect->top == rSearch.place.y) {
-                    rSearch.found = monitor;
-                }
-                return TRUE;
-            },
-            reinterpret_cast<LPARAM>(&search));
-        if (search.found == nullptr) {
-            search.found = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
-        }
-        MONITORINFO info = {sizeof(info)};
-        GetMonitorInfoW(search.found, &info);
-        const RECT& rScreen = info.rcMonitor;
-        const RECT& rRoom = info.rcWork;
-
-        *pStyle = WS_POPUP;
-        if (wanted.type == PORT_AURORA_FULLSCREEN) {
-            return rScreen;
-        }
-        if (wanted.type == PORT_AURORA_BORDERLESS) {
-            const LONG left = rScreen.left + (rScreen.right - rScreen.left - wanted.width) / 2;
-            const LONG top = rScreen.top + (rScreen.bottom - rScreen.top - wanted.height) / 2;
-            return {left, top, left + wanted.width, top + wanted.height};
-        }
-        // The frame needs room too
-        *pStyle = WS_OVERLAPPEDWINDOW;
-        UINT dpi = 96, dpiY;
-        GetDpiForMonitor(search.found, MDT_EFFECTIVE_DPI, &dpi, &dpiY);
-        RECT frame = {};
-        AdjustWindowRectExForDpi(&frame, *pStyle, FALSE, 0, dpi);
-        const int roomX = rRoom.right - rRoom.left - (frame.right - frame.left);
-        const int roomY = rRoom.bottom - rRoom.top - (frame.bottom - frame.top);
-        const float scale = std::min({1.0f, static_cast<float>(roomX) / wanted.width,
-                                      static_cast<float>(roomY) / wanted.height});
-        const int width = static_cast<int>(wanted.width * scale);
-        const int height = static_cast<int>(wanted.height * scale);
-        const LONG left = rRoom.left + (roomX - width) / 2;
-        const LONG top = rRoom.top + (roomY - height) / 2;
-        return {left, top, left + width + frame.right - frame.left, top + height + frame.bottom - frame.top};
     }
 
     static std::wstring GetFolder() {
@@ -1112,22 +1078,22 @@ private:
         }
     }
 
-    static LRESULT CALLBACK OnMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
-        if (message == WM_NCCREATE) {
-            const CREATESTRUCTW* pCreate = reinterpret_cast<const CREATESTRUCTW*>(lParam);
-            SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(pCreate->lpCreateParams));
-        }
-        Window* pThis = reinterpret_cast<Window*>(GetWindowLongPtrW(window, GWLP_USERDATA));
-        if (pThis == nullptr) {
-            return DefWindowProcW(window, message, wParam, lParam);
+    static LRESULT CALLBACK OnMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR,
+                                      DWORD_PTR data) {
+        Window* pThis = reinterpret_cast<Window*>(data);
+        if (pThis->mClosed && message != WM_PAINT && message != WM_CLOSE) {
+            return DefSubclassProc(window, message, wParam, lParam);
         }
 
         switch (message) {
         case WM_ENTERSIZEMOVE:
         case WM_EXITSIZEMOVE:
             pThis->mMoving = message == WM_ENTERSIZEMOVE;
-            return 0;
+            break;
         case WM_TIMER:
+            if (wParam != 1) {
+                break; // Not ours
+            }
             if (pThis->mMoving) {
                 pThis->Update();
                 InvalidateRect(window, nullptr, FALSE);
@@ -1137,7 +1103,12 @@ private:
             return 1;
         case WM_PAINT: {
             PAINTSTRUCT paint;
-            pThis->Paint(BeginPaint(window, &paint));
+            const HDC dc = BeginPaint(window, &paint);
+            if (pThis->mClosed) {
+                FillRect(dc, &paint.rcPaint, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+            } else {
+                pThis->Paint(dc);
+            }
             EndPaint(window, &paint);
             return 0;
         }
@@ -1145,6 +1116,13 @@ private:
             pThis->Paint(reinterpret_cast<HDC>(wParam));
             return 0;
         case WM_MOUSEMOVE: {
+            // Windows also sends this when the mouse is where it was
+            if (lParam != pThis->mMousePlace || !pThis->mMouseInside) {
+                pThis->mMousePlace = lParam;
+                pThis->mMouseTime = GetTime();
+                pThis->mMouseHidden = false;
+                pThis->ShowMouse();
+            }
             pThis->mMouse = pThis->ToPlace(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
             pThis->mMouseInside = true;
             TRACKMOUSEEVENT track = {sizeof(track), TME_LEAVE, window, 0};
@@ -1178,9 +1156,7 @@ private:
             return 0;
         case WM_SETCURSOR:
             if (LOWORD(lParam) == HTCLIENT) {
-                // The first page has the hand of the game
-                SetCursor(pThis->mPage != PAGE_NOTICES && pThis->mpHand != nullptr ? nullptr
-                                                                                  : LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)));
+                pThis->ShowMouse();
                 return TRUE;
             }
             break;
@@ -1188,7 +1164,7 @@ private:
             pThis->Close(false);
             return 0;
         }
-        return DefWindowProcW(window, message, wParam, lParam);
+        return DefSubclassProc(window, message, wParam, lParam);
     }
 
     const wchar_t* GetTitle() const {
@@ -1204,9 +1180,9 @@ private:
     void ShowPage(Page page) {
         mPage = page;
         mPageStart = 0; // Until it is drawn
-        mGap = GAP_TIME;
+        mGap = page == PAGE_NOTICES ? NOTICES_GAP_TIME : GAP_TIME;
         mAcceptTime = 0;
-        mMenuTime = page == PAGE_NOTICES ? GetTime() + GAP_TIME : 0; // The same sound as the first page
+        mMenuTime = page == PAGE_NOTICES ? GetTime() + mGap : 0; // The same sound as the first page
         SetWindowTextW(mWindow, GetTitle());
         FreeSurface();
     }
@@ -1248,8 +1224,16 @@ private:
         if (!start) {
             Play({L"Select"});
         }
-        ShowWindow(mWindow, SW_HIDE);
+        if (!start) {
+            ShowWindow(mWindow, SW_HIDE);
+        }
         PostMessageW(mWindow, WM_NULL, 0, 0);
+    }
+
+    // What the window shows until the first picture of the game
+    void PaintBlack() {
+        InvalidateRect(mWindow, nullptr, FALSE);
+        UpdateWindow(mWindow);
     }
 
     void GetView(int width, int height, float* pScale, float* pLeft, float* pTop) const {
@@ -1266,7 +1250,17 @@ private:
         return PointF((x - left) / scale, (y - top) / scale);
     }
 
+    // The first page has the hand of the game
+    void ShowMouse() const {
+        const bool arrow = !mMouseHidden && (mPage == PAGE_NOTICES || mpHand == nullptr);
+        SetCursor(arrow ? LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)) : nullptr);
+    }
+
     void Update() {
+        if (mMouseInside && !mMouseHidden && GetTime() - mMouseTime >= MOUSE_TIME) {
+            mMouseHidden = true;
+            ShowMouse();
+        }
         if (mMenuTime != 0 && GetTime() >= mMenuTime) {
             mMenuTime = 0;
             Play({L"Menu", L"remotes", L"strap_push_ab"}, SOUND_OPEN);
@@ -1736,7 +1730,7 @@ private:
                 DrawHand(g, GetHand(mRemotes[i]), PLAYER_COLORS[i]);
             }
         }
-        if (mMouseInside) {
+        if (mMouseInside && !mMouseHidden) {
             DrawHand(g, mMouse, Color(255, 40, 60, 80));
         }
     }
@@ -1747,7 +1741,7 @@ private:
             return 256;
         }
         const int time = GetPageTime();
-        float part = static_cast<float>(time) / FADE_TIME;
+        float part = static_cast<float>(time) / (mPage == PAGE_NOTICES ? NOTICES_FADE_TIME : FADE_TIME);
         if (mPage == PAGE_PAIRING) {
             part = 1 - static_cast<float>(GetTime() - mLeaveTime) / (LEAVE_TIME - 50);
         } else if (mPage == PAGE_CREDITS) {
@@ -1898,6 +1892,9 @@ private:
     int mLostPlayer = 0;
     PointF mMouse;
     bool mMouseInside = false;
+    bool mMouseHidden = false;
+    LPARAM mMousePlace = 0;
+    ULONGLONG mMouseTime = 0; // When it moved
 
     Font mFont;
     int mWidth = 0;

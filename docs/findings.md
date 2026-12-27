@@ -385,7 +385,7 @@ The game plays its music, its sounds and the reverb. The owner has listened to i
 
 **Choices, which can be changed:**
 
-- **Sounds of the remote come from the TV.** Aurora reports the speaker with volume 0, and the game has its own answer to that. It plays the TV version of each sound, which the sound files have for all of them. The remote sounds of the Home Menu stay silent. Since 2026-12-26 the game always takes the volume as 0, because the player can change it in the Home Menu.
+- **Sounds of the remote come from the TV.** Aurora reports the speaker with volume 0, and the game has its own answer to that. It plays the TV version of each sound, which the sound files have for all of them. The remote sounds of the Home Menu stay silent. Since 2026-12-26 the game always takes the volume as 0, because the player can change it in the Home Menu. Changed on 2026-12-27: a real remote plays them itself, see [the speaker](#the-speaker-of-the-remote-2026-12-27).
 - The filters for the pitch are our own, not the tables of the Wii, so high tones can differ a little.
 - If the sum of all voices is too loud, our own limiter turns it down for a moment.
 - The effects come back at once. On the Wii they are a few milliseconds late.
@@ -628,14 +628,14 @@ Scripted runs, hidden.
 | Pause menu in a training game | Works in Putting and Picking Up Spares. Quit goes back to the training menu |
 | Pause menu in the fitness test | It does not open during an event. The original switches it off there (`RPSportsBaseScene`) |
 | Home Menu | Opens and closes on the main menu, in a game of Bowling and over the pause menu. The game goes on where it was. The sign that forbids it shows while the title loads another screen |
-| Reset | No goes back, Yes goes to the title screen |
-| Wii Menu | Yes ends the program, with exit code 0 |
+| Reset (until 2026-12-27) | No goes back, Yes goes to the title screen |
+| Wii Menu (now "Quit Program") | Yes ends the program, with exit code 0 |
 | Settings of the remote | Volume, rumble and the battery show, and the buttons change them |
 
 **Two faults, both fixed:**
 
 - **Reconnect lost the remote for good.** The Home Menu turns all remotes off and waits a minute for 1 and 2. Aurora never turned them on again, so the player had no control over the game any more, also not with mouse and keyboard. Now the next button brings a remote back. With several remotes, each one keeps its number. The order of the presses does not change it, as it would on a Wii.
-- **The volume would have silenced sounds.** As soon as the volume of the remote was above 0, the game would have sent its sounds to a speaker that the port does not have. Now the TV always plays them. This comes from the code, nobody listened to it.
+- **The volume would have silenced sounds.** As soon as the volume of the remote was above 0, the game would have sent its sounds to a speaker that the port does not have. Now the TV always plays them. This comes from the code, nobody listened to it. Since 2026-12-27 this depends on whether the remote has a speaker.
 
 The letters with serifs in the windows of the Home Menu are the game's own. The text shows the signs for 1 and 2, which the font of the port does not have.
 
@@ -788,7 +788,7 @@ After "Start game" in the pairing window, a page in white on black shows everybo
 
 ## The notices, 2026-12-27
 
-The last page before the game, white on black (`DrawNotices` in `PortRemoteWindow.cpp`). It waits for A: a remote, a click or Space, but not in the first 0.8 seconds. Enter does nothing there, because it is plus in the game. The prompt pulses every 2.4 seconds, slowly on purpose, so that it does not flash. Without `--remotes` the page is the only one. It does not show with `--hidden`, `--play` or `--speed`, unless `--notices` is there.
+The last page before the game, white on black (`DrawNotices` in `PortRemoteWindow.cpp`). It waits for A: a remote, a click or Space, but not while it fades in (0.25 seconds, after 0.5 seconds of black). Enter does nothing there, because it is plus in the game. The prompt pulses every 2.4 seconds, slowly on purpose, so that it does not flash. Without `--remotes` the page is the only one. It does not show with `--hidden`, `--play` or `--speed`, unless `--notices` is there.
 
 **Why each of them is there.** No source found requires one of them on a screen. This is research, not legal advice.
 
@@ -874,3 +874,74 @@ So the program most likely ended while it sent the code. The file does not say w
 | The game itself, killed while it sends the code | | The code is finished, no program is left |
 
 **Not tested:** the real Bluetooth of Windows, since the restart. Ending the helper in the Task Manager while it pairs could still crash the PC.
+
+## One window, the HOME menu and the mouse, 2026-12-27
+
+**One window.** The pairing, the credits, the notices and the game share one window. `PortWindowOpen` makes it, the pages draw into it, and then Aurora takes it over (`adopt_window` in `tools/aurora.patch`). Between the pages it is black.
+
+**The notices** come faster: 0.5 seconds of black and a fade of 0.25 seconds, instead of 1 and 0.8.
+
+**The mouse.** A mouse that stays at the same place for 5 seconds is hidden, in the pages and in the game. Only a movement shows it again. While the mouse points, the roll of the remote does not turn the hand (`kpad.cpp` in the patch). A movement of 8 pixels or more takes the pointer from the sensor bar for one second, as a click does.
+
+**The HOME menu** has the buttons "Return" and "Quit Program" where the original has "Wii Menu" and "Reset". "Quit Program" asks first and ends the program with code 0. The way back to the title ("Reset") is gone. "Close" at the top is hidden, and its place cannot be pressed. The HOME button still closes the menu.
+
+The names on the original buttons are pictures. `ButtonText` in `HBMBase.cpp` hides them and writes in the font of the game, because the font of this menu has no "Q".
+
+| Test | Result |
+| --- | --- |
+| Window handles in full screen, normal and borderless | One in each run, never without a window |
+| Return, HOME button, Quit Program with No and Yes, the place of "Close" | As described, in hidden runs |
+| Mouse on the pairing page and in the game | Hidden after 5 seconds, shown after a movement. With made up messages, not with a hand on the mouse |
+| A remote rolled by about 46 degrees, with a mouse pointer | The hand stays upright. Without the change it turns |
+
+## The speaker of the remote, 2026-12-27
+
+A real remote now plays its own sounds. The way there:
+
+1. The mixer makes a bus for each remote, and lowers it from 32000 to 6000 samples per second (`PortSoundMixerGetRemote`).
+2. The code of the game takes 40 samples at a time, and `WENCGetEncodeData` turns them into the 4-bit ADPCM of Yamaha, 20 bytes.
+3. `PortRemote.cpp` turns this into 3000 samples per second (`SpeakerFilter`, `SpeakerCode`) and sends 75 reports per second, from the thread that also reads the remote. It starts with six in hand and sends five of them at once, so the remote is always four ahead.
+
+**Late alarms.** The port leaves out repeats of an alarm that are late. Both users of the speaker therefore handle all the data that waits, not one packet per alarm.
+
+**Who plays a sound.** If none of the players it is for has a speaker that works, the TV plays it as before. So a mouse or a gamepad loses nothing. The speaker starts at 7 of 10. The HOME menu changes this, and it is not saved.
+
+| Test with a made up remote that writes down what it gets | Result |
+| --- | --- |
+| Speed, before the change to 3000 | 149 to 150 reports per second, longest gap 11 ms |
+| Sounds | Start of the game, a button, and the volume in the HOME menu arrive and are not silent |
+| Volume changed in the HOME menu | The next start of the speaker has the new value |
+| TV | Quieter while the remote has the sound, unchanged without a remote |
+
+**A real remote only croaked at 6000 samples per second,** which needs 150 reports per second. [WiiBrew](https://wiibrew.org/wiki/Wiimote) says that a remote takes about 100, unless the host sets shorter intervals for Bluetooth (sniff mode), as the Wii does. We know no function of Windows for that. The same page confirms the setup: 12000000 / 0x7D0 is 6000. The first made up remote took reports at any speed, so the tests did not show it.
+
+| Speed, with a made up remote that takes 100 reports per second | Two seconds of notes take |
+| --- | --- |
+| 2000, 3000 and 4000 | 2 seconds |
+| 6000 | 3 seconds, so the speaker runs dry all the time |
+
+`--test-speaker` plays notes on a real remote with several settings and prints how the sending went. `SOUND_RATE` and `SOUND_LEAD` in `PortRemote.cpp` set those of the game.
+
+**With a real remote (RVL-CNT-01, 2026-12-27):** the owner found 2000 the clearest, and 3000 better in tone. Windows takes the reports at once at every speed, so the times of sending show nothing. But fewer reports come back from the remote:
+
+| Samples per second | Reports to the remote | Reports back, two runs |
+| --- | --- | --- |
+| 2000 | 50 | 97, 98 |
+| 3000 | 75 | 95, 96 |
+| 4000 | 100 | 86, 83 |
+| 6000 | 150 | 47, 44 |
+
+So above 3000 the sound also costs motion. A guess for the lower clarity at 3000: some reports come late. So the remote now gets a few reports before it needs them (`SOUND_LEAD`). The owner compared 2000 and 3000 without a lead, 3000 with 2 and 4 reports, and 2500 with 2, and chose **3000 with 4**. With sounds of the game and a made up remote, the lead stays at 43 to 53 ms until the end of a sound. A sound starts up to 40 ms later than without it. **Not tested:** sounds of the game on the real remote with this setting.
+
+## The game ended after the notices, 2026-12-27
+
+"Launch" with the terminal on ended the game now and then, without a message, when Aurora wrote its first line (0xC0000409, an invalid stream).
+
+The game leaves the terminal that it starts with (`FreeConsole`) and opens its own. `FreeConsole` closes the handles by their numbers, but `stdout` and `stderr` kept these numbers. When they were opened again, they closed handles that belonged to something else by then, also each other's. Opening them as `NUL` before that is not enough, because they get the same numbers again. `LeaveTerminal` in `PortSettings.cpp` puts files that nobody needs on these numbers.
+
+| Starts under a debugger, terminal on | Bad handle |
+| --- | --- |
+| Only with `NUL` | 7 of 12 |
+| With `LeaveTerminal` | 0 of 14 |
+
+**To test such a start, do not send the output to a file.** The game then keeps its streams, and the fault cannot happen. Most of the broken starts also work by chance, so look for 0xC0000008 in a debugger instead of counting good starts.

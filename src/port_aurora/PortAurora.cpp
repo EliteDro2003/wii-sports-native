@@ -21,6 +21,7 @@
 #include <SDL3/SDL_video.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <mutex>
 #include <string>
 
@@ -53,6 +54,7 @@ struct WindowSettings {
 
 WindowSettings sWindow;
 SDL_Point sScreen;
+SDL_Window* spWindow; // Until Aurora has it
 bool sHidden;
 
 // 0 if there is no such screen
@@ -169,8 +171,62 @@ PortAuroraResult OpenFrame() {
 
 } // namespace
 
-PortWindowPlace PortWindowGetPlace() {
-    return {sWindow.type, sWindow.width, sWindow.height, sScreen.x, sScreen.y};
+SDL_Window* PortWindowOpen() {
+    if (spWindow != nullptr) {
+        return spWindow;
+    }
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+        std::fprintf(stderr, "No window: %s\n", SDL_GetError());
+        return nullptr;
+    }
+    // Opens on the right screen from the start. Moving a large window later failed once
+    SDL_DisplayID screen = FindScreen();
+    if (screen == 0) {
+        screen = SDL_GetPrimaryDisplay();
+    }
+    // In full screen, this is the window that Windows shows when the player leaves it
+    const bool full = sWindow.type == PORT_AURORA_FULLSCREEN;
+    const int center = static_cast<int>(SDL_WINDOWPOS_CENTERED_DISPLAY(screen));
+    const SDL_PropertiesID settings = SDL_CreateProperties();
+    SDL_SetStringProperty(settings, SDL_PROP_WINDOW_CREATE_TITLE_STRING, NAME);
+    SDL_SetNumberProperty(settings, SDL_PROP_WINDOW_CREATE_X_NUMBER, center);
+    SDL_SetNumberProperty(settings, SDL_PROP_WINDOW_CREATE_Y_NUMBER, center);
+    SDL_SetNumberProperty(settings, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, full ? 1280 : sWindow.width);
+    SDL_SetNumberProperty(settings, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, full ? 720 : sWindow.height);
+    // Like Aurora's own
+    SDL_SetNumberProperty(settings, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER,
+                          SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE);
+    SDL_SetBooleanProperty(settings, SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN, true);
+    spWindow = SDL_CreateWindowWithProperties(settings);
+    SDL_DestroyProperties(settings);
+    if (spWindow == nullptr) {
+        std::fprintf(stderr, "No window: %s\n", SDL_GetError());
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        return nullptr;
+    }
+
+    SDL_SetWindowMinimumSize(spWindow, 640, 480);
+    if (sWindow.type == PORT_AURORA_BORDERLESS) {
+        SDL_SetWindowBordered(spWindow, false);
+        SDL_SetWindowResizable(spWindow, false);
+        SDL_SetWindowSize(spWindow, sWindow.width, sWindow.height);
+        SDL_SetWindowPosition(spWindow, center, center);
+        SDL_SyncWindow(spWindow);
+    } else if (full) {
+        SDL_SetWindowFullscreen(spWindow, true);
+        SDL_SyncWindow(spWindow);
+    } else {
+        FitWindow(spWindow, screen);
+    }
+    return spWindow;
+}
+
+void PortWindowClose() {
+    if (spWindow != nullptr) {
+        SDL_DestroyWindow(spWindow);
+        spWindow = nullptr;
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    }
 }
 
 extern "C" {
@@ -196,21 +252,12 @@ void PortAuroraStart(int hidden) {
     config.msaa = sWindow.smooth ? 4 : 1; // The graphics card can do no other number
     config.windowPosX = -1;
     config.windowPosY = -1;
-    // In full screen, this is the window that Windows shows when the player leaves it
-    const bool full = sWindow.type == PORT_AURORA_FULLSCREEN;
-    config.windowWidth = full ? 1280 : sWindow.width;
-    config.windowHeight = full ? 720 : sWindow.height;
-    const bool main = sScreen.x == 0 && sScreen.y == 0;
-    config.startFullscreen = full && main;
-    // Opens on the right screen from the start. Moving a large window later failed once
-    SDL_DisplayID screen = 0;
-    if (!hidden && SDL_InitSubSystem(SDL_INIT_VIDEO)) {
-        screen = FindScreen();
-        if (screen == 0) {
-            screen = SDL_GetPrimaryDisplay();
-        }
-        config.windowPosX = static_cast<int>(SDL_WINDOWPOS_CENTERED_DISPLAY(screen));
-        config.windowPosY = config.windowPosX;
+    // Only for a window of Aurora's own, if its first way to draw does not work
+    config.windowWidth = sWindow.width;
+    config.windowHeight = sWindow.height;
+    if (!hidden) {
+        aurora::window::adopt_window(PortWindowOpen());
+        spWindow = nullptr;
     }
     config.logLevel = LOG_WARNING;
     // GXCopyDisp decides what the screen shows, and it can clear the picture
@@ -234,23 +281,6 @@ void PortAuroraStart(int hidden) {
     SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES, "0x057e/0x0306,0x057e/0x0330");
 
     aurora_initialize(0, nullptr, &config);
-    if (!hidden && sWindow.type == PORT_AURORA_BORDERLESS) {
-        SDL_Window* pWindow = aurora_get_window();
-        SDL_SetWindowBordered(pWindow, false);
-        SDL_SetWindowResizable(pWindow, false);
-        SDL_SetWindowSize(pWindow, sWindow.width, sWindow.height);
-        const int center = static_cast<int>(SDL_WINDOWPOS_CENTERED_DISPLAY(screen));
-        SDL_SetWindowPosition(pWindow, center, center);
-        SDL_SyncWindow(pWindow);
-    } else if (!hidden && !full) {
-        FitWindow(aurora_get_window(), screen);
-    }
-    if (!hidden && full && !main) {
-        // Aurora can do this only on the main screen
-        SDL_Window* pWindow = aurora_get_window();
-        SDL_SetWindowFullscreen(pWindow, true);
-        SDL_SyncWindow(pWindow);
-    }
     OpenFrame();
 }
 

@@ -137,6 +137,36 @@ void PortAuroraOpenRemotes(int barBelow);
 int PortAuroraSetMotor(int player, int on);
 
 /**
+ * @brief Switches the speaker of a real Wii Remote on, or off with a volume below 0
+ * @details On again sets it back, so the first data after it must not depend on older data.
+ *
+ * @param volume Up to 127
+ * @return 0 if this player has no real remote, or its speaker does not work
+ */
+int PortAuroraSetSpeaker(int player, int volume);
+
+void PortAuroraMuteSpeaker(int player, int on);
+
+/**
+ * @brief Plays notes on a real remote with several speeds, and prints how the sending went
+ * @return 0 if there is no remote
+ */
+int PortAuroraTestSpeaker(void);
+
+/**
+ * @return Whether the speaker is on
+ */
+int PortAuroraHasSpeaker(int player);
+
+/**
+ * @brief Plays 40 samples of ADPCM, for 1/150 of a second
+ * @param data PORT_AURORA_SPEAKER_SIZE bytes, or NULL to only ask whether there is a place
+ * @return 0 if there is no place for them yet
+ */
+#define PORT_AURORA_SPEAKER_SIZE 20
+int PortAuroraPlaySpeaker(int player, const void* data);
+
+/**
  * @brief Reads the Miis in the memory of a real Wii Remote
  * @details Takes about a second. The first call starts it, and later calls ask for
  * the result. The remote is not changed.
