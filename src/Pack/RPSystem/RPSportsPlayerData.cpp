@@ -823,7 +823,8 @@ void RPSportsPlayerData::read(EGG::RamStream& rStrm) {
     mPlayerFlags = rStrm.read_u32();
 
     for (int i = 0; i < RFL_CREATEID_LEN; i++) {
-        mCreateID.data[i] = rStrm.read_u8();
+        // The file has the order of the Wii, see PortEndianFaceData
+        mCreateID.data[i ^ 3] = rStrm.read_u8();
     }
 
     mDebutTime = rStrm.read_u32();
@@ -925,7 +926,7 @@ void RPSportsPlayerData::write(EGG::RamStream& rStrm) {
     rStrm.write_u32(mPlayerFlags);
 
     for (int i = 0; i < RFL_CREATEID_LEN; i++) {
-        rStrm.write_u8(mCreateID.data[i]);
+        rStrm.write_u8(mCreateID.data[i ^ 3]);
     }
 
     rStrm.write_u32(mDebutTime);

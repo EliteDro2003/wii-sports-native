@@ -141,7 +141,7 @@ The linker finds only names. It does not find code that reads the Wii's hardware
 
 - A sport other than Bowling
 - Playing with a real Wii Remote. The code is there, see [wii_remote.md](wii_remote.md)
-- A Mii from a Wii. The database of the port has the byte order of the PC, so a `RFL_DB.dat` from a Wii cannot be read
+- A Mii from a Wii. The database of the port has the byte order of the PC, so a `RFL_DB.dat` from a Wii cannot be read there. Since 2026-12-26 the folder `miis` takes it, see below
 
 ## Threads and interrupts, 2026-12-25
 
@@ -241,7 +241,7 @@ The older tests for threads, platform parts, effects, materials and sound classe
 - Pairing always finds nothing. The remotes come from Aurora: mouse, keyboard or gamepad. Since 2026-12-26 also from real ones, see [wii_remote.md](wii_remote.md).
 - The message board always answers with an error, so the game writes no messages.
 - `OSReport` prints to the error output. In the original it does nothing.
-- The game shows guest Miis only, because the Mii database starts empty.
+- The game shows guest Miis only, because the Mii database starts empty. Since 2026-12-26 the folder `miis` fills it.
 
 **Tests:** save data 156 checks at both sizes, 0 failed. The older tests for threads (5,691), platform parts (42,698), effects (100) and materials (6,178) pass at both sizes, those with Aurora (100,122) and drawing (53, hidden) as 64-bit.
 
@@ -642,3 +642,25 @@ The letters with serifs in the windows of the Home Menu are the game's own. The 
 Not tested: Reconnect with a real remote, or with more than one.
 
 **Checks:** 866 files compile as 32-bit and 64-bit, 226 symbols are missing without Aurora and 358 in Debug as before, and nothing is missing with it. Clang on `src/port` and `src/Pack/RPAudio`: no errors in 29 files, 32-bit and 64-bit.
+
+## Your own Miis, 2026-12-26
+
+`src/port/PortMii.cpp` puts the files of the folder `miis`, next to the program, into the Mii database at the start. It takes files with one Mii of a Wii (74 bytes, or 76 with a checksum) and the `RFL_DB.dat` of a Wii.
+
+The game saves the records of a Mii by its place in the database, and deletes them if another Mii or none is there. So:
+
+- A Mii keeps its place as long as its file is there. New ones get the first free place.
+- Without the folder, or if a file cannot be read, no Mii goes away.
+- Without a file, its Mii and its records are gone, as after deleting it in the Mii Channel.
+- A Mii without an ID gets one from the name of its file. So do not rename that file, or the records are gone. The same goes for the second of two different Miis with one ID.
+
+The save file has the ID in the order of the Wii now.
+
+| Test, scripted and hidden | Result |
+| --- | --- |
+| Miis with 74 and 76 bytes, one without an ID | The game shows them, with names, colors and faces |
+| A broken Mii, a text file | Left out, with a message |
+| Play a training game, end the program, add a Mii that comes first by name, start again | The game offers the last Mii. Its record and the training game that it opened are there |
+| Remove the file of that Mii | It is gone from the list, and its record from the save file |
+
+Not tested: Miis and a `RFL_DB.dat` from a real Wii. The test Miis were made for this, in the same format.
