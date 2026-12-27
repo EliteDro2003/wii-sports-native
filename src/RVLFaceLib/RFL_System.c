@@ -1,4 +1,5 @@
 #include <RVLFaceLib/RVLFaceLibInternal.h>
+#include <port/PortMii.h>
 
 #include <revolution/MEM.h>
 
@@ -141,6 +142,7 @@ static void bootloadDB2Res_(void) {
 }
 
 RFLErrcode RFLiBootLoadAsync(void) {
+    PortMiiUpdateDatabase();
     return RFLiBootLoadDatabaseAsync(bootloadDB2Res_);
 }
 
