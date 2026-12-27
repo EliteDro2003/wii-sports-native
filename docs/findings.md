@@ -718,7 +718,7 @@ Not tested: a real remote in the config program, the terminal next to a running 
 | Wrong screen, window too large | The window opened on the main screen and was moved later. It was as large as the screen, without room for its frame | It opens on the chosen screen and shrinks until the frame fits. The picture keeps its shape |
 | Launch without the pairing window | "Launch" did not pass `--remotes` | It does, and the first start goes on to the window too |
 | Silent opening sound | Windows plays only one such sound at a time, and the next one cut it off. A slow start of the sound device may add to it | The window plays through SDL. The device opens first, the first sound follows half a second later, and sounds do not cut each other |
-| Strap screen | The pictures of the disc are small | The game takes `pictures/strap.szs` next to the program, if it is there |
+| Strap screen | The pictures of the disc are small | The game takes `pictures/strap.szs` next to the program, if it is there. The owner went back to the original pictures, so it is not there now |
 | Results doubled | The blur takes samples a few dots apart. Its two copies had the size of the window, so the samples no longer touched | Both copies have the size of the Wii |
 | Tennis introduction doubled | The same, in the lighter kind of the depth blur | The copy that depth blur and glow share has the size of the Wii (`eggScreenEffectBase.cpp`). This corrects the glow of Boxing too |
 
