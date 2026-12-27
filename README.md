@@ -3,19 +3,19 @@
 A native Windows version of **Wii Sports** (US Revision 1), in progress.
 It builds on the matching decompilation in [wii-sports-decompilation](https://github.com/EliteDro2003/wii-sports-decompilation), which started from [doldecomp/ogws](https://github.com/doldecomp/ogws).
 
-**Status: playable in parts.** The game starts from your disc image, with its menus, music, sounds and save data. All five sports run in all their modes, and so does the fitness test. A real Wii Remote works. Its Nunchuk, which Boxing needs, is ready but was not tried with a real one yet.
+**Status: playable in parts.** The game starts from your disc image, with its menus, music, sounds and save data. All five sports run in all their modes, and so does the fitness test. A real Wii Remote works, and so does its Nunchuk, which Boxing needs. A person has played all five sports with them.
 
 ## Progress
 
 _As of 2026-12-26._
 
-### 88% seen working
+### 90% seen working
 
 Each bar counts the parts of the game that ran and looked right, out of all its parts. It does not say how much work is left.
 
 | Part | Progress | | Seen |
 | --- | --- | --- | --- |
-| **All** | `██████████████████████░░░` | **88%** | 46 of 52 |
+| **All** | `███████████████████████░░` | **90%** | 47 of 52 |
 | Menus and save data | `██████████████████████░░░` | **89%** | 8 of 9 |
 | Bowling | `█████████████████████████` | **100%** | 5 of 5 |
 | Golf | `█████████████████████████` | **100%** | 8 of 8 |
@@ -24,7 +24,7 @@ Each bar counts the parts of the game that ran and looked right, out of all its 
 | Boxing | `█████████████████████████` | **100%** | 5 of 5 |
 | Fitness test | `█████████████████████████` | **100%** | 2 of 2 |
 | Sound | `███████████████████░░░░░░` | **75%** | 3 of 4 |
-| Controls | `███████████░░░░░░░░░░░░░░` | **43%** | 3 of 7 |
+| Controls | `██████████████░░░░░░░░░░░` | **57%** | 4 of 7 |
 
 | Part | Works | Not seen yet |
 | --- | --- | --- |
@@ -33,15 +33,15 @@ Each bar counts the parts of the game that ran and looked right, out of all its 
 | Golf | Beginner, Intermediate, Expert, all nine holes, two players, all three training games | - |
 | Tennis | A single game, best of 3, best of 5, two to four players, all three training games | - |
 | Baseball | A game alone and with two players, all three training games | - |
-| Boxing | A match alone and with two players, all three training games. Only with a simulated Nunchuk | - |
+| Boxing | A match alone and with two players, all three training games | - |
 | Fitness test | The test, the graph of your results. Only with a guest Mii, which does not keep them | - |
 | Sound | Music, effects, reverb | The speaker of the remote. The TV plays its sounds |
-| Controls | Mouse and keyboard, buttons and motion of a real Wii Remote | Pointer with a sensor bar, rumble, several real remotes, Nunchuk |
+| Controls | Mouse and keyboard, buttons and motion of a real Wii Remote, a real Nunchuk | Pointer with a sensor bar, rumble, several real remotes |
 
 What these numbers do not say:
 
 - Nothing was compared with a Wii, neither the picture nor the sound.
-- Most of it was seen in pictures of scripted tests. A person has played Bowling with a real Wii Remote and has looked into Baseball.
+- Most of it was seen in pictures of scripted tests. With a real Wii Remote, a person has played all five sports and the first training game of each. The other training games, the fitness test and games of several players ran only in scripted tests.
 - "Works" means that it ran to its end without a stop and without a visible fault. Rare cases can still fail.
 
 The code itself is further than that:
