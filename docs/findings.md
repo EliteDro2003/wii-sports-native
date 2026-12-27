@@ -679,7 +679,7 @@ Not tested: Miis and a `RFL_DB.dat` from a real Wii. The test Miis were made for
 | Terminal | Opens a window with the messages of the game. It stays open after an error |
 | Miis | Adds Miis from files, from the `RFL_DB.dat` of a Wii and from a Wii Remote. Removes them into the recycle bin |
 
-"Launch" saves the settings and starts the game. If there is no `game.iso`, it asks for the disc image and writes its path into `settings.ini`. The game takes that one if it gets no path. If it is the wrong disc, the game forgets it again.
+"Launch" saves the settings and starts the game. If there is no `game.iso` next to the program, an `.iso` with another name there gets this name. It must have the size of a Wii disc (4,699,979,776 bytes) and start like Wii Sports for the USA, Revision 1, because other games have the same size. The game does this too if it gets no path. Files in other folders keep their names. If there is none, "Launch" asks for the disc image and writes its path into `settings.ini`. The game takes that one if it gets no path. If it is the wrong disc, the game forgets it again.
 
 At the first start, without a `settings.ini`, the game opens this program and waits. "Launch" goes on, "Close" ends the game. Hidden and scripted runs skip this.
 

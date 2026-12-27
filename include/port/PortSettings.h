@@ -58,6 +58,16 @@ bool PortSettingsGetDisc(wchar_t (&rPath)[PORT_PATH_MAX]);
 bool PortSettingsSetDisc(const wchar_t* pPath);
 
 /**
+ * @brief Looks for game.iso next to the program. If it is not there, a disc image of
+ * this game with another name gets that name
+ * @details The size alone is not enough, because most games of the Wii have the same.
+ * So this looks at the start of the file too. If the file cannot get the name, its path
+ * goes into the settings
+ * @returns Whether there is one, as game.iso or in the settings
+ */
+bool PortSettingsFindDisc();
+
+/**
  * @brief Opens wii-sports-config.exe and waits for it, at the first start
  * @param hasDisc Whether the game knows its disc image already
  * @returns Whether to start the game. Also if the program is not there

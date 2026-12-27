@@ -2,6 +2,7 @@
 #include <port/PortSettings.h>
 
 #include <cstdio>
+#include <cstring>
 #include <cwchar>
 
 #define NOMINMAX
@@ -41,6 +42,26 @@ void CreateSettingsFile(const wchar_t* pPath) {
         WriteFile(file, &mark, sizeof(mark), &written, NULL);
         CloseHandle(file);
     }
+}
+
+const long long DISC_SIZE = 4699979776; // A DVD with one layer
+
+// Wii Sports for the USA, Revision 1. PortDiscOpen checks the same
+bool IsDisc(const wchar_t* pPath) {
+    const HANDLE file =
+        CreateFileW(pPath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                    FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    unsigned char head[0x1C] = {};
+    DWORD size = 0;
+    const BOOL read = ReadFile(file, head, sizeof(head), &size, NULL);
+    CloseHandle(file);
+    // The name, the number of the disc, the revision, and the sign of a Wii disc
+    return read && size == sizeof(head) &&
+           std::memcmp(head, "RSPE01\x00\x01", 8) == 0 &&
+           std::memcmp(head + 0x18, "\x5D\x1C\x9E\xA3", 4) == 0;
 }
 
 } // namespace
@@ -190,4 +211,32 @@ void PortSettingsTerminal(bool on) {
             CloseHandle(process.hProcess);
         }
     }
+}
+
+bool PortSettingsFindDisc() {
+    wchar_t disc[PORT_PATH_MAX];
+    wchar_t path[PORT_PATH_MAX];
+    if (!PortPathNextToProgram(disc, L"game.iso") ||
+        !PortPathNextToProgram(path, L"*.iso")) {
+        return false;
+    }
+    if (GetFileAttributesW(disc) != INVALID_FILE_ATTRIBUTES) {
+        return true;
+    }
+
+    WIN32_FIND_DATAW data;
+    const HANDLE search = FindFirstFileW(path, &data);
+    if (search == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    bool found = false;
+    do {
+        const long long size =
+            static_cast<long long>(data.nFileSizeHigh) << 32 | data.nFileSizeLow;
+        found = !(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+                size == DISC_SIZE &&
+                PortPathNextToProgram(path, data.cFileName) && IsDisc(path);
+    } while (!found && FindNextFileW(search, &data));
+    FindClose(search);
+    return found && (MoveFileW(path, disc) || PortSettingsSetDisc(path));
 }
