@@ -20,6 +20,16 @@ This is a source port, not a static recompilation.
 - [docs/fan_findings.md](docs/fan_findings.md) collects things that fans of the game would enjoy: leftovers of the developers, hidden inputs, unused content, bugs. The owner wants it to grow. Add to it whenever something turns up.
 - [docs/port_notes.md](docs/port_notes.md) lists what was copied, what was left out and why, and the task list. [docs/code_map.md](docs/code_map.md) explains the game code.
 
+## Notes from the owner's test, 2026-12-26
+
+Not done yet. The owner said not to rebuild until they say so.
+
+1. The terminal should show debug information about the pairing: each search, the remotes it found, which code it tried, the error of Windows, and how long each step took.
+2. If the sound of the pairing loop plays for more than 5 seconds, play that sound at half the volume. Only that one.
+3. The picture of the remote that is being paired should pulse.
+4. The remote sometimes struggles to connect. **Possible cause, not proven:** if Windows still knows the remote from an earlier pairing, `PortPairRemotes` first removes it and pairs only after the next search. A search takes about 4 seconds, and the remote gives up after about 20. Note 1 should show it.
+5. The owner chose the 2560x1440 screen, and the game opened on the 1920x1080 one, larger than that screen. The saved settings were right: `Window=window`, 2560x1440, the screen at 1920, -93, both screens at 100%. **Certain:** the config program offers a window as large as the screen, and with its frame it does not fit. **Not known:** why it was on the other screen. `PortAuroraStart` opens the window on the main screen and then moves it. Try it with a real window.
+
 ## Start here
 
 1. Run `python tools/clang_check.py`. It should print the numbers in the next section. `--bits 32 -j 6` and `--bits 64 -j 6` can run at the same time.
