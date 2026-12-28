@@ -487,7 +487,7 @@ The disc of Wii Sports has no sound for the screen with the strap in its lists o
 
 **Open:**
 
-- The owner says that a real remote seems to work well in the game. The pointer with a sensor bar, rumble and the delay of 15 ms have no results of their own. Pairing with the red button was not tried.
+- The owner says that a real remote seems to work well in the game. The pointer with a sensor bar and the delay of 15 ms have no results of their own. Rumble works on the real remote, the owner says on 2026-12-27. Pairing with the red button was not tried.
 - The look of the pairing window: the owner has not judged it. They chose its sounds on 2026-12-27.
 - The "-TR" model, a DolphinBar, and more than one remote in the game.
 - Nunchuk, for Boxing. The other sports do not need it.
