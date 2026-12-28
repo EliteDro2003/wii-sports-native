@@ -900,7 +900,7 @@ A real remote now plays its own sounds. The way there:
 
 1. The mixer makes a bus for each remote, and lowers it from 32000 to 6000 samples per second (`PortSoundMixerGetRemote`).
 2. The code of the game takes 40 samples at a time, and `WENCGetEncodeData` turns them into the 4-bit ADPCM of Yamaha, 20 bytes.
-3. `PortRemote.cpp` turns this into 3000 samples per second (`SpeakerFilter`, `SpeakerCode`) and sends 75 reports per second, from the thread that also reads the remote. It starts with six in hand and sends five of them at once, so the remote is always four ahead.
+3. `PortRemote.cpp` takes the samples from before that step, turns them into 3000 per second and then into ADPCM (`SpeakerFilter`, `SpeakerCode`), and sends 75 reports per second, from the thread that also reads the remote. It starts with six in hand and sends five of them at once, so the remote is always four ahead.
 
 **Late alarms.** The port leaves out repeats of an alarm that are late. Both users of the speaker therefore handle all the data that waits, not one packet per alarm.
 
@@ -931,7 +931,16 @@ A real remote now plays its own sounds. The way there:
 | 4000 | 100 | 86, 83 |
 | 6000 | 150 | 47, 44 |
 
-So above 3000 the sound also costs motion. A guess for the lower clarity at 3000: some reports come late. So the remote now gets a few reports before it needs them (`SOUND_LEAD`). The owner compared 2000 and 3000 without a lead, 3000 with 2 and 4 reports, and 2500 with 2, and chose **3000 with 4**. With sounds of the game and a made up remote, the lead stays at 43 to 53 ms until the end of a sound. A sound starts up to 40 ms later than without it. **Not tested:** sounds of the game on the real remote with this setting.
+So above 3000 the sound also costs motion. A guess for the lower clarity at 3000: some reports come late. So the remote now gets a few reports before it needs them (`SOUND_LEAD`). The owner compared 2000 and 3000 without a lead, 3000 with 2 and 4 reports, and 2500 with 2, and chose **3000 with 4**. With sounds of the game and a made up remote, the lead stays at 43 to 53 ms until the end of a sound. A sound starts up to 40 ms later than without it.
+
+**Less noise, later that day.** The owner heard the sounds of the game on the real remote: better, but still with some crunch. The samples were turned into ADPCM twice, by the game at 6000 and by the port at 3000. Now `WENCGetEncodeData` in `PortDevice.cpp` keeps the samples that it gets, and the remote gets only the second ADPCM. `SpeakerCode::WriteAll` also looks for the best codes of a whole report, not of each sample. It takes 0.1 ms per report. The filter is longer, so that tones above the limit do not come back as wrong ones.
+
+| 29 sounds of the menus, all equally loud | Sound over noise, average |
+| --- | --- |
+| Before | 12.3 dB |
+| Now | 17.6 dB |
+
+`--test-speaker` plays its notes the old way, the new way, and the new way with 3400 samples per second. On the real remote the owner chose **the new way with 3000**, which the game uses. In two runs, 93 and 94 reports per second came back at 3000, and 90 and 86 at 3400. **Not confirmed yet:** the sounds of the game with it.
 
 **All 15 training games again, the same day:** scripted, hidden and at twice the speed, with a guest Mii. None stopped, each reached its result, and the log has only the known lines. The first training game of each sport also ran in real time with a made up remote for the speaker: 31 to 67 sounds each, and the speaker never ran empty in a loud part of one.
 

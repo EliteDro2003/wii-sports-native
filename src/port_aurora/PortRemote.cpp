@@ -196,9 +196,11 @@ void ReadNunchuk(const uint8_t* pData, const Calibration& rCalibration, const in
 /******************************************************************************
  * Speaker
  ******************************************************************************/
-// The ADPCM of Yamaha, see WENCGetEncodeData in PortDevice.cpp
+// The ADPCM of Yamaha, see WENCGetEncodeData in PortDevice.cpp. The remote does Read
 class SpeakerCode {
 public:
+    using Sound = std::array<uint8_t, PORT_AURORA_SPEAKER_SIZE>;
+
     int Read(int code) {
         static const int FACTORS[8] = {230, 230, 230, 230, 307, 409, 512, 614};
         const int move = mStep * ((code & 7) * 2 + 1) / 8;
@@ -214,7 +216,63 @@ public:
         return code;
     }
 
+    // One report. Write takes the best code for each sample, but a step that fits now can
+    // be a bad one for the next samples. So this follows the best few ways through all of
+    // them, which leaves less noise
+    Sound WriteAll(const int* pSamples) {
+        struct Way {
+            SpeakerCode code;
+            double error;
+            int before; // Its place among the ways of the last sample
+            int value;
+        };
+        std::array<std::array<Way, WAY_NUM>, SOUND_NUM + 1> ways;
+        std::array<Way, WAY_NUM * TRY_NUM> next;
+        ways[0][0] = {*this, 0.0, 0, 0};
+        size_t num = 1;
+        for (int i = 0; i < SOUND_NUM; i++) {
+            size_t nextNum = 0;
+            for (size_t j = 0; j < num; j++) {
+                const Way& rWay = ways[i][j];
+                // The codes around the best one. The others are never good enough
+                SpeakerCode best = rWay.code;
+                const int value = best.Write(pSamples[i]);
+                const int middle = value & 8 ? 7 - (value & 7) : value + 8; // From low to high
+                const int first = std::clamp(middle - TRY_NUM / 2, 0, 16 - TRY_NUM);
+                for (int k = first; k < first + TRY_NUM; k++) {
+                    Way& rNew = next[nextNum++];
+                    rNew.code = rWay.code;
+                    rNew.value = k < 8 ? 15 - k : k - 8;
+                    const double error = rNew.code.Read(rNew.value) - pSamples[i];
+                    rNew.error = rWay.error + error * error;
+                    rNew.before = static_cast<int>(j);
+                }
+            }
+            std::sort(next.begin(), next.begin() + nextNum, [](const Way& a, const Way& b) { return a.error < b.error; });
+            num = 0;
+            for (size_t j = 0; j < nextNum && num < WAY_NUM; j++) {
+                // Two ways to the same place go on in the same way
+                const Way& rWay = next[j];
+                if (std::none_of(ways[i + 1].begin(), ways[i + 1].begin() + num, [&](const Way& rOther) {
+                        return rOther.code.mLast == rWay.code.mLast && rOther.code.mStep == rWay.code.mStep;
+                    })) {
+                    ways[i + 1][num++] = rWay;
+                }
+            }
+        }
+        Sound sound = {};
+        for (int i = SOUND_NUM, place = 0; i > 0; i--) {
+            const Way& rWay = ways[i][place];
+            sound[(i - 1) / 2] |= static_cast<uint8_t>(rWay.value << (i % 2 ? 4 : 0));
+            place = rWay.before;
+        }
+        *this = ways[SOUND_NUM][0].code;
+        return sound;
+    }
+
 private:
+    static constexpr size_t WAY_NUM = 16;
+    static constexpr int TRY_NUM = 5;
     int mLast = 0;
     int mStep = 127;
 };
@@ -253,7 +311,7 @@ public:
     }
 
 private:
-    static constexpr int SIZE = 24;
+    static constexpr int SIZE = 64; // With 24, tones above the limit came back as wrong ones
     std::array<float, SIZE> mOld = {};
     int mRate;
     int mPart = 0;
@@ -518,8 +576,9 @@ public:
         mMotor = on;
     }
 
-    // See PortAuroraSetSpeaker
-    bool SetSpeaker(int volume, int rate = SOUND_RATE, int lead = SOUND_LEAD) {
+    // See PortAuroraSetSpeaker. twice is only for the test: it turns the sound into ADPCM
+    // two times, as the port did at first
+    bool SetSpeaker(int volume, int rate = SOUND_RATE, int lead = SOUND_LEAD, bool twice = false) {
         const std::lock_guard lock(mMutex);
         if (mSpeakerFailed) {
             return false;
@@ -528,6 +587,7 @@ public:
         mSoundRate = rate;
         mSoundLead = lead;
         mSoundLate = mSoundLongest = 0;
+        mTwice = twice;
         mFrom = SpeakerCode();
         mTo = SpeakerCode();
         mFilter = SpeakerFilter(rate);
@@ -543,15 +603,20 @@ public:
     }
 
     // nullptr only asks
-    bool Play(const uint8_t* pData) {
+    bool Play(const short* pSamples) {
         const std::lock_guard lock(mMutex);
         if (mSpeaker < 0 || mSpeakerFailed || mSounds.size() >= SOUND_MAX) {
             return false;
         }
-        if (pData != nullptr) {
+        if (pSamples != nullptr) {
             mSoundTime = SDL_GetTicksNS();
             for (int i = 0; i < SOUND_NUM; i++) {
-                mFilter.Add(mFrom.Read(pData[i / 2] >> (i % 2 ? 0 : 4) & 0xF), &mSamples);
+                int sample = pSamples[i];
+                if (mTwice) {
+                    SpeakerCode reader = mFrom;
+                    sample = reader.Read(mFrom.Write(sample));
+                }
+                mFilter.Add(sample, &mSamples);
             }
             PackSounds();
         }
@@ -899,6 +964,10 @@ private:
                 mFirstTime = SDL_GetTicksNS();
             }
             auto& rSound = mSounds.emplace_back();
+            if (!mTwice) {
+                rSound = mTo.WriteAll(&mSamples[done]);
+                continue;
+            }
             for (int i = 0; i < SOUND_NUM; i += 2) {
                 const int high = mTo.Write(mSamples[done + i]);
                 rSound[i / 2] = static_cast<uint8_t>(high << 4 | mTo.Write(mSamples[done + i + 1]));
@@ -1109,7 +1178,8 @@ private:
     uint64_t mFirstTime = 0;       // When the first of them was ready
     uint64_t mSoundTime = 0;       // When the game sent the last data
     std::vector<int> mSamples;     // Not enough for a report yet
-    SpeakerCode mFrom;             // What the game sends
+    bool mTwice = false;           // See SetSpeaker
+    SpeakerCode mFrom;             // Only for that
     SpeakerCode mTo;               // What the remote gets
     SpeakerFilter mFilter{SOUND_RATE};
     std::atomic<int> mSoundRate = SOUND_RATE;
@@ -1428,8 +1498,8 @@ int PortAuroraHasSpeaker(int player) {
            sPlayers[player]->HasSpeaker();
 }
 
-int PortAuroraPlaySpeaker(int player, const void* data) {
-    return PortAuroraHasSpeaker(player) && sPlayers[player]->Play(static_cast<const uint8_t*>(data));
+int PortAuroraPlaySpeaker(int player, const short* samples) {
+    return PortAuroraHasSpeaker(player) && sPlayers[player]->Play(samples);
 }
 
 int PortAuroraReadMiis(int player, void* data) {
@@ -1532,22 +1602,23 @@ int PortAuroraTestSpeaker(void) {
         PortRemoteStop();
         return 0;
     }
-    std::printf("Hold the remote to your ear. The same four notes play five times.\n\n");
+    std::printf("Hold the remote to your ear. The same four notes play three times.\n\n");
     std::fflush(stdout);
     SDL_Delay(3000);
 
-    // The owner heard 2000, 3000, 4000 and 6000 without a lead: 2000 was the clearest, 3000 had
-    // the better tone
+    // The first one is how the owner chose 3000 with four reports ahead, among 2000 to 6000.
+    // The game uses the second one
     const struct {
         int rate;
         int lead;
-    } TESTS[] = {{2000, 0}, {3000, 0}, {3000, 2}, {3000, 4}, {2500, 2}};
+        bool twice;
+    } TESTS[] = {{SOUND_RATE, SOUND_LEAD, true}, {SOUND_RATE, SOUND_LEAD, false}, {3400, SOUND_LEAD, false}};
     const float NOTES[] = {523.3f, 659.3f, 784.0f, 1046.5f};
     for (int number = 0; number < static_cast<int>(std::size(TESTS)) && remote->IsConnected(); number++) {
-        std::printf("Number %d: %d samples per second, %d reports ahead ...", number + 1, TESTS[number].rate,
-                    TESTS[number].lead);
+        std::printf("Number %d: %d samples per second, %s ...", number + 1, TESTS[number].rate,
+                    TESTS[number].twice ? "as before" : "less noise");
         std::fflush(stdout);
-        remote->SetSpeaker(89, TESTS[number].rate, TESTS[number].lead);
+        remote->SetSpeaker(89, TESTS[number].rate, TESTS[number].lead, TESTS[number].twice);
         SDL_Delay(500);
         Report report;
         Calibration calibration;
@@ -1557,18 +1628,17 @@ int PortAuroraTestSpeaker(void) {
         remote->GetNewest(&report, &calibration, &battery, &before);
         const uint64_t begin = SDL_GetTicksNS();
 
-        SpeakerCode code;
         double angle = 0.0;
         const int LENGTH = SOUND_RATE_GAME / 2; // Of one note
         for (int i = 0; i < LENGTH * 4 && remote->IsConnected();) {
-            uint8_t data[PORT_AURORA_SPEAKER_SIZE] = {};
+            short samples[SOUND_NUM];
             for (int j = 0; j < SOUND_NUM; j++, i++) {
                 const int place = i % LENGTH;
                 const double loud = std::min({place / 100.0, (LENGTH - place) / 1000.0, 1.0});
                 angle += 2.0 * 3.14159265 * NOTES[std::min(i / LENGTH, 3)] / SOUND_RATE_GAME;
-                data[j / 2] |= code.Write(static_cast<int>(std::sin(angle) * loud * 12000.0)) << (j % 2 ? 0 : 4);
+                samples[j] = static_cast<short>(std::sin(angle) * loud * 12000.0);
             }
-            while (!remote->Play(data) && remote->IsConnected()) {
+            while (!remote->Play(samples) && remote->IsConnected()) {
                 SDL_Delay(2);
             }
         }

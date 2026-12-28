@@ -159,12 +159,13 @@ int PortAuroraTestSpeaker(void);
 int PortAuroraHasSpeaker(int player);
 
 /**
- * @brief Plays 40 samples of ADPCM, for 1/150 of a second
- * @param data PORT_AURORA_SPEAKER_SIZE bytes, or NULL to only ask whether there is a place
+ * @brief Plays 40 samples, for 1/150 of a second. The remote gets PORT_AURORA_SPEAKER_SIZE bytes
+ * @param samples The samples before the game turns them into ADPCM, which would add noise. NULL
+ * only asks whether there is a place
  * @return 0 if there is no place for them yet
  */
 #define PORT_AURORA_SPEAKER_SIZE 20
-int PortAuroraPlaySpeaker(int player, const void* data);
+int PortAuroraPlaySpeaker(int player, const short* samples);
 
 /**
  * @brief Reads the Miis in the memory of a real Wii Remote
