@@ -9,9 +9,29 @@ It is built from the finished [Wii Sports decompilation](https://github.com/Elit
 - **Your own Miis,** from files or from a Wii Remote
 - **Save data** on your PC
 
-[Screenshots](#screenshots) · [Progress](#progress) · [Build it](#build-and-play-wii-sports-on-windows) · [FAQ](#faq) · [Documentation](#documentation) · [Credits](#credits) · [License](#license)
+[Download](#download-and-play) · [Screenshots](#screenshots) · [Progress](#progress) · [Build it](#build-it-yourself) · [FAQ](#faq) · [Documentation](#documentation) · [Credits](#credits) · [License](#license)
 
-**Status: playable, in progress.** There is no download yet, you build it yourself. The game starts from your disc image, with its menus, music, sounds and save data. All five sports run in all their modes, and so does the fitness test. A real Wii Remote works, and so does its Nunchuk, which Boxing needs. A person has played all five sports with them.
+**Status: playable, in progress.** The first version, v0.1.0, is an early one (a pre-release). The game starts from your disc image, with its menus, music, sounds and save data. All five sports run in all their modes, and so does the fitness test. A real Wii Remote works, and so does its Nunchuk, which Boxing needs. A person has played all five sports with them.
+
+## Download and play
+
+You need 64-bit Windows, of which only Windows 11 was tested, and a disc image of your own copy of Wii Sports, US Revision 1 (`RSPE01`). For the sports you also need a real Wii Remote and Bluetooth, and a Nunchuk for Boxing.
+
+1. Download the ZIP from [the releases](https://github.com/EliteDro2003/wii-sports-native/releases) and unpack all of it into a folder of its own.
+2. Start `wii-sports-config.exe` and click "Launch". The first time it asks for your disc image.
+3. Hold 1 and 2 on the Wii Remote to pair it, see [Real Wii Remote](docs/wii_remote.md).
+
+The program is not signed, so Windows may warn before the first start. No game files are included.
+
+### Controls and settings
+
+The mouse is the pointer. Its left button or Space is A, its right button is B. The left button also works while a real Wii Remote is connected. The keys 1 and 2, the arrows, Enter (plus), Tab (minus) and Backspace (Home) are the other buttons. The save data is in the folder `save` next to the program. Keep that folder when you change to a newer version.
+
+`wii-sports-config.exe` has the settings: window or full screen, which screen, aspect ratio, resolution and anti-aliasing. "Launch" does not ask for the disc image if it is next to the program: an `.iso` with any name is renamed to `game.iso`. The game opens this program by itself at its first start. It also adds your own Miis, from files or from a connected Wii Remote, and can open a terminal with the messages of the game. The Miis are in the folder `miis` next to the program.
+
+"Launch" also opens a window that pairs up to four real Wii Remotes. Without the settings program, add `--remotes` for it. After it, the credits show for 5 seconds.
+
+Before every start, a page tells what to know before you play. It waits for A: on a Wii Remote, with a click or with Space.
 
 ## Screenshots
 
@@ -31,7 +51,7 @@ Taken from this port at 2560x1440 with 4x anti-aliasing. Click one for the full 
 
 ## Progress
 
-_As of 2026-12-26._
+_As of 2026-12-27._
 
 ### 90% seen working
 
@@ -65,7 +85,7 @@ Each bar counts the parts of the game that ran and looked right, out of all its 
 What these numbers do not say:
 
 - Nothing was compared with a Wii, neither the picture nor the sound.
-- Most of it was seen in pictures of scripted tests. With a real Wii Remote, a person has played all five sports and the first training game of each. The other training games, the fitness test and games of several players ran only in scripted tests.
+- Most of it was seen in pictures of scripted tests. With a real Wii Remote, a person has played all five sports and all the training games. The fitness test and games of several players ran only in scripted tests.
 - "Works" means that it ran to its end without a stop and without a visible fault. Rare cases can still fail.
 
 The code itself is further than that:
@@ -75,7 +95,7 @@ The code itself is further than that:
 | Compiles, as 32-bit and 64-bit | `█████████████████████████` | **100%** | 869 of 869 files |
 | Links, as 64-bit | `█████████████████████████` | **100%** | nothing is missing |
 
-## Build and play Wii Sports on Windows
+## Build it yourself
 
 You need Visual Studio with C++, Python and a disc image of your own copy of Wii Sports, US Revision 1 (`RSPE01`):
 
@@ -85,23 +105,15 @@ You need Visual Studio with C++, Python and a disc image of your own copy of Wii
 
 **Setting it up with an AI assistant?** Tell it to read [AGENTS.md](AGENTS.md) first. It has each step, how to check it, and what to do about errors.
 
-The mouse is the pointer. Its left button or Space is A, its right button is B. The left button also works while a real Wii Remote is connected. The keys 1 and 2, the arrows, Enter (plus), Tab (minus) and Backspace (Home) are the other buttons. The save data is in the folder `save` next to the program.
-
-`build/64-Release/wii-sports-config.exe` has the settings: window or full screen, which screen, aspect ratio, resolution and anti-aliasing. "Launch" starts the game, and the first time it asks for your disc image. It does not ask if the image is next to the program: an `.iso` with any name is renamed to `game.iso`. The game opens this program by itself at its first start. It also adds your own Miis, from files or from a connected Wii Remote, and can open a terminal with the messages of the game. They are in the folder `miis` next to the program.
-
-"Launch" also opens a window that pairs up to four real Wii Remotes. Without the settings program, add `--remotes` for it, see [Real Wii Remote](docs/wii_remote.md). After it, the credits show for 5 seconds.
-
-Before every start, a page tells what to know before you play. It waits for A: on a Wii Remote, with a click or with Space.
-
 ## FAQ
 
 ### Can I play Wii Sports on PC without an emulator?
 
-Yes. This port turns the game's code into a normal Windows program. It does not need Dolphin or another emulator. You build it yourself, and you need a disc image of your own copy.
+Yes. This port turns the game's code into a normal Windows program. It does not need Dolphin or another emulator. You need a disc image of your own copy.
 
 ### Where can I download the Wii Sports PC port?
 
-There is no finished program to download yet. Clone this repository and follow [the build steps](#build-and-play-wii-sports-on-windows).
+On [the releases page](https://github.com/EliteDro2003/wii-sports-native/releases) of this repository, as a ZIP for Windows. You can also [build it yourself](#build-it-yourself).
 
 ### Does it include the game, a ROM or an ISO?
 
@@ -151,7 +163,7 @@ Are you on the list and want to change your entry or be taken out? Open an issue
 
 ## License
 
-The copied code is [CC0](licenses/wii-sports-decompilation-CC0.txt), except the headers in `include/revolution/BTE`, which are under the [Apache License 2.0](include/revolution/BTE/MODULE_LICENSE_APACHE2).
+The copied code is [CC0](licenses/wii-sports-decompilation-CC0.txt), except the headers in `include/revolution/BTE`, which are under the [Apache License 2.0](licenses/Apache-2.0.txt). The download also has libraries of others. Their licenses are in its folder `licenses`.
 
 This repository does not contain any game files. You need your own copy of the game. The screenshots show the game, and what they show belongs to Nintendo.
 

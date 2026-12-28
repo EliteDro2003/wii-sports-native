@@ -802,7 +802,7 @@ The last page before the game, white on black (`DrawNotices` in `PortRemoteWindo
 
 **Do not write there:** "no copyright infringement intended" (no defense), "this is legal", or "contains no code of Nintendo" (the source is a decompilation).
 
-**Before a finished program is published,** the license texts of Aurora, Dawn, SDL and the other libraries have to go with it. `licenses` only has the one of the decompilation.
+**A finished program needs the license texts** of Aurora, Dawn, SDL and the other libraries. `tools/release.py` puts them into the ZIP. The ones that do not come with their sources are in `licenses`: `dawn.txt`, `directx-shader-compiler.txt` and `nod.txt`. Get them again when Aurora takes other versions of these.
 
 | Test, in a window outside the screen | Result |
 | --- | --- |
