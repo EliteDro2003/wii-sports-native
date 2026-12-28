@@ -933,6 +933,10 @@ A real remote now plays its own sounds. The way there:
 
 So above 3000 the sound also costs motion. A guess for the lower clarity at 3000: some reports come late. So the remote now gets a few reports before it needs them (`SOUND_LEAD`). The owner compared 2000 and 3000 without a lead, 3000 with 2 and 4 reports, and 2500 with 2, and chose **3000 with 4**. With sounds of the game and a made up remote, the lead stays at 43 to 53 ms until the end of a sound. A sound starts up to 40 ms later than without it. **Not tested:** sounds of the game on the real remote with this setting.
 
+**All 15 training games again, the same day:** scripted, hidden and at twice the speed, with a guest Mii. None stopped, each reached its result, and the log has only the known lines. The first training game of each sport also ran in real time with a made up remote for the speaker: 31 to 67 sounds each, and the speaker never ran empty in a loud part of one.
+
+**Played by the owner later that day:** all 15 training games with a real Wii Remote. They found them good, apart from two faults: a black wall in Bowling and effects that lag, see [below](#the-black-wall-and-the-lag-of-effects-2026-12-27).
+
 ## The game ended after the notices, 2026-12-27
 
 "Launch" with the terminal on ended the game now and then, without a message, when Aurora wrote its first line (0xC0000409, an invalid stream).
@@ -945,3 +949,18 @@ The game leaves the terminal that it starts with (`FreeConsole`) and opens its o
 | With `LeaveTerminal` | 0 of 14 |
 
 **To test such a start, do not send the output to a file.** The game then keeps its streams, and the fault cannot happen. Most of the broken starts also work by chance, so look for 0xC0000008 in a debugger instead of counting good starts.
+
+## The black wall and the lag of effects, 2026-12-27
+
+**The wall behind the Mii was black for a moment** in Picking Up Spares and Spin Control, when the page with the record closed. `RPBowSequenceChallengeUpdateIntro` showed the lanes instead of the lounge, but the camera left the lounge one frame later, in `RPBowSequenceChallengeUpdateStageView`. That is in the code of the original too. The PC can hold this one frame for longer, because the next one sets up the stage. Both change in the same frame now. The normal game always did it that way. Power Throws has no lounge.
+
+**Effects stopped the picture** when they showed for the first time, for example hard punches and the bag that flies off. Aurora makes a shader when the game first needs it. Measured in Working the Bag, in real time at 2560x1440 with anti-aliasing, with the same punches:
+
+| Shader cache | Stops over 50 ms from the start of the training | Longest |
+| --- | --- | --- |
+| Has not seen the training | 12 | 484 ms |
+| Of a player who has | 0 | |
+
+Aurora reads the list `initial_pipeline_cache.db` next to the program at the start, and makes the shaders in it in the background. `tools/shader_list.py` makes this file from the caches of finished sessions. With an empty cache and a list of 895, all were ready after 55 seconds, and the title ran without a stop. Who gets to a sport sooner still sees stops: a Bowling game that began after 42 seconds had some until 63 seconds. Shaders that no session has seen are not in the list. The file is not in the repository.
+
+**Not a fault:** the last replay of a strike shows the pins in slow motion (`slowImpactFrames`), a glove stops for a moment when it hits (`mHitStop`), and a hard hit slows a Boxing match down (`RPBoxSlowManager`). The original does that.

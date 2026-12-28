@@ -1008,8 +1008,9 @@ void RPBowSequenceChallengeUpdateIntro(RPBowSequenceChallenge* pSeq) {
         pUi->done = 0;
         pSeq->mode = RPBowSequenceChallenge::EMode_StageView;
         pSeq->timer = -1;
-        pSeq->pObjMgr->entities.pField->mSceneFlags =
-            RPBowField::ESceneFlag_Lanes;
+        // PORT: the original already shows the lanes here, one frame before
+        // the camera leaves the lounge. The wall was black in that frame.
+        // RPBowSequenceChallengeUpdateStageView does it now
     }
 
     RPBowPlayerCalc(pSeq->pPlayer, pSeq->pCamera->GetPlayerAlpha(), 0);
@@ -1036,6 +1037,8 @@ void RPBowSequenceChallengeUpdateStageView(RPBowSequenceChallenge* pSeq) {
         pScore->stage = pScore->GetStage();
 
         StartStageView(pSeq->pCamera, pSeq->pScore->GetStage());
+        pSeq->pObjMgr->entities.pField->mSceneFlags =
+            RPBowField::ESceneFlag_Lanes; // PORT: with the camera, see the intro
         pSeq->pUi->SetShowChallengeStage(true);
         s32 stage = pSeq->pScore->GetStage();
         s32 currentNo = RPSportsPlayerMgr::GetInstance()->GetCurrentPlayer();
