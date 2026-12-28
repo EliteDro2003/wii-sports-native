@@ -39,6 +39,9 @@ add_compile_options(
     # is a 32-bit number that becomes a pointer (4312). Small numbers in a void*
     # go through std::intptr_t
     /we4302 /we4311 /we4312
+    # Messages name the source files. Without this, they show where the folder is on
+    # the PC that built it
+    "/d1trimfile:$<SHELL_PATH:${CMAKE_SOURCE_DIR}/>"
     $<$<COMPILE_LANGUAGE:CXX>:/permissive>
     # Without this, lang.h takes the compiler for C++98
     $<$<COMPILE_LANGUAGE:CXX>:/Zc:__cplusplus>)

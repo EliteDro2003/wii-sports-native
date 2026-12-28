@@ -125,6 +125,14 @@ The check finds compile errors only. It says nothing about linking or about corr
 - Keep slow commands short: split them and run the parts at the same time.
 - In the decompilation repository, chat replies are terse by default ("caveman mode"). Ask whether the owner wants that here too.
 
+## Make a release
+
+1. Build with `python tools/link_check.py --aurora`, then `python tools/release.py v0.1.0` with the new version. The ZIP goes to `build/release`.
+2. Unpack it somewhere else and start it with a `PATH` that only has the folders of Windows. That shows whether a DLL is missing.
+3. Ask the owner, then push, and make the release with `gh release create`. The website is `site/index.html`, and GitHub shows the copy on the branch `gh-pages`.
+
+The first one is v0.1.0 of 2026-12-27, a pre-release. The owner chose to publish the finished program.
+
 ## Open decisions for the owner
 
 - **Photos in the public repository.** `assets/credits` has the profile photos of 43 GitHub accounts, some with real faces. A push publishes them. The other way is to keep only the names in git and to load the photos while building.
