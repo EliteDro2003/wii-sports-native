@@ -263,12 +263,18 @@ BOOL WPADCanSendStreamData(s32 chan) {
     return PortAuroraPlaySpeaker(chan, NULL);
 }
 
+// The last samples that WENCGetEncodeData got, and where it put them. The remote gets
+// fewer samples per second than the game makes, so they are turned into ADPCM later
+static s16 sSpeakerSamples[PORT_AURORA_SPEAKER_SIZE * 2];
+static const void* spSpeakerData;
+
+// The game and the HOME Menu both call WENCGetEncodeData right before
 s32 WPADSendStreamData(s32 chan, void* pData, u16 len) {
     if (!PortAuroraHasSpeaker(chan)) {
         return WPAD_ERR_NO_CONTROLLER;
     }
-    if (len == PORT_AURORA_SPEAKER_SIZE) {
-        PortAuroraPlaySpeaker(chan, pData);
+    if (len == PORT_AURORA_SPEAKER_SIZE && pData == spSpeakerData) {
+        PortAuroraPlaySpeaker(chan, sSpeakerSamples);
     }
     return WPAD_ERR_OK;
 }
@@ -288,6 +294,11 @@ s32 WENCGetEncodeData(WENCInfo* info, u32 flag, const s16* pcmData, s32 samples,
         step = STEP_MIN;
     }
     std::memset(adpcmData, 0, (samples + 1) / 2);
+    spSpeakerData = NULL;
+    if (samples == ARRAY_SIZE(sSpeakerSamples)) {
+        std::memcpy(sSpeakerSamples, pcmData, sizeof(sSpeakerSamples));
+        spSpeakerData = adpcmData;
+    }
 
     for (s32 i = 0; i < samples; i++) {
         const s32 change = pcmData[i] - last;
