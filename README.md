@@ -60,7 +60,7 @@ Each bar counts the parts of the game that ran and looked right, out of all its 
 | Boxing | A match alone and with two players, all three training games | - |
 | Fitness test | The test, the graph of your results. Only with a guest Mii, which does not keep them | - |
 | Sound | Music, effects, reverb, the speaker of the remote, a little duller than on a Wii | |
-| Controls | Mouse and keyboard, buttons and motion of a real Wii Remote, a real Nunchuk | Pointer with a sensor bar, rumble, several real remotes |
+| Controls | Mouse and keyboard, buttons and motion of a real Wii Remote, a real Nunchuk, rumble | Pointer with a sensor bar, several real remotes |
 
 What these numbers do not say:
 
@@ -113,7 +113,7 @@ US Revision 1, game ID `RSPE01`. Other versions are not supported.
 
 ### Does it work with a real Wii Remote?
 
-Yes, over Bluetooth. Hold 1 and 2 to pair it, see [how to use a real Wii Remote on PC](docs/wii_remote.md). Boxing needs a Nunchuk. The pointer with a sensor bar, rumble and several real remotes at once are not confirmed yet.
+Yes, over Bluetooth. Hold 1 and 2 to pair it, see [how to use a real Wii Remote on PC](docs/wii_remote.md). Boxing needs a Nunchuk. Rumble works. The pointer with a sensor bar and several real remotes at once are not confirmed yet.
 
 ### Can I play without a Wii Remote?
 
