@@ -236,6 +236,8 @@ const char* PortOptionsRead(int argc, char** argv) {
             const int speed = std::atoi(argv[++i]);
             gPortSpeed = speed < 1 ? 1 : speed > 16 ? 16 : speed;
             PortAuroraSetSpeed(gPortSpeed);
+        } else if (std::strcmp(argv[i], "--shaders") == 0) {
+            PortAuroraShowShaders();
         } else if (std::strcmp(argv[i], "--debug-menu") == 0) {
             gPortDebugMenu = true;
         } else if (std::strcmp(argv[i], "--no-remote") == 0) {

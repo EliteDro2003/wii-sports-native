@@ -238,6 +238,397 @@ index 7f05dc6..09fbe40 100644
      };
      const bool needsOpaqueAlpha = !isDepth && !gx::efb_has_alpha(convReq.srcFmt);
      const bool sameFormat =
+diff --git a/lib/gfx/pipeline_cache.cpp b/lib/gfx/pipeline_cache.cpp
+index 46a9903..dc7be24 100644
+--- a/lib/gfx/pipeline_cache.cpp
++++ b/lib/gfx/pipeline_cache.cpp
+@@ -42,6 +42,8 @@ using NewPipelineCallback = std::function<CompiledPipeline()>;
+ 
+ struct PendingPipeline {
+   PipelineRef hash;
++  HashType cacheKey;
++  bool offscreen;
+   NewPipelineCallback create;
+ };
+ 
+@@ -51,6 +53,7 @@ struct PipelineCacheWrite {
+   uint32_t configVersion;
+   ByteBuffer config;
+   uint32_t firstFrameUsed = UINT32_MAX;
++  uint32_t groups = 0;
+ };
+ 
+ using SavedPipelineConfig = std::variant<gx::PipelineConfig, clear::PipelineConfig
+@@ -64,6 +67,7 @@ struct KnownPipeline {
+   ShaderType type;
+   SavedPipelineConfig config;
+   uint32_t firstFrameUsed;
++  uint32_t groups = 0; // Parts of the game that use it, one bit each
+ };
+ 
+ struct SdlVfsSqliteFile {
+@@ -80,7 +84,7 @@ constexpr size_t BuildPipelinesPerFrame = 5;
+ #else
+ constexpr size_t BuildPipelinesPerFrame = 1;
+ #endif
+-static std::thread g_pipelineThread;
++static std::vector<std::thread> g_pipelineThreads;
+ static std::atomic_bool g_pipelineThreadEnd = false;
+ static std::condition_variable g_pipelineQueueCv;
+ static std::condition_variable g_pipelineReadyCv;
+@@ -91,10 +95,15 @@ static std::deque<PendingPipeline> g_pipelineQueue;
+ static std::deque<PendingPipeline> g_backgroundPipelineQueue;
+ static absl::flat_hash_set<PipelineRef> g_pendingPipelines;
+ static std::atomic_bool g_gpuCachePrunePending = false;
++// With anti-aliasing, a picture beside the scene needs a pipeline of its own. This bit says that one was used there
++constexpr uint32_t PipelineGroupOffscreen = 1u << 30;
++static std::atomic_uint32_t g_pipelineGroup = 0; // What runs now
++static uint32_t g_pipelineFirstGroups = 0;       // What to make first
+ 
+ static sqlite3* g_pipelineCacheDb = nullptr;
+ static sqlite3_stmt* g_pipelineCacheLoadStmt = nullptr;
+ static sqlite3_stmt* g_pipelineCacheUpsertStmt = nullptr;
++static sqlite3_stmt* g_pipelineCacheGroupStmt = nullptr;
+ static bool g_pipelineCacheBroken = false;
+ static std::thread g_pipelineCacheWriterThread;
+ static std::condition_variable g_pipelineCacheWriterCv;
+@@ -436,21 +445,34 @@ static void notify_pipeline_ready(bool queued, uint32_t pipelineCount) {
+ }
+ 
+ template <typename Config>
+-static void remember_pipeline_config(ShaderType type, const Config& config, uint32_t firstFrameUsed, bool persist) {
++static void remember_pipeline_config(ShaderType type, const Config& config, uint32_t firstFrameUsed, uint32_t groups,
++                                     bool persist) {
+   const auto cacheKey = xxh3_hash(config, static_cast<HashType>(type));
+   bool changed = false;
+   {
+     std::lock_guard lock{g_pipelineMutex};
+-    auto [it, inserted] = g_knownPipelines.try_emplace(cacheKey, KnownPipeline{type, config, firstFrameUsed});
+-    changed = inserted || firstFrameUsed < it->second.firstFrameUsed;
++    auto [it, inserted] = g_knownPipelines.try_emplace(cacheKey, KnownPipeline{type, config, firstFrameUsed, groups});
++    changed = inserted || firstFrameUsed < it->second.firstFrameUsed || (groups & ~it->second.groups) != 0;
++    it->second.groups |= groups;
+     it->second.firstFrameUsed = std::min(it->second.firstFrameUsed, firstFrameUsed);
+   }
+   if (persist && changed) {
+-    enqueue_pipeline_cache_write(make_pipeline_cache_write(type, cacheKey, config, firstFrameUsed));
++    auto write = make_pipeline_cache_write(type, cacheKey, config, firstFrameUsed);
++    write.groups = groups;
++    enqueue_pipeline_cache_write(std::move(write));
+   }
+ }
+ 
+-static PipelineRef find_pipeline_impl(PipelineRef runtimeKey, NewPipelineCallback&& cb,
++static bool is_offscreen(const RenderTargetLayout& layout) {
++  const auto scene = scene_render_target_layout();
++  return scene.sampleCount > 1 && layout.key != scene.key;
++}
++
++static uint32_t current_pipeline_groups(const RenderTargetLayout& layout) {
++  return g_pipelineGroup | (is_offscreen(layout) ? PipelineGroupOffscreen : 0);
++}
++
++static PipelineRef find_pipeline_impl(PipelineRef runtimeKey, HashType cacheKey, bool offscreen, NewPipelineCallback&& cb,
+                                       PipelinePriority priority = PipelinePriority::Normal) {
+   ZoneScoped;
+ 
+@@ -491,6 +513,8 @@ static PipelineRef find_pipeline_impl(PipelineRef runtimeKey, NewPipelineCallbac
+     } else {
+       PendingPipeline pending{
+           .hash = runtimeKey,
++          .cacheKey = cacheKey,
++          .offscreen = offscreen,
+           .create = std::move(cb),
+       };
+       switch (priority) {
+@@ -527,22 +551,27 @@ static PipelineRef find_pipeline_impl(PipelineRef runtimeKey, NewPipelineCallbac
+ 
+ static PipelineRef resolve_pipeline(ShaderType type, const gx::PipelineConfig& config, const RenderTargetLayout& layout,
+                                     PipelinePriority priority) {
+-  const auto runtimeKey = xxh3_hash(layout.key, xxh3_hash(config, static_cast<HashType>(type)));
+-  return find_pipeline_impl(runtimeKey, [config, layout] { return create_pipeline(config, layout); }, priority);
++  const auto cacheKey = xxh3_hash(config, static_cast<HashType>(type));
++  const auto runtimeKey = xxh3_hash(layout.key, cacheKey);
++  return find_pipeline_impl(
++      runtimeKey, cacheKey, is_offscreen(layout), [config, layout] { return create_pipeline(config, layout); }, priority);
+ }
+ 
+ static PipelineRef resolve_pipeline(ShaderType type, const clear::PipelineConfig& config,
+                                     const RenderTargetLayout& layout, PipelinePriority priority) {
+-  const auto runtimeKey = xxh3_hash(layout.key, xxh3_hash(config, static_cast<HashType>(type)));
++  const auto cacheKey = xxh3_hash(config, static_cast<HashType>(type));
++  const auto runtimeKey = xxh3_hash(layout.key, cacheKey);
+   return find_pipeline_impl(
+-      runtimeKey, [config, layout] { return CompiledPipeline{.main = create_pipeline(config, layout)}; }, priority);
++      runtimeKey, cacheKey, is_offscreen(layout),
++      [config, layout] { return CompiledPipeline{.main = create_pipeline(config, layout)}; }, priority);
+ }
+ 
+ #ifdef AURORA_ENABLE_RMLUI
+ static PipelineRef resolve_pipeline(ShaderType type, const rmlui::PipelineConfig& config, const RenderTargetLayout&,
+                                     PipelinePriority priority) {
++  const auto cacheKey = xxh3_hash(config, static_cast<HashType>(type));
+   return find_pipeline_impl(
+-      xxh3_hash(config, static_cast<HashType>(type)),
++      cacheKey, cacheKey, false,
+       [config] { return CompiledPipeline{.main = rmlui::create_pipeline(config)}; }, priority);
+ }
+ #endif
+@@ -557,6 +586,10 @@ static void pipeline_cache_abort() {
+     sqlite3_finalize(g_pipelineCacheUpsertStmt);
+     g_pipelineCacheUpsertStmt = nullptr;
+   }
++  if (g_pipelineCacheGroupStmt != nullptr) {
++    sqlite3_finalize(g_pipelineCacheGroupStmt);
++    g_pipelineCacheGroupStmt = nullptr;
++  }
+   if (g_pipelineCacheDb != nullptr) {
+     sqlite3_close(g_pipelineCacheDb);
+     g_pipelineCacheDb = nullptr;
+@@ -633,9 +666,17 @@ static void seed_pipeline_cache() {
+   };
+ 
+   auto ret = sqlite3_prepare_v3(seedDb,
+-                                "SELECT type, hash, config_version, config_size, config, first_frame_used "
+-                                "FROM pipeline_cache",
++                                "SELECT type, hash, config_version, config_size, config, first_frame_used, "
++                                "(SELECT groups FROM pipeline_groups g WHERE g.type = p.type AND g.hash = p.hash) "
++                                "FROM pipeline_cache p",
+                                 -1, 0, &seedStmt, nullptr);
++  if (ret != SQLITE_OK) {
++    // A list without groups
++    ret = sqlite3_prepare_v3(seedDb,
++                             "SELECT type, hash, config_version, config_size, config, first_frame_used, 0 "
++                             "FROM pipeline_cache",
++                             -1, 0, &seedStmt, nullptr);
++  }
+   if (ret != SQLITE_OK) {
+     Log.warn("Failed to read bundled pipeline cache rows from '{}': {}", seedPath, sqlite3_errmsg(seedDb));
+     closeSeed();
+@@ -677,6 +718,7 @@ static void seed_pipeline_cache() {
+           .configVersion = static_cast<uint32_t>(configVersionValue),
+           .config = ByteBuffer(static_cast<size_t>(configBlobSize)),
+           .firstFrameUsed = static_cast<uint32_t>(firstFrameUsedValue),
++          .groups = static_cast<uint32_t>(sqlite3_column_int(seedStmt, 6)),
+       };
+       if (configBlobSize > 0) {
+         std::memcpy(write.config.data(), configBlob, static_cast<size_t>(configBlobSize));
+@@ -783,6 +825,16 @@ INSERT INTO aurora_schema VALUES ({});)",
+       }
+     }
+ 
++    // A table of its own, so that older caches and older programs stay good
++    if (!schemaFailed) {
++      ret = sqlite::exec(g_pipelineCacheDb, "CREATE TABLE IF NOT EXISTS pipeline_groups(type INTEGER NOT NULL, "
++                                            "hash INTEGER NOT NULL, groups INTEGER NOT NULL, PRIMARY KEY (type, hash));");
++      if (ret != SQLITE_OK) {
++        Log.error("Failed to create pipeline group table: {}", sqlite3_errmsg(g_pipelineCacheDb));
++        schemaFailed = true;
++      }
++    }
++
+     if (!schemaFailed) {
+       tx.commit();
+     }
+@@ -794,7 +846,8 @@ INSERT INTO aurora_schema VALUES ({});)",
+   }
+ 
+   ret = sqlite3_prepare_v3(g_pipelineCacheDb,
+-                           "SELECT config, first_frame_used FROM pipeline_cache "
++                           "SELECT config, first_frame_used, (SELECT groups FROM pipeline_groups g "
++                           "WHERE g.type = p.type AND g.hash = p.hash) FROM pipeline_cache p "
+                            "WHERE type = ? AND config_version = ? "
+                            "ORDER BY first_frame_used ASC, rowid ASC",
+                            -1, SQLITE_PREPARE_PERSISTENT, &g_pipelineCacheLoadStmt, nullptr);
+@@ -820,6 +873,16 @@ INSERT INTO aurora_schema VALUES ({});)",
+     return false;
+   }
+ 
++  ret = sqlite3_prepare_v3(g_pipelineCacheDb,
++                           "INSERT INTO pipeline_groups (type, hash, groups) VALUES (?, ?, ?) "
++                           "ON CONFLICT(type, hash) DO UPDATE SET groups = pipeline_groups.groups | excluded.groups",
++                           -1, SQLITE_PREPARE_PERSISTENT, &g_pipelineCacheGroupStmt, nullptr);
++  if (ret != SQLITE_OK) {
++    Log.error("Failed to prepare pipeline group statement: {}", sqlite3_errmsg(g_pipelineCacheDb));
++    pipeline_cache_abort();
++    return false;
++  }
++
+   seed_pipeline_cache();
+   if (g_pipelineCacheBroken) {
+     return false;
+@@ -908,6 +971,18 @@ static bool write_pipeline_cache_record(const PipelineCacheWrite& write) {
+ 
+   sqlite3_reset(g_pipelineCacheUpsertStmt);
+   sqlite3_clear_bindings(g_pipelineCacheUpsertStmt);
++
++  if (write.groups != 0) {
++    sqlite3_bind_int(g_pipelineCacheGroupStmt, 1, underlying(write.type));
++    sqlite3_bind_int64(g_pipelineCacheGroupStmt, 2, static_cast<sqlite3_int64>(write.hash));
++    sqlite3_bind_int(g_pipelineCacheGroupStmt, 3, static_cast<int>(write.groups));
++    ret = sqlite3_step(g_pipelineCacheGroupStmt);
++    sqlite3_reset(g_pipelineCacheGroupStmt);
++    if (ret != SQLITE_DONE) {
++      Log.error("Failed to upsert pipeline groups: {}", sqlite3_errmsg(g_pipelineCacheDb));
++      return false;
++    }
++  }
+   return true;
+ }
+ 
+@@ -960,17 +1035,14 @@ static void pipeline_worker() {
+   tracy::SetThreadName("Pipeline compilation thread");
+ #endif
+ 
+-  bool hasMore = false;
+   while (g_hasPipelineThread || g_pipelinesPerFrame < BuildPipelinesPerFrame) {
+     PendingPipeline pending;
+     {
+       std::unique_lock lock{g_pipelineMutex};
+       if (g_hasPipelineThread) {
+-        if (!hasMore) {
+-          g_pipelineQueueCv.wait(lock, [] {
+-            return !g_pipelineQueue.empty() || !g_backgroundPipelineQueue.empty() || g_pipelineThreadEnd;
+-          });
+-        }
++        g_pipelineQueueCv.wait(lock, [] {
++          return !g_pipelineQueue.empty() || !g_backgroundPipelineQueue.empty() || g_pipelineThreadEnd;
++        });
+       } else if (g_pipelineQueue.empty() && g_backgroundPipelineQueue.empty()) {
+         return;
+       }
+@@ -987,7 +1059,6 @@ static void pipeline_worker() {
+       std::lock_guard lock{g_pipelineMutex};
+       g_pipelines.try_emplace(pending.hash, std::move(result));
+       g_pendingPipelines.erase(pending.hash);
+-      hasMore = !g_pipelineQueue.empty() || !g_backgroundPipelineQueue.empty();
+     }
+     if (!g_hasPipelineThread) {
+       g_pipelinesPerFrame += std::max(1u, pipelineCount);
+@@ -1020,6 +1091,7 @@ static size_t load_pipeline_cache_entries(ShaderType type, uint32_t configVersio
+     const auto* configBlob = static_cast<const uint8_t*>(sqlite3_column_blob(g_pipelineCacheLoadStmt, 0));
+     const auto configSize = sqlite3_column_bytes(g_pipelineCacheLoadStmt, 0);
+     const auto firstFrameUsed = static_cast<uint32_t>(sqlite3_column_int64(g_pipelineCacheLoadStmt, 1));
++    const auto groups = static_cast<uint32_t>(sqlite3_column_int(g_pipelineCacheLoadStmt, 2));
+     if (configSize != static_cast<int>(sizeof(PipelineConfig)) || (configSize != 0 && configBlob == nullptr)) {
+       continue;
+     }
+@@ -1030,7 +1102,7 @@ static size_t load_pipeline_cache_entries(ShaderType type, uint32_t configVersio
+       continue;
+     }
+ 
+-    remember_pipeline_config(type, config, firstFrameUsed, false);
++    remember_pipeline_config(type, config, firstFrameUsed, groups, false);
+     ++acceptedRows;
+   }
+ 
+@@ -1088,20 +1160,20 @@ static void stop_pipeline_cache_writer() {
+ }
+ 
+ PipelineRef find_pipeline(const clear::PipelineConfig& config, const RenderTargetLayout& layout, bool blocking) {
+-  remember_pipeline_config(ShaderType::Clear, config, current_frame(), true);
++  remember_pipeline_config(ShaderType::Clear, config, current_frame(), current_pipeline_groups(layout), true);
+   return resolve_pipeline(ShaderType::Clear, config, layout,
+                           blocking ? PipelinePriority::Blocking : PipelinePriority::Normal);
+ }
+ 
+ PipelineRef find_pipeline(const gx::PipelineConfig& config, const RenderTargetLayout& layout, bool blocking) {
+-  remember_pipeline_config(ShaderType::GX, config, current_frame(), true);
++  remember_pipeline_config(ShaderType::GX, config, current_frame(), current_pipeline_groups(layout), true);
+   return resolve_pipeline(ShaderType::GX, config, layout,
+                           blocking ? PipelinePriority::Blocking : PipelinePriority::Normal);
+ }
+ 
+ #ifdef AURORA_ENABLE_RMLUI
+ PipelineRef find_pipeline(const rmlui::PipelineConfig& config) {
+-  remember_pipeline_config(ShaderType::Rml, config, 0, true);
++  remember_pipeline_config(ShaderType::Rml, config, 0, 0, true);
+   return resolve_pipeline(ShaderType::Rml, config, {}, PipelinePriority::Blocking);
+ }
+ #endif
+@@ -1134,6 +1206,33 @@ void rebuild_pipeline_cache() {
+         },
+         pipeline.config);
+   }
++  prioritize_pipelines(g_pipelineFirstGroups);
++}
++
++void set_pipeline_group(uint32_t group) { g_pipelineGroup = group; }
++
++// 0 is for the groups that come first, 1 for others, and 2 for what is probably never used
++static int pipeline_rank(const PendingPipeline& pending, uint32_t groups) {
++  const auto it = g_knownPipelines.find(pending.cacheKey);
++  const uint32_t used = it != g_knownPipelines.end() ? it->second.groups : 0;
++  if (pending.offscreen && used != 0 && (used & PipelineGroupOffscreen) == 0) {
++    return 2;
++  }
++  return (used & groups) != 0 ? 0 : 1;
++}
++
++void prioritize_pipelines(uint32_t groups) {
++  std::lock_guard lock{g_pipelineMutex};
++  g_pipelineFirstGroups = groups;
++  std::ranges::stable_sort(g_backgroundPipelineQueue, {},
++                           [groups](const PendingPipeline& pending) { return pipeline_rank(pending, groups); });
++}
++
++size_t count_waiting_pipelines(uint32_t groups) {
++  std::lock_guard lock{g_pipelineMutex};
++  return std::ranges::count_if(g_backgroundPipelineQueue, [groups](const PendingPipeline& pending) {
++    return pipeline_rank(pending, groups) == 0;
++  });
+ }
+ 
+ void initialize_pipeline_cache() {
+@@ -1146,7 +1245,11 @@ void initialize_pipeline_cache() {
+     g_hasPipelineThread = false;
+   } else {
+     g_hasPipelineThread = true;
+-    g_pipelineThread = std::thread(pipeline_worker);
++    // The game, its graphics and the driver need the other cores
++    const uint32_t count = std::clamp(std::thread::hardware_concurrency() / 4, 1u, 4u);
++    for (uint32_t i = 0; i < count; ++i) {
++      g_pipelineThreads.emplace_back(pipeline_worker);
++    }
+   }
+ 
+   const size_t loadedCount = load_pipeline_cache();
+@@ -1162,10 +1265,16 @@ void initialize_pipeline_cache() {
+ 
+ void shutdown_pipeline_cache() {
+   if (g_hasPipelineThread) {
+-    g_pipelineThreadEnd = true;
++    {
++      std::lock_guard lock{g_pipelineMutex};
++      g_pipelineThreadEnd = true;
++    }
+     g_pipelineQueueCv.notify_all();
+     g_pipelineReadyCv.notify_all();
+-    g_pipelineThread.join();
++    for (auto& thread : g_pipelineThreads) {
++      thread.join();
++    }
++    g_pipelineThreads.clear();
+   }
+   g_hasPipelineThread = false;
+ 
+diff --git a/lib/gfx/pipeline_cache.hpp b/lib/gfx/pipeline_cache.hpp
+index 6f2afb5..ff8f95d 100644
+--- a/lib/gfx/pipeline_cache.hpp
++++ b/lib/gfx/pipeline_cache.hpp
+@@ -37,6 +37,12 @@ void begin_pipeline_frame();
+ void end_pipeline_frame();
+ void rebuild_pipeline_cache();
+ 
++// The cache remembers which parts of the game use a pipeline, one bit for each part
++void set_pipeline_group(uint32_t group);
++// Makes the waiting pipelines of these parts before all others
++void prioritize_pipelines(uint32_t groups);
++size_t count_waiting_pipelines(uint32_t groups);
++
+ PipelineRef find_pipeline(const gx::PipelineConfig& config, const RenderTargetLayout& layout, bool blocking = false);
+ PipelineRef find_pipeline(const clear::PipelineConfig& config, const RenderTargetLayout& layout, bool blocking = false);
+ PipelineRef find_pipeline(const rmlui::PipelineConfig& config);
 diff --git a/lib/gfx/readback/efb_gather.cpp b/lib/gfx/readback/efb_gather.cpp
 index e7e3249..e75933f 100644
 --- a/lib/gfx/readback/efb_gather.cpp

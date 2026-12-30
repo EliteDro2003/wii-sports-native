@@ -19,6 +19,8 @@
 #include <egg/gfxe/eggScreen.h>
 #include <nw4r/lyt.h>
 
+#include <port/PortShaders.h>
+
 // NOTE: Only the class name is official (from upstream's unit name). The
 // other names are guesses.
 
@@ -748,6 +750,7 @@ s32 RPSportsLytTopMenu::SetNextScene() {
     }
 
     RP_GET_INSTANCE(RPSysGameOption)->setNextSceneID(sSceneIds[mSelect]);
+    PortShaderPickScene(sSceneIds[mSelect]);
     return RPSysSceneCreator::ESceneID_RPSysPlayerSelectScene;
 }
 

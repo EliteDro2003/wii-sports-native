@@ -5,12 +5,14 @@
 
 #include <aurora/aurora.h>
 #include <aurora/event.h>
+#include <aurora/gfx.h>
 #include <aurora/time.hpp>
 #include <aurora/wpad.hpp>
 #include <dolphin/gx.h>
 #include <dolphin/gx/GXAurora.h>
 
 #include "gfx/efb.hpp"
+#include "gfx/pipeline_cache.hpp"
 #include "gx/fifo.hpp"
 #include "window.hpp"
 
@@ -56,6 +58,8 @@ WindowSettings sWindow;
 SDL_Point sScreen;
 SDL_Window* spWindow; // Until Aurora has it
 bool sHidden;
+bool sShowShaders;
+unsigned int sFirstGroups;
 
 // 0 if there is no such screen
 SDL_DisplayID FindScreen() {
@@ -315,7 +319,52 @@ void PortAuroraStop(void) {
     aurora_shutdown();
 }
 
+void PortAuroraShadersUsedBy(unsigned int group) {
+    aurora::gfx::set_pipeline_group(group);
+}
+
+void PortAuroraShadersFirst(unsigned int groups) {
+    // The menu says it again for every picture until it is gone
+    if (groups == sFirstGroups) {
+        return;
+    }
+    sFirstGroups = groups;
+    aurora::gfx::prioritize_pipelines(groups);
+    if (sShowShaders) {
+        std::fprintf(stderr, "[shaders] %.2f s: 0x%x comes first, %zu are waiting\n",
+                     static_cast<double>(SDL_GetTicksNS()) / 1e9, groups,
+                     aurora::gfx::count_waiting_pipelines(groups));
+    }
+}
+
+void PortAuroraShowShaders(void) {
+    sShowShaders = true;
+}
+
 PortAuroraResult PortAuroraPresent(void) {
+    if (sShowShaders) {
+        static Uint64 sLast, sNext;
+        static size_t sWaiting = SIZE_MAX;
+        static uint32_t sMade;
+        const Uint64 now = SDL_GetTicksNS();
+        const uint32_t made = aurora_get_stats()->createdPipelines;
+        const double seconds = static_cast<double>(now) / 1e9;
+        if (sLast != 0 && now - sLast > 50'000'000) {
+            std::fprintf(stderr, "[shaders] %.2f s: a picture took %d ms, %u new shaders\n", seconds,
+                         static_cast<int>((now - sLast) / 1'000'000), made - sMade);
+        }
+        sLast = now;
+        sMade = made;
+        if (now >= sNext) {
+            sNext = now + 1'000'000'000;
+            const size_t waiting = aurora_get_stats()->queuedPipelines;
+            if (waiting != sWaiting) {
+                std::fprintf(stderr, "[shaders] %.2f s: %u made, %zu left, %zu of 0x%x\n", seconds, made, waiting,
+                             aurora::gfx::count_waiting_pipelines(sFirstGroups), sFirstGroups);
+            }
+            sWaiting = waiting;
+        }
+    }
     if (sFrame) {
         aurora_end_frame();
         sFrame = false;

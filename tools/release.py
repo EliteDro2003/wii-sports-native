@@ -13,6 +13,7 @@ import hashlib
 import os
 import re
 import shutil
+import sqlite3
 import sys
 import zipfile
 
@@ -22,6 +23,8 @@ BUILD = os.path.join(ROOT, "build", "64-Release")
 DEPS = os.path.join(ROOT, "build", "aurora-64", "_deps")
 PROGRAMS = ["wii-sports.exe", "wii-sports-config.exe", "aurora.dll", "SDL3.dll", "webgpu_dawn.dll", "dxcompiler.dll",
             "dxil.dll", "nod.dll", "libpng16.dll", "zlib1.dll"]
+# So that a new player waits less for shaders. Not in the repository, see tools/shader_list.py
+SHADERS = "initial_pipeline_cache.db"
 # The runtime of Visual C++. Microsoft allows to ship these files with a program
 RUNTIME = ["msvcp140.dll", "msvcp140_atomic_wait.dll", "vcruntime140.dll", "vcruntime140_1.dll"]
 # The texts that are not in licenses/ come with the source of the libraries
@@ -63,6 +66,10 @@ Your files
 The save data is in the folder "save". Keep it when you change to a newer
 version. If the picture is wrong, delete the folder "cache".
 
+The first start
+The program prepares its graphics in the background, which takes up to about a
+minute. The sport that you pick comes first. Short stops can happen until then.
+
 Something does not work? See docs/wii_remote.md in the repository, or open an
 issue there. Never attach a disc image.
 
@@ -73,6 +80,20 @@ from Android in the program are under Apache-2.0.txt.
 This is an unofficial fan project. It is not affiliated with or endorsed by
 Nintendo. Wii and Wii Sports are trademarks of Nintendo. There is no warranty.
 """
+
+
+def copy_shaders(folder):
+    path = os.path.join(BUILD, SHADERS)
+    if not os.path.isfile(path):
+        sys.exit(f"{SHADERS} is missing. Play each sport, then run tools/shader_list.py with the caches")
+    shutil.copyfile(path, os.path.join(folder, SHADERS))
+    with sqlite3.connect(f"file:{path}?mode=ro".replace("\\", "/"), uri=True) as db:
+        tables = {name for name, in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        if tables != {"aurora_schema", "pipeline_cache", "pipeline_groups"}:
+            sys.exit(f"{SHADERS} has other tables than a list with sports: {', '.join(sorted(tables))}")
+        num, = db.execute("SELECT count(*) FROM pipeline_cache").fetchone()
+        labelled, = db.execute("SELECT count(*) FROM pipeline_groups").fetchone()
+    print(f"{num} shaders in the starter list, {labelled} with a sport")
 
 
 def main():
@@ -88,6 +109,7 @@ def main():
 
     for file in PROGRAMS:
         shutil.copy2(os.path.join(BUILD, file), folder)
+    copy_shaders(folder)
     redist = next(v for k, v in vs_environment(64).items() if k.upper() == "VCTOOLSREDISTDIR")
     for file in RUNTIME:
         shutil.copy2(glob.glob(os.path.join(redist, "x64", "Microsoft.VC*.CRT", file))[0], folder)
@@ -100,7 +122,7 @@ def main():
         f.write(README.format(version=version))
 
     # The name of the folder on this PC does not belong into a public file
-    for file in PROGRAMS:
+    for file in [*PROGRAMS, SHADERS]:
         with open(os.path.join(folder, file), "rb") as f:
             data = f.read().replace(b"\0", b"").lower()
         for text in (ROOT, ROOT.replace("\\", "/"), os.path.expanduser("~")):

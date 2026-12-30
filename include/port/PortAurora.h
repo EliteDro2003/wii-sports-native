@@ -224,6 +224,26 @@ int PortAuroraRemoteWindow(int hidden, int barBelow, int pair);
 int PortAuroraTestRemote(int seconds, int barBelow);
 
 /**
+ * @brief Says which part of the game is drawn from now on
+ * @details Aurora keeps this for each shader in its cache.
+ *
+ * @param group One bit
+ */
+void PortAuroraShadersUsedBy(unsigned int group);
+
+/**
+ * @brief Makes the shaders of some parts of the game before all others
+ *
+ * @param groups Bits
+ */
+void PortAuroraShadersFirst(unsigned int groups);
+
+/**
+ * @brief Prints each picture that took long, and how many shaders are left
+ */
+void PortAuroraShowShaders(void);
+
+/**
  * @brief Lets the clock of the game run faster, for tests
  * @details The Wii Remotes get as many samples per second of the game as before.
  *

@@ -973,3 +973,33 @@ The game leaves the terminal that it starts with (`FreeConsole`) and opens its o
 Aurora reads the list `initial_pipeline_cache.db` next to the program at the start, and makes the shaders in it in the background. `tools/shader_list.py` makes this file from the caches of finished sessions. With an empty cache and a list of 895, all were ready after 55 seconds, and the title ran without a stop. Who gets to a sport sooner still sees stops: a Bowling game that began after 42 seconds had some until 63 seconds. Shaders that no session has seen are not in the list. The file is not in the repository.
 
 **Not a fault:** the last replay of a strike shows the pins in slow motion (`slowImpactFrames`), a glove stops for a moment when it hits (`mHitStop`), and a hard hit slows a Boxing match down (`RPBoxSlowManager`). The original does that.
+
+## The shaders of the picked sport come first, 2026-12-29
+
+A new player has an empty shader cache. Who picks a sport before the background is done sees a stop for each shader that is missing. Three things help now:
+
+- **The release has a starter list.** `tools/release.py` puts `initial_pipeline_cache.db` into the ZIP and stops if it is missing or has no sports. The list has only settings of the graphics chip. It stays out of the repository.
+- **The menus come first, and then the picked sport.** `PortShaders.cpp` tells Aurora which sport runs, and Aurora notes it for each shader it uses. A sport counts as picked in the main menu, in the training menu and before a fitness test.
+- **Up to four threads make shaders,** see [aurora.md](aurora.md).
+
+`tools/shader_list.py` merges the notes of several caches. The new list has 1106 shaders, 993 of them with a sport, from the 15 training games and a normal game of each sport. The old one had 971. An older cache or list without sports still works.
+
+Measured at normal speed with an empty cache, hidden, on 8 threads of the processor, one run each. The script picked the sport after 20 seconds and was in the game after about 45:
+
+| Sport | List | Threads for shaders | Stops over 50 ms after the pick | Longest | All together |
+| --- | --- | --- | --- | --- | --- |
+| Golf | Old | 1 | 5 | 2536 ms | 3670 ms |
+| Golf | New, without sports | 1 | 1 | 70 ms | 70 ms |
+| Golf | New | 1 | 1 | 85 ms | 85 ms |
+| Golf | New | 4 | 1 | 93 ms | 93 ms |
+| Boxing | New, without sports | 1 | 6 | 567 ms | 1400 ms |
+| Boxing | New | 1 | 2 | 89 ms | 172 ms |
+| Boxing | New | 4 | 1 | 83 ms | 83 ms |
+
+So Golf gained from the longer list and not from the order. Boxing gained from the order, because its shaders come late in the list. With four threads, everything was ready after 22 seconds, and with one after 52 to 67.
+
+**With anti-aliasing, each shader is made twice,** once for the scene and once for pictures beside it. Most are never used beside it. The notes tell which ones are, and the others come last.
+
+**`--shaders`** prints how many shaders are left, and every picture that took over 50 ms.
+
+**Not tried:** a slow PC, a real remote, and the fitness test. The other sports were not compared with the old list.

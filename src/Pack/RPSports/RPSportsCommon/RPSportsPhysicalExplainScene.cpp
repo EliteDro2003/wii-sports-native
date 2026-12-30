@@ -15,6 +15,8 @@
 #include <Pack/RPSystem/RPSysResourceManager.h>
 #include <Pack/RPSystem/RPSysSceneCreator.h>
 
+#include <port/PortShaders.h>
+
 RPSportsPhysicalPreviewScene::~RPSportsPhysicalPreviewScene() {}
 
 /**
@@ -70,6 +72,7 @@ void RPSportsPhysicalPreviewScene::Reset() {
     int event = GetEventIndex();
     mpExplainLyt->SetEventNo(mEventNo - 1);
     mpExplainLyt->SetEvent(event);
+    PortShaderPickSport(RPSportsStaticMem::instance()->mSport);
 
     mState = EState_Explain;
     mpSystemWinMgr = RP_GET_INSTANCE(RPSysSystemWinMgr);
