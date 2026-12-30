@@ -1,6 +1,8 @@
 #include <Pack/RPAudio.h>
 #include <Pack/RPSystem.h>
 
+#include <port/PortShaders.h>
+
 #if defined(PACK_SPORTS)
 #include <Pack/RPSports/RPBowScene.h>
 #include <Pack/RPSports/RPBoxScene.h>
@@ -152,6 +154,7 @@ bool RPSysSceneCreator::changeSoftReset() {
  */
 EGG::Scene* RPSysSceneCreator::create(s32 id) {
     RPSysScene* pScene = NULL;
+    PortShaderStartScene(id);
 
     // Only the scenes of the current pack exist in the program
     switch (getPackID(id)) {

@@ -58,6 +58,7 @@ None was reported to Aurora yet.
 **A shader that stops the program does so again at every start.** Aurora stores the settings of a shader before it makes it, and makes all stored ones at the start. Delete the folder `cache` next to the program then. To find the cause, call `validate_shader_config` in `command_processor.cpp` in Release too: it stops earlier and prints the settings.
 - `adopt_window` lets the port hand over its own window, so that the pages before the game and the game share one. Files: `window.cpp`, `window.hpp`.
 - KPAD takes no roll from the remote while the mouse points. File: `kpad.cpp`.
+- The shaders of the background are made by a quarter of the threads of the processor, at least one and at most four, not by one thread. New: `set_pipeline_group`, `prioritize_pipelines` and `count_waiting_pipelines`. They note which sport used a shader, in a table of its own in the cache, and put the shaders of some sports first. Files: `pipeline_cache.cpp`, `pipeline_cache.hpp`. See [findings.md](findings.md#the-shaders-of-the-picked-sport-come-first-2026-12-29).
 
 The port has its own versions of the functions of WPAD for the speaker (`LEFT_OUT` in `tools/aurora_build.py`), because those of Aurora do nothing.
 

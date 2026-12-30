@@ -24,6 +24,8 @@
 
 #include <egg/math.h>
 
+#include <port/PortShaders.h>
+
 namespace {
 
 //! Number of frames it takes to slide between the two screens
@@ -367,6 +369,7 @@ void RPSportsTrainingMenuScene::CalcState() {
                 mState = EState_SlideIn;
                 mTimer = SLIDE_FRAME;
                 mpExplain->SetEvent(mpMenu->GetSelect());
+                PortShaderPickSport(sGameInfos[mpMenu->GetSelect()].sport);
             } else if (mpMenu->IsBack()) {
                 mState = EState_Back;
             }

@@ -128,6 +128,7 @@ The check finds compile errors only. It says nothing about linking or about corr
 ## Make a release
 
 1. Build with `python tools/link_check.py --aurora`, then `python tools/release.py v0.1.0` with the new version. The ZIP goes to `build/release`.
+   It needs the starter list `build/64-Release/initial_pipeline_cache.db`, which is not in the repository. After a change of the drawing, or of Aurora's settings for shaders, play each sport and make the list again with `tools/shader_list.py`.
 2. Unpack it somewhere else and start it with a `PATH` that only has the folders of Windows. That shows whether a DLL is missing.
 3. Ask the owner, then push, and make the release with `gh release create`. The website is `site/index.html`, and GitHub shows the copy on the branch `gh-pages`.
 
@@ -196,3 +197,4 @@ The first one is v0.1.0 of 2026-12-27, a pre-release. The owner chose to publish
 - **2026-12-27 (Left mouse button):** it is A also with a real remote, and very short clicks count. The owner chose new sounds for the pairing window, see [docs/wii_remote.md](docs/wii_remote.md). See [docs/findings.md](docs/findings.md#the-left-mouse-button-is-a-2026-12-27).
 - **2026-12-27 (one window, HOME menu, speaker):** the pages and the game share one window, the notices come faster, a mouse that does not move is hidden, and the HOME menu has "Return" and "Quit Program". The speaker of the remote gets its sounds. Tested with simulated remotes only. See [docs/findings.md](docs/findings.md#the-speaker-of-the-remote-2026-12-27). Later that day: a real remote croaked at 6000 samples per second, so it now gets 3000, with four reports ahead. The owner chose that by ear with `--test-speaker`.
 - **2026-12-27 (end after the notices):** the game could end by itself after the notices, because its output streams were broken by the change of the terminal. Fixed in `PortSettings.cpp`. See [docs/findings.md](docs/findings.md#the-game-ended-after-the-notices-2026-12-27).
+- **2026-12-29 (shaders of the picked sport first):** the ZIP gets a starter list of shaders, the picked sport comes first, and up to four threads make them. Measured with an empty cache in Golf and Boxing, with scripts only. No release has it yet. See [docs/findings.md](docs/findings.md#the-shaders-of-the-picked-sport-come-first-2026-12-29).
