@@ -45,6 +45,7 @@ using Clock = std::chrono::steady_clock;
 // people send these lines to others
 class Journal {
 public:
+    // One line in the terminal, with the time since the start
     void Write(const char* pFormat, ...) const {
         char text[256];
         std::va_list args;
@@ -58,6 +59,7 @@ public:
         return std::chrono::duration<double>(Clock::now() - since).count();
     }
 
+    // The number of an error of Windows, and its text
     static std::string GetError(DWORD error) {
         return error == ERROR_SUCCESS ? "done"
                                       : "error " + std::to_string(error) + ", " +
@@ -77,6 +79,9 @@ std::atomic<bool> sHelping = false; // The helper runs, and turns the remotes of
  */
 class Turn {
 public:
+    /**
+     * @param time How long to wait for the turn, in milliseconds
+     */
     explicit Turn(DWORD time) {
         // Nobody waits for a program that ended with it
         const DWORD result = WaitForSingleObject(GetMutex(), time);
@@ -92,11 +97,13 @@ public:
     Turn(const Turn&) = delete;
     Turn& operator=(const Turn&) = delete;
 
+    // False if somebody else still uses Bluetooth. Then change nothing
     bool IsMine() const {
         return mMine;
     }
 
 private:
+    // All programs of the port share it
     static HANDLE GetMutex() {
         static const HANDLE mutex = CreateMutexW(nullptr, FALSE, L"Local\\WiiSportsNativeBluetooth");
         return mutex;
@@ -105,6 +112,7 @@ private:
     bool mMine;
 };
 
+// What the callback needs to answer when the remote asks for its code
 struct Request {
     // Not the handle that pairs. Windows does one thing at a time with a handle, so
     // the code would wait for the pairing, and the pairing for the code
@@ -114,6 +122,7 @@ struct Request {
     std::atomic<int> active = 0; // Codes on their way
 };
 
+// The Bluetooth of the PC, or nullptr. The caller closes it
 HANDLE OpenRadio() {
     BLUETOOTH_FIND_RADIO_PARAMS params = {sizeof(params)};
     HANDLE radio = nullptr;
@@ -124,6 +133,7 @@ HANDLE OpenRadio() {
     return radio;
 }
 
+// The name also fits to the newer ones, which have "-TR" at its end
 bool IsRemote(const BLUETOOTH_DEVICE_INFO& rInfo) {
     return std::wcsncmp(rInfo.szName, L"Nintendo RVL-CNT-01", 19) == 0;
 }
@@ -147,6 +157,8 @@ BOOL CALLBACK SendCode(LPVOID pParam, PBLUETOOTH_AUTHENTICATION_CALLBACK_PARAMS 
     return TRUE;
 }
 
+// Calls func for each remote that Windows knows. With search it also looks for new ones, which
+// takes about 4 seconds
 template <typename Func> void ForRemotes(HANDLE radio, bool search, Func func) {
     BLUETOOTH_DEVICE_SEARCH_PARAMS params = {};
     params.dwSize = sizeof(params);
@@ -181,6 +193,7 @@ bool IsSeenSince(const BLUETOOTH_DEVICE_INFO& rInfo, const FILETIME& rStart) {
     return SystemTimeToFileTime(&rInfo.stLastSeen, &seen) && CompareFileTime(&seen, &rStart) >= 0;
 }
 
+// Pairs with one code, and returns the error of Windows. The callback SendCode sends the code
 DWORD Pair(HANDLE radio, BLUETOOTH_DEVICE_INFO& rInfo, const BLUETOOTH_ADDRESS& rCode, const Journal& rJournal) {
     Request request = {OpenRadio(), rCode, rJournal};
     HBLUETOOTH_AUTHENTICATION_REGISTRATION registration = nullptr;
@@ -333,12 +346,14 @@ void PairHere(const std::function<bool()>& isDone,
     CloseHandle(radio);
 }
 
+// The program that pairs, seen from the one that shows the window
 struct Helper {
     HANDLE process = nullptr;
     HANDLE input = nullptr;  // We write there. Closed, it says that we are gone
     HANDLE output = nullptr; // We read there
 };
 
+// Starts this same program with --pair-helper, without a window
 bool StartHelper(Helper* pHelper) {
     SECURITY_ATTRIBUTES inherit = {sizeof(inherit), nullptr, TRUE};
     HANDLE theirInput = nullptr;

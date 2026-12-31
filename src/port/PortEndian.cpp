@@ -4,6 +4,15 @@
 #include <cstdlib>
 #include <cstring>
 
+// The class PortEndian, and the formats that need only a few lines each:
+// archives, textures, lights, collision, maps, fonts and messages. Effects,
+// layouts, models, sounds and the face library have files of their own
+// (PortEndian*.cpp).
+//
+// A loader can call these functions twice for one file. Formats of NW4R have a
+// mark for the byte order. For the others, a number that is always small tells
+// it: in the wrong order it is huge.
+
 /******************************************************************************
  * PortEndian
  ******************************************************************************/
@@ -20,6 +29,7 @@ PortEndian::~PortEndian() {
     std::free(mpDone);
 }
 
+// Marks bytes as turned. rTurn says whether they were not turned before
 bool PortEndian::Take(u32 offset, u32 size, bool& rTurn) {
     if (offset > mSize || size > mSize - offset) {
         std::fprintf(stderr, "PortEndian: offset %x, but the file has %x bytes\n",
@@ -34,6 +44,7 @@ bool PortEndian::Take(u32 offset, u32 size, bool& rTurn) {
     return true;
 }
 
+// A byte has no order. This only checks the size of the file
 u8 PortEndian::Byte(u32 offset) {
     return offset < mSize ? mpBase[offset] : 0;
 }
@@ -74,6 +85,7 @@ void PortEndian::Words(u32 offset, u32 count) {
     }
 }
 
+// These two read the high byte first, wherever the number is
 u16 PortEndian::ReadHalf(const void* pData, u32 offset) {
     const u8* p = static_cast<const u8*>(pData) + offset;
     return p[0] << 8 | p[1];
@@ -126,6 +138,8 @@ void PortEndianArchive(void* pFile) {
     file.Words(nodes, count * 3);
 }
 
+// A TPL file: a table of pictures. The offsets lead to the header of the
+// picture and to the header of its palette, which can be missing
 void PortEndianTexturePalette(void* pFile) {
     if (PortEndian::ReadWord(pFile, 0) != 0x0020AF30) {
         return;
@@ -178,6 +192,8 @@ void PortEndianTextureImage(void* pFile) {
  ******************************************************************************/
 namespace {
 
+// One file of lights at the offset "base". The four letters at its start tell
+// the kind. A set (LGHT, LMAP) has more files inside, so this calls itself
 void LightFile(PortEndian& rFile, const u8* pFile, u32 base) {
     const char* pKind = reinterpret_cast<const char*>(pFile + base);
     const u8 version = rFile.Byte(base + 0x8);
@@ -268,6 +284,8 @@ u32 GetTreeEnd(const u8* pTree, u32 start, u32 count) {
     return end;
 }
 
+// A part of the octree. An entry with the highest bit is a list of triangles,
+// and any other one leads to eight more entries
 void Tree(PortEndian& rFile, u32 start, u32 count) {
     for (u32 i = 0; i < count; i++) {
         const u32 block = rFile.Word(start + i * 4);
@@ -354,6 +372,7 @@ void PortEndianMap(void* pFile) {
     }
 }
 
+// Without a header, so the first number that is not 0 tells the order
 void PortEndianSmallWords(void* pData, u32 count) {
     u32* pWords = static_cast<u32*>(pData);
     for (u32 i = 0; i < count; i++) {
@@ -385,6 +404,8 @@ void PortEndianText(void* pText) {
     }
 }
 
+// The blocks of a font: FINF (general), TGLP (pictures), CWDH (widths) and CMAP
+// (which letter is where)
 void PortEndianFont(void* pFile) {
     if (PortEndian::IsTurnedFile(pFile)) {
         return;
@@ -454,6 +475,7 @@ void Text(PortEndian& rFile, u32 offset, u32 end) {
 
 } // namespace
 
+// The text itself has 16 bits for each letter, so it is turned too
 void PortEndianMessages(void* pFile) {
     if (PortEndian::ReadWord(pFile, 0) != FOURCC('M', 'E', 'S', 'G')) {
         return;

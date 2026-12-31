@@ -22,15 +22,18 @@ ENTRY = re.compile(r"    (\S+)  \[(\d+): ")
 
 
 def read(path):
+    """The text of a file"""
     with open(path, encoding="utf-8", errors="replace") as f:
         return f.read()
 
 
 def without_comments(text):
+    """C code without its comments, so that names in them do not count"""
     return re.sub(r"/\*.*?\*/|//[^\n]*", "", text, flags=re.S)
 
 
 def files_in(folder, *endings):
+    """All files with these endings, also in the folders below"""
     for parent, _, names in os.walk(folder):
         yield from (os.path.join(parent, n) for n in names if n.endswith(endings))
 

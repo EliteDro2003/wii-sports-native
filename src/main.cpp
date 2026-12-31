@@ -9,6 +9,10 @@
 #include <cstdarg>
 #include <cstdio>
 
+// The start of the program. The game's own main has only the four calls of RPSysSystem. The port
+// first sets up the messages for a crash, reads the options (see port/PortOptions.h), opens the disc
+// image of the player, and shows the pages before the game.
+
 // Does nothing in the original
 void OSReport(const char* msg, ...) {
     std::va_list args;

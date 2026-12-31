@@ -112,6 +112,7 @@ struct Reader {
     }
 };
 
+// A whole file of the disc, or nothing if it is not there
 Bytes ReadDisc(const char* pPath) {
     DVDFileInfo info;
     if (!DVDOpen(pPath, &info)) {
@@ -185,6 +186,7 @@ Bytes FindInArchive(const Bytes& rData, const char* pName) {
     return {};
 }
 
+// In the order that GDI+ has in memory
 uint32_t MakeColor(uint32_t a, uint32_t r, uint32_t g, uint32_t b) {
     return a << 24 | r << 16 | g << 8 | b;
 }
@@ -250,6 +252,7 @@ public:
         mAttributes.SetWrapMode(Gdiplus::WrapModeTileFlipXY); // No light edges
     }
 
+    // What white and what black of the picture become
     void Set(Color light, Color dark = Color(255, 0, 0, 0)) {
         Gdiplus::ColorMatrix matrix = {};
         const BYTE lights[3] = {light.GetR(), light.GetG(), light.GetB()};
@@ -273,6 +276,7 @@ private:
 
 const Color WHITE(255, 255, 255, 255);
 
+// These two draw nothing if the disc did not have the picture
 void DrawPart(Graphics& g, Bitmap* pBitmap, RectF to, RectF from, const Tint& rTint) {
     if (pBitmap != nullptr) {
         g.DrawImage(pBitmap, to, from.X, from.Y, from.Width, from.Height, Gdiplus::UnitPixel, rTint.Get());
@@ -286,6 +290,7 @@ void DrawPicture(Graphics& g, Bitmap* pBitmap, RectF to, const Tint& rTint) {
     }
 }
 
+// A rectangle with round corners
 void AddRound(GraphicsPath& rPath, RectF r, float radius) {
     const float d = radius * 2;
     rPath.AddArc(r.X, r.Y, d, d, 180, 90);
@@ -302,6 +307,7 @@ void FillRound(Graphics& g, RectF r, float radius, Color color) {
     g.FillPath(&brush, &path);
 }
 
+// The dark blue fields behind the text
 void DrawPanel(Graphics& g, RectF r) {
     GraphicsPath path;
     AddRound(path, r, 16);
@@ -327,6 +333,7 @@ void DrawRing(Graphics& g, float x, float y, float radius, float width, Color co
  ******************************************************************************/
 class Font {
 public:
+    // Reads a font of the game (BRFNT). Without it, the page has no text
     bool Load(const Bytes& rData) {
         const Reader in = {rData};
         if (in.Get32(0) != 0x52464E54) { // RFNT
@@ -391,6 +398,7 @@ public:
         return !mBitmaps.empty();
     }
 
+    // The width of the first line
     float GetWidth(const char* pText, float size) const {
         float width = 0;
         for (; *pText != '\0' && *pText != '\n'; pText++) {
@@ -430,11 +438,14 @@ private:
         int step;
     };
 
+    // How wide a letter is. Without an entry it fills its cell
     Glyph GetGlyph(uint32_t glyph) const {
         const auto it = mWidths.find(glyph);
         return it != mWidths.end() ? it->second : Glyph{0, 0, static_cast<int>(mCellWidth)};
     }
 
+    // A block CMAP: which picture belongs to which letter. Method 0 counts up, 1 has a table, and 2
+    // has pairs
     void AddLetters(const Reader& in, size_t at) {
         const uint32_t first = in.Get16(at);
         const uint32_t last = in.Get16(at + 2);
@@ -451,6 +462,7 @@ private:
         }
     }
 
+    // Only the first 256 letters, which are all that these pages use
     void Add(uint32_t letter, uint32_t glyph) {
         if (letter < 256 && glyph != 0xFFFF) {
             mGlyphs[letter] = glyph;
@@ -495,10 +507,12 @@ public:
         }
     }
 
+    // Without sound, Play does nothing
     bool IsOpen() const {
         return mDevice != 0;
     }
 
+    // A WAV file of the player, from the folder "sounds"
     void Play(const std::wstring& rPath, bool loop, float volume) {
         char path[MAX_PATH * 3];
         SDL_AudioSpec spec;
@@ -512,11 +526,13 @@ public:
         SDL_free(pData);
     }
 
+    // A sound of the disc
     void Play(const PortRemoteSound& rSound, bool loop, float volume) {
         const SDL_AudioSpec spec = {SDL_AUDIO_F32, 1, PortRemoteSound::RATE};
         Play(spec, rSound.samples.data(), static_cast<int>(rSound.samples.size() * sizeof(float)), loop, volume);
     }
 
+    // Ends the sound that was started with "loop"
     void StopLoop() {
         const auto it = std::find(mStreams.begin(), mStreams.end(), mpLoop);
         if (it != mStreams.end()) {
@@ -527,6 +543,7 @@ public:
     }
 
 private:
+    // Also forgets the sounds that have ended
     void Play(const SDL_AudioSpec& rSpec, const void* pData, int size, bool loop, float volume) {
         if (mDevice == 0) {
             return;
@@ -563,6 +580,7 @@ const float EDGE = 40;
 const Color BLACK{255, 0, 0, 0};
 const Color GRAY{255, 165, 165, 165};
 
+// The files have only plain letters
 std::wstring Widen(const std::string& rText) {
     return std::wstring(rText.begin(), rText.end());
 }
@@ -581,6 +599,7 @@ void DrawText(Graphics& g, const std::wstring& rText, float x, float y, float si
     g.DrawString(rText.c_str(), -1, &font, PointF(x, y), &format, &brush);
 }
 
+// A thin line across the page
 void DrawLine(Graphics& g, float y) {
     const SolidBrush brush(Color(255, 58, 58, 58));
     g.FillRectangle(&brush, RectF(EDGE, y, WIDTH - 2 * EDGE, 1));
@@ -597,6 +616,7 @@ const int GAP_TIME = 1000; // Black between two pages
 const int NOTICES_GAP_TIME = 500; // The same before the notices
 const int MOUSE_TIME = 5000; // Until a mouse that does not move is gone
 
+// Reads the folder "credits" and draws it. The names are in stages, from decompilation to port
 class PortCredits {
 public:
     // Each line is a "[stage]" or "name | what they did | note on the page". False if there
@@ -662,6 +682,7 @@ public:
                  WHITE, true);
     }
 
+    // The photos are not needed after the page
     void Free() {
         mStages.clear();
     }
@@ -686,11 +707,13 @@ private:
         std::vector<Person> people;
     };
 
+    // Without spaces at the start and the end
     static std::string Trim(const std::string& rText) {
         const size_t first = rText.find_first_not_of(" \t\r");
         return first == std::string::npos ? "" : rText.substr(first, rText.find_last_not_of(" \t\r") - first + 1);
     }
 
+    // Round, or a circle with a letter
     static void DrawPhoto(Graphics& g, const Person& rPerson, float x, float y, float size) {
         const float radius = size / 2;
         if (rPerson.photo != nullptr) {
@@ -730,6 +753,7 @@ private:
         }
     }
 
+    // How much room a stage takes, from the person "first" on
     static float GetHeight(const Stage& rStage, size_t first, int span = 1, int column = 0) {
         const int num = std::max(static_cast<int>(rStage.people.size()) - static_cast<int>(first), 1);
         const int perRow = (COLUMNS - column) / span;
@@ -836,8 +860,12 @@ const char* const SOUND_BACK = "RP_COMMON_SE_KEY_BACK_01"; // A failed try, or a
 const char* const SOUND_CONNECTED = "RP_COMMON_SE_MESS_OK_02_TVSP";
 const char* const SOUND_START = "RP_COMMON_SE_KEY_A_02";
 
+// All pages before the game, in the window of the game. One picture has three parts: what never
+// changes, what changes now and then (DrawStill), and what always moves (DrawMoving)
 class Window {
 public:
+    // Shows the pages. Returns 0 if the player closed the window, and 1 to start the game, also if
+    // there is no window
     int Run(bool hidden, bool barBelow, bool pair) {
         Gdiplus::GdiplusStartupInput input;
         ULONG_PTR token;
@@ -958,6 +986,7 @@ public:
     }
 
 private:
+    // The pictures and the letters of the pairing page
     void Load() {
         // Like the game, for the US disc
         const Bytes home = FindInArchive(Unpack(ReadDisc("/US/SportsStatic/local.carc")), "homeBtn_ENG.arc");
@@ -970,6 +999,7 @@ private:
         mpButton = DecodePicture(FindInArchive(entry, "ist_button_00.tpl"));
     }
 
+    // All sounds are made once, before the page opens
     void LoadSounds() {
         if (!mpSpeaker->IsOpen()) {
             return;
@@ -983,6 +1013,7 @@ private:
         }
     }
 
+    // The folder of the program, with a "\" at its end
     static std::wstring GetFolder() {
         wchar_t program[MAX_PATH];
         const DWORD length = GetModuleFileNameW(nullptr, program, MAX_PATH);
@@ -994,6 +1025,7 @@ private:
         return folder;
     }
 
+    // The player can change how often the sounds of the search repeat
     void LoadTimes() {
         const std::wstring path = GetFolder() + L"sounds\\sounds.ini";
         const auto read = [&](const wchar_t* pKey, int time) {
@@ -1078,6 +1110,7 @@ private:
         }
     }
 
+    // The window belongs to SDL. This sees its messages first
     static LRESULT CALLBACK OnMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR,
                                       DWORD_PTR data) {
         Window* pThis = reinterpret_cast<Window*>(data);
@@ -1173,10 +1206,12 @@ private:
                                        : L"Wii Sports Native - Press A, Space or the left mouse button";
     }
 
+    // False as soon as the page goes dark
     bool IsPairing() const {
         return mPage == PAGE_PAIRING && mLeaveTime == 0;
     }
 
+    // Goes to another page. It starts with a black gap
     void ShowPage(Page page) {
         mPage = page;
         mPageStart = 0; // Until it is drawn
@@ -1215,6 +1250,7 @@ private:
         return (mPageStart == 0 ? 0 : static_cast<int>(GetTime() - mPageStart)) - mGap;
     }
 
+    // Ends Run. With start, the window stays for the game
     void Close(bool start) {
         if (mClosed) {
             return;
@@ -1236,12 +1272,14 @@ private:
         UpdateWindow(mWindow);
     }
 
+    // How large a dot of the page is in the window, and the borders on the left and at the top
     void GetView(int width, int height, float* pScale, float* pLeft, float* pTop) const {
         *pScale = std::min(width / WIDTH, height / HEIGHT);
         *pLeft = (width - WIDTH * *pScale) / 2;
         *pTop = (height - HEIGHT * *pScale) / 2;
     }
 
+    // From the window to the page
     PointF ToPlace(int x, int y) const {
         RECT rect;
         GetClientRect(mWindow, &rect);
@@ -1256,6 +1294,8 @@ private:
         SetCursor(arrow ? LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)) : nullptr);
     }
 
+    // Everything that happens by itself: sounds, remotes, and the time of the pages. Once per
+    // picture
     void Update() {
         if (mMouseInside && !mMouseHidden && GetTime() - mMouseTime >= MOUSE_TIME) {
             mMouseHidden = true;
@@ -1344,10 +1384,12 @@ private:
         return rPulse.strength * (0.5f - 0.5f * std::cos((now - rPulse.start) % 1100 * 6.2831853f / 1100));
     }
 
+    // Where a remote points, on the page
     static PointF GetHand(const PortRemoteState& rState) {
         return PointF((rState.x + 1) * WIDTH / 2, (rState.y + 1) * HEIGHT / 2);
     }
 
+    // How many remotes are connected
     int GetNum() const {
         return static_cast<int>(std::count_if(mRemotes.begin(), mRemotes.end(),
                                               [](const PortRemoteState& rState) { return rState.connected; }));
@@ -1478,11 +1520,13 @@ private:
         mFont.Draw(g, 48, 660, 24, Color(255, 110, 110, 110), "Enter: start the game    Esc: close", true);
     }
 
+    // White text on a round field
     void DrawTag(Graphics& g, float x, float y, Color color, const char* pText) const {
         FillRound(g, RectF(x, y, mFont.GetWidth(pText, 22) + 36, 36), 18, color);
         mFont.Draw(g, x + 18, y + 6, 22, WHITE, pText);
     }
 
+    // A field with a color that changes from top to bottom
     static void FillShade(Graphics& g, RectF r, float radius, Color top, Color bottom) {
         GraphicsPath path;
         AddRound(path, r, radius);
@@ -1491,6 +1535,7 @@ private:
         g.FillPath(&brush, &path);
     }
 
+    // For the picture of the battery cover, with the red button
     static void DrawScrew(Graphics& g, float x, float y) {
         FillCircle(g, x, y, 10, Color(255, 150, 156, 164));
         FillCircle(g, x, y, 7.5f, Color(255, 214, 218, 222));
@@ -1562,6 +1607,7 @@ private:
         g.Restore(state);
     }
 
+    // The button from the game. It is larger and brighter under a hand or the mouse
     void DrawStartButton(Graphics& g, bool hover) const {
         const Tint tint = hover ? Tint(Color(255, 150, 240, 246)) : Tint(WHITE);
         RectF r = START_BUTTON;
@@ -1580,10 +1626,12 @@ private:
                    Color(255, 20, 40, 52), pText, true);
     }
 
+    // Whether the small picture of this remote moves. DrawMoving draws it then, not DrawStill
     bool IsMoving(int player, ULONGLONG now) const {
         return now < mRumbleEnd[player] || mPulses[player].strength > 0;
     }
 
+    // The small remote in the field of a player
     void DrawRemotePicture(Graphics& g, int player, ULONGLONG now) const {
         // It shakes with the real one
         const float shake = now < mRumbleEnd[player] ? 3 * std::sin(now % 1000000 * 0.09f) : 0.0f;
@@ -1636,12 +1684,14 @@ private:
         }
     }
 
+    // The hand of the game in the color of the player, with a shadow
     void DrawHand(Graphics& g, PointF place, Color color) const {
         // The tip of the finger is not in the corner of the picture
         DrawPicture(g, mpHand.get(), RectF(place.X - 13, place.Y - 1, 58, 58), Tint(Color(80, 0, 0, 0)));
         DrawPicture(g, mpHand.get(), RectF(place.X - 17, place.Y - 5, 58, 58), Tint(WHITE, color));
     }
 
+    // Whether the mouse or a remote is on the button
     bool IsStartHover() const {
         return (mMouseInside && START_BUTTON.Contains(mMouse)) ||
                std::any_of(mRemotes.begin(), mRemotes.end(), [](const PortRemoteState& rState) {
@@ -1649,6 +1699,7 @@ private:
                });
     }
 
+    // The colors for waiting, working, good and bad
     static Color GetMoodColor(Mood mood) {
         const Color colors[] = {Color(255, 150, 200, 230), Color(255, 255, 214, 90), Color(255, 110, 230, 120),
                                 Color(255, 255, 120, 100)};
@@ -1683,10 +1734,12 @@ private:
         DrawStartButton(g, IsStartHover());
     }
 
+    // Whether the status has a moving picture in place of a dot
     static bool IsBusy(Mood mood) {
         return mood == MOOD_WAIT || mood == MOOD_WORK;
     }
 
+    // Everything that is new in each picture
     void DrawMoving(Graphics& g, ULONGLONG now) const {
         // 1 and 2, and the red button. They pulse with the remote that pairs
         float pulse = 0;
@@ -1753,6 +1806,7 @@ private:
         return static_cast<int>(256 * part * part * (3 - 2 * part)); // Starts and ends softly
     }
 
+    // The memory with the parts that do not move. The next picture makes it again
     void FreeSurface() {
         if (mSurface != nullptr) {
             DeleteObject(mSurface);
@@ -1760,6 +1814,7 @@ private:
         }
     }
 
+    // Draws one picture, first into memory so that it does not flicker
     void Paint(HDC dc) {
         RECT rect;
         GetClientRect(mWindow, &rect);

@@ -4,7 +4,7 @@
 #include <functional>
 
 enum class PortPairStep {
-    NoBluetooth,
+    NoBluetooth, // It is off, or the PC has none
     Search,
     Found,  // Sends the code now
     Again,  // The first code was wrong, or the remote was let go

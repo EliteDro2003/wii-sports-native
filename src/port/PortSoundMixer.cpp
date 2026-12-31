@@ -53,14 +53,17 @@ AXPB sVoices[AX_VOICE_MAX];
 s32 sRests[BUS_NUM][CHAN_NUM];
 const s32 REST_STEP = 20;
 
+// Limits a value to 16 bits
 int Clamp16(int value) {
     return value < -32768 ? -32768 : value > 32767 ? 32767 : value;
 }
 
+// AXPB stores signed numbers as u16
 s16 ToSigned(u16 value) {
     return static_cast<s16>(value);
 }
 
+// AXPB splits numbers of 32 bits into two halves
 u32 GetAddress(u16 hi, u16 lo) {
     return static_cast<u32>(hi) << 16 | lo;
 }
@@ -70,6 +73,8 @@ int GetLastIndex(int bus, int chan) {
     return chan * BUS_NUM + bus;
 }
 
+// Adds the last values of a voice that stops to the rests. They go down to 0
+// slowly, because a jump to 0 is a crack
 void LeaveRest(AXPB& rPb) {
     s16* pLast = &rPb.dpop.aL;
     for (int bus = 0; bus < BUS_NUM; bus++) {
@@ -85,6 +90,7 @@ void LeaveRest(AXPB& rPb) {
  ******************************************************************************/
 class Reader {
 public:
+    // Goes on where the last frame ended
     explicit Reader(AXPB& rPb)
         : mPb(rPb),
           mFormat(rPb.addr.format),
@@ -111,6 +117,7 @@ public:
         mPb.addr.currentAddressLo = static_cast<u16>(mCurrent & 0xFFFF);
     }
 
+    // The next sample. 0 behind the end of a sound without a loop
     int Next() {
         if (mPb.state != AX_VOICE_RUN) {
             return 0;
@@ -133,12 +140,16 @@ private:
         return mFormat == AX_SAMPLE_FORMAT_DSP_ADPCM;
     }
 
+    // The address of the byte. Voices count in samples, or in half bytes for
+    // ADPCM
     u32 GetByte(u32 address) const {
         return IsAdpcm()                              ? address / 2
                : mFormat == AX_SAMPLE_FORMAT_PCM_S16 ? address * 2
                                                       : address;
     }
 
+    // Needed again after a jump, because a loop can start in another block of
+    // memory
     void FindData() {
         // The chip compares only for the end itself, so a voice behind it goes on.
         // Such a voice stays silent, because there may be no memory
@@ -148,10 +159,12 @@ private:
                                   : NULL;
     }
 
+    // The byte of the current sample
     const u8* GetData() const {
         return mpData + (GetByte(mCurrent) - mFirstByte);
     }
 
+    // Each block of ADPCM starts with a byte that has the scale and the factors
     void ReadHeader() {
         if (mpData != NULL) {
             mPb.adpcm.pred_scale = *GetData();
@@ -159,6 +172,8 @@ private:
         mCurrent += 2;
     }
 
+    // PCM with 16 or 8 bits, or the ADPCM of the Wii: each sample is a guess
+    // from the two before it, plus the stored difference
     int Decode() {
         const u8* pData = GetData();
         if (mFormat == AX_SAMPLE_FORMAT_PCM_S16) {
@@ -226,6 +241,8 @@ const int FILTER_STEPS = 256;
 f32 sFilters[FILTER_NUM][FILTER_STEPS][4];
 bool sHasFilters;
 
+// The factors that make values between two samples. The Wii has a table for
+// this. These are calculated (a sinc with a window)
 void MakeFilters() {
     sHasFilters = true;
     const f64 PI = 3.14159265358979323846;
@@ -250,6 +267,7 @@ void MakeFilters() {
     }
 }
 
+// Reads one frame of a voice, and changes its speed to 32000 samples per second
 void ReadFrame(AXPB& rPb, int* pSamples) {
     enum { SRC_4TAP, SRC_LINEAR, SRC_NONE };
 
@@ -310,6 +328,7 @@ void ApplyVolume(AXPBVE& rVe, int* pSamples) {
     rVe.currentVolume = volume;
 }
 
+// A filter with one step, which takes away high tones
 void ApplyLpf(AXPBLPF& rLpf, int* pSamples) {
     int last = ToSigned(rLpf.yn1);
     for (int i = 0; i < FRAME; i++) {
@@ -321,6 +340,7 @@ void ApplyLpf(AXPBLPF& rLpf, int* pSamples) {
     rLpf.yn1 = static_cast<u16>(last);
 }
 
+// A filter with two steps. The game chooses its kind with the factors
 void ApplyBiquad(AXPBBIQUAD& rBiquad, int* pSamples) {
     for (int i = 0; i < FRAME; i++) {
         const s64 sum =
@@ -358,6 +378,7 @@ void Add(const int* pSamples, u16* pVolume, bool changes, s32* pBus,
     *pLast = static_cast<s16>(Clamp16(value));
 }
 
+// Adds a voice to the sound for the speakers of the remotes
 void MixRemote(AXPB& rPb, const int* pSamples) {
     int samples[FRAME];
     std::memcpy(samples, pSamples, sizeof(samples));
@@ -380,6 +401,7 @@ void MixRemote(AXPB& rPb, const int* pSamples) {
     }
 }
 
+// Plays one frame of a voice into all buses that it uses
 void MixVoice(AXPB& rPb) {
     int samples[FRAME];
     ReadFrame(rPb, samples);
@@ -419,6 +441,7 @@ void MixVoice(AXPB& rPb) {
     }
 }
 
+// See LeaveRest
 void AddRests() {
     for (int bus = 0; bus < BUS_NUM; bus++) {
         for (int chan = 0; chan < CHAN_NUM; chan++) {
@@ -440,6 +463,7 @@ void AddRests() {
 const int LIMIT_FRAMES = 10; // Until the volume is back
 f32 sLimit = 1.0f;
 
+// Makes a loud frame softer as a whole, in place of cutting off its peaks
 void Limit(s32 (*pSamples)[2], s16* pOut) {
     s32 peak = 0;
     for (int i = 0; i < FRAME; i++) {
@@ -471,6 +495,8 @@ void Limit(s32 (*pSamples)[2], s16* pOut) {
 
 } // namespace
 
+// The mixer has its own copy of each voice. Only the parts with a flag come
+// from the game. The rest goes back, so the game sees how far the sound is
 void PortSoundMixerSync(AXVPB* pVoice) {
     AXPB& rTo = sVoices[pVoice->index];
     AXPB& rFrom = pVoice->pb;
@@ -630,6 +656,7 @@ void PortSoundMixerGetRemote(int chan, s16* pOut) {
     }
 }
 
+// Voices, then the effects of the buses, then the volume and the limit
 void PortSoundMixerRun(u32 mode, u16 volume, const PortSoundAux* pAux,
                        s16* pOut) {
     if (!sHasFilters) {

@@ -14,6 +14,10 @@
 #include <io.h>
 #include <share.h>
 
+// The file settings.ini, the disc image that the player chose, the start of the
+// settings program, and the terminal. Both programs use this file, so it must
+// not need the game or Aurora.
+
 namespace {
 
 const wchar_t* const FILE_NAME = L"settings.ini";
@@ -25,6 +29,8 @@ const wchar_t* const WINDOWS[PORT_WINDOW_MAX] = {L"window", L"borderless",
                                                  L"fullscreen"};
 const wchar_t* const ASPECTS[PORT_ASPECT_MAX] = {L"16:9", L"4:3", L"stretch"};
 
+// Reads a setting that is one of a few words. Gives the place in the list, and
+// the first one if it is none of them
 int ReadWord(const wchar_t* pPath, const wchar_t* pKey,
              const wchar_t* const* ppWords, int num) {
     wchar_t text[32];
@@ -69,6 +75,7 @@ bool IsDisc(const wchar_t* pPath) {
            std::memcmp(head + 0x18, "\x5D\x1C\x9E\xA3", 4) == 0;
 }
 
+// Finds the screen with its left upper corner at this place
 struct ScreenSearch {
     int x;
     int y;
@@ -289,6 +296,7 @@ static void LeaveTerminal() {
     FreeConsole();
 }
 
+// If the output goes to a file or to another program, it stays there
 void PortSettingsTerminal(bool on) {
     if (!on) {
         DWORD programs[2];
@@ -336,6 +344,8 @@ void PortSettingsTerminal(bool on) {
     }
 }
 
+// Looks for a disc image of the right size and with the ID of the game. Its
+// name becomes game.iso. If that fails, the settings keep its path
 bool PortSettingsFindDisc() {
     wchar_t disc[PORT_PATH_MAX];
     wchar_t path[PORT_PATH_MAX];

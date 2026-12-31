@@ -54,12 +54,14 @@ const size_t REMOTE_MII_NUM = 10;
 
 const size_t LIST_MII_NUM = 100; // RFL_DB.dat
 
+// One Mii of the folder. data is as on the Wii, 74 bytes
 struct Mii {
     Bytes data;
     std::wstring file; // Name in the folder
     int count;         // How many Miis the file has
 };
 
+// A name in a Mii: up to 10 letters with 16 bits, the high byte first
 std::wstring GetText(const Bytes& rMii, size_t offset) {
     std::wstring text;
     for (size_t i = 0; i < NAME_LENGTH; i++) {
@@ -72,14 +74,17 @@ std::wstring GetText(const Bytes& rMii, size_t offset) {
     return text;
 }
 
+// Not every file has one
 bool HasID(const Bytes& rMii) {
     return std::any_of(rMii.begin() + MII_ID, rMii.begin() + MII_ID + 8, [](BYTE value) { return value != 0; });
 }
 
+// Whether it is the same Mii, perhaps with changes
 bool IsSameID(const Bytes& rLeft, const Bytes& rRight) {
     return HasID(rLeft) && std::equal(rLeft.begin() + MII_ID, rLeft.begin() + MII_ID + 8, rRight.begin() + MII_ID);
 }
 
+// The favorite color of the Mii
 COLORREF GetColor(const Bytes& rMii) {
     const COLORREF COLORS[] = {RGB(210, 30, 20),  RGB(255, 110, 25), RGB(255, 215, 30), RGB(120, 210, 30),
                                RGB(0, 120, 45),   RGB(10, 70, 180),  RGB(60, 170, 222), RGB(245, 90, 125),
@@ -88,6 +93,7 @@ COLORREF GetColor(const Bytes& rMii) {
     return COLORS[color < 12 ? color : 10];
 }
 
+// A file, or nothing if it cannot be read or has 2 MB or more
 Bytes ReadAll(const std::wstring& rPath) {
     Bytes data;
     const HANDLE handle = CreateFileW(rPath.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
@@ -118,6 +124,7 @@ bool WriteAll(const std::wstring& rPath, const Bytes& rData) {
     return written;
 }
 
+// The checksum of the face library (CRC-16). It is 0 for data that has its own sum at the end
 WORD GetChecksum(const BYTE* pData, size_t size) {
     WORD crc = 0;
     for (size_t i = 0; i < size; i++) {
@@ -159,11 +166,13 @@ std::vector<Bytes> Split(const Bytes& rData) {
     return miis;
 }
 
+// A file or folder next to the program
 std::wstring GetProgramPath(const wchar_t* pName) {
     wchar_t path[PORT_PATH_MAX];
     return PortPathNextToProgram(path, pName) ? path : L"";
 }
 
+// All Miis in the folder, in the order of the game
 std::vector<Mii> LoadMiis() {
     std::vector<Mii> miis;
     WIN32_FIND_DATAW data;
@@ -191,6 +200,7 @@ std::vector<Mii> LoadMiis() {
     return miis;
 }
 
+// What SaveMii did with a Mii
 enum class Saved { New, Changed, Same, Full, Failed };
 
 // The game finds the records by the ID, and without one by the name of the file. So
@@ -262,6 +272,7 @@ const int WIDTH = 640;
 const int HEIGHT = 648;
 const COLORREF BLUE = RGB(0, 120, 175);
 
+// The window with all settings. It changes the files at once, so there is no "OK"
 class Window {
 public:
     // first: the game waits for the player. hasDisc: it knows its disc image already
@@ -316,10 +327,12 @@ public:
     }
 
 private:
+    // The numbers for places and sizes are for a screen with 100%
     int Px(int value) const {
         return MulDiv(value, mDpi, 96);
     }
 
+    // Finds the object for the window
     static LRESULT CALLBACK OnMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
         Window* pThis = reinterpret_cast<Window*>(GetWindowLongPtrW(window, GWLP_USERDATA));
         if (message == WM_NCCREATE) {
@@ -331,6 +344,7 @@ private:
                              : DefWindowProcW(window, message, wParam, lParam);
     }
 
+    // Makes one control
     HWND Add(const wchar_t* pClass, const wchar_t* pText, DWORD style, int x, int y, int width, int height, int id = 0,
              HFONT font = NULL, DWORD exStyle = 0) {
         const HWND control = CreateWindowExW(exStyle, pClass, pText, WS_CHILD | WS_VISIBLE | style, Px(x), Px(y),
@@ -345,11 +359,13 @@ private:
                            CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
     }
 
+    // A list to choose from, with its label
     HWND AddChoice(const wchar_t* pLabel, int y, int id) {
         Add(L"STATIC", pLabel, 0, 24, y + 4, 130, 20);
         return Add(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, 160, y, 456, 300, id);
     }
 
+    // All controls, with the settings of now
     void Create() {
         mFont = MakeFont(14, FW_NORMAL);
         mHeadFont = MakeFont(19, FW_SEMIBOLD);
@@ -405,11 +421,13 @@ private:
         SetFocus(mType);
     }
 
+    // Windows calls this for each screen
     static BOOL CALLBACK OnScreen(HMONITOR, HDC, RECT* pRect, LPARAM list) {
         reinterpret_cast<std::vector<RECT>*>(list)->push_back(*pRect);
         return TRUE;
     }
 
+    // The list of screens, from left to right
     void FillScreens() {
         // The real places and sizes, also of screens with another scale
         const DPI_AWARENESS_CONTEXT old = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -442,6 +460,7 @@ private:
         SendMessageW(mScreen, CB_SETCURSEL, mScreenNo, 0);
     }
 
+    // Of the chosen screen
     Size GetScreenSize() const {
         if (mScreens.empty()) {
             return {GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
@@ -522,6 +541,8 @@ private:
         }
     }
 
+    // After a change of the picture settings: reads all of them and saves. "id" is the control that
+    // changed
     void ChangePicture(int id) {
         const int type = static_cast<int>(SendMessageW(mType, CB_GETCURSEL, 0, 0));
         const int aspect = static_cast<int>(SendMessageW(mAspect, CB_GETCURSEL, 0, 0));
@@ -551,6 +572,7 @@ private:
                                         : L"Cannot write settings.ini in the folder of the game.");
     }
 
+    // The line at the bottom
     void Say(const std::wstring& rText) {
         SetWindowTextW(mStatus, rText.c_str());
     }
@@ -580,6 +602,7 @@ private:
         ReleaseDC(NULL, screen);
     }
 
+    // Reads the folder again and shows its Miis
     void FillList() {
         mMiis = LoadMiis();
         ListView_DeleteAllItems(mList);
@@ -607,6 +630,7 @@ private:
         UpdateButtons();
     }
 
+    // Which buttons work now. While a remote sends its Miis, most do not
     void UpdateButtons() {
         EnableWindow(mLaunch, !mCopying);
         EnableWindow(mAdd, !mCopying);
@@ -670,6 +694,8 @@ private:
         return true;
     }
 
+    // Saves, asks for the disc image if there is none, and starts the game. If the game itself
+    // opened this window, it only has to end
     void Launch() {
         // Also without a change, or the game would show this window again
         if (!PortSettingsSave(mSettings)) {
@@ -705,6 +731,7 @@ private:
         DestroyWindow(mWindow);
     }
 
+    // Asks for files with Miis
     void ChooseFiles() {
         std::vector<wchar_t> buffer(32768);
         OPENFILENAMEW dialog = {sizeof(dialog)};
@@ -733,6 +760,7 @@ private:
         AddFiles(paths, L"Some files have no Mii of a Wii. Miis of a Wii U, 3DS or Switch do not work.");
     }
 
+    // Moves the files of the chosen Miis to the Recycle Bin, after a question
     void Remove() {
         std::vector<std::wstring> files;
         std::wstring names;
@@ -824,6 +852,7 @@ private:
         mLine.clear();
     }
 
+    // The program that connects the remote has ended
     void CloseRemote() {
         for (HANDLE* pHandle : {&mPipe, &mCopy, &mKeep, &mProcess}) {
             if (*pHandle != NULL) {
@@ -839,6 +868,7 @@ private:
         UpdateButtons();
     }
 
+    // Reads what that program says, one word in each line
     void ReadRemote() {
         const bool ended = WaitForSingleObject(mProcess, 0) == WAIT_OBJECT_0;
         DWORD size;
@@ -862,6 +892,7 @@ private:
         }
     }
 
+    // The line about the Wii Remote
     void SetHint(const wchar_t* pText) {
         // Without a change it would flicker
         if (mRemoteText != pText) {
@@ -870,6 +901,7 @@ private:
         }
     }
 
+    // Does what a word of that program means
     void OnStep(const std::string& rWord) {
         const wchar_t* const CONNECT = L"To connect a Wii Remote, hold 1 and 2 on it.";
         if (rWord == "connected" || rWord == "gone") {
@@ -908,6 +940,7 @@ private:
         }
     }
 
+    // The button that copies the Miis of the remote. OnStep gets the answer
     void PressRemote() {
         if (mConnected && !mCopying) {
             mCopying = true;
@@ -918,6 +951,7 @@ private:
         }
     }
 
+    // All messages of the window
     LRESULT Handle(UINT message, WPARAM wParam, LPARAM lParam) {
         switch (message) {
         case WM_CREATE:

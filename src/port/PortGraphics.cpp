@@ -31,6 +31,8 @@ GXDrawSyncCallback spDrawSyncCallback;
 GXTexRegionCallback spTexRegionCallback;
 GXTlutRegionCallback spTlutRegionCallback;
 
+// The three functions below hand a message of Aurora to the callback of the
+// game, or wait for Aurora. The first and the last run as interrupts
 void RunDrawDone(void*) {
     if (spDrawDoneCallback != NULL) {
         spDrawDoneCallback();
@@ -53,6 +55,7 @@ void RunDrawSync(void* pArg) {
     }
 }
 
+// Runs everything that waits. Interrupts come only inside of OS functions
 void RunInterrupts() {
     OSRestoreInterrupts(OSDisableInterrupts());
 }
@@ -65,6 +68,7 @@ extern "C" {
  * Start
  ******************************************************************************/
 
+// The first call of the graphics. It also opens the window and starts Aurora
 GXFifoObj* GXInit(void* base, u32 size) {
     PortVideoStart();
     spThread = OSGetCurrentThread();
@@ -82,6 +86,8 @@ OSThread* GXGetCurrentGXThread(void) {
  * End of a picture
  ******************************************************************************/
 
+// The end of a picture. On the Wii this copies it to the memory that the TV
+// shows. Here it goes to the window
 void GXCopyDisp(void* dest, GXBool clear) {
     if (PortVideoIsBlack()) {
         PortAuroraClearBlack();
@@ -167,6 +173,7 @@ void GXGetLightDir(const GXLightObj* light, f32* x, f32* y, f32* z) {
     *z = -pDir[2];
 }
 
+// Which stages use a texture for the coordinates of another one
 void __GXSetIndirectMask(u32 mask) {
     PortPipeCommand(GX_FIFO_CMD_LOAD_BP_REG,
                     0x0F << GX_BP_OPCODE_SHIFT | (mask & 0xFF));

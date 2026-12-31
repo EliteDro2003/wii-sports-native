@@ -142,6 +142,7 @@ static void bootloadDB2Res_(void) {
 }
 
 RFLErrcode RFLiBootLoadAsync(void) {
+    // PORT: puts the Miis of the player into the database, before it loads
     PortMiiUpdateDatabase();
     return RFLiBootLoadDatabaseAsync(bootloadDB2Res_);
 }

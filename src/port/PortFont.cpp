@@ -54,16 +54,20 @@ static_assert(CHAR_NUM + JAPANESE_NUM <= COLUMNS * COLUMNS,
 OSFontHeader* spFont;
 u8 sJapaneseWidths[JAPANESE_NUM];
 
+// The table with the width of each letter, behind the header
 u8* GetWidths(OSFontHeader* pFont) {
     return reinterpret_cast<u8*>(pFont) + WIDTHS_OFFSET;
 }
 
+// Sets a dot of a texture with 4 bits. The Wii stores blocks of 8 x 8 dots, and
+// the left dot is in the high half of the byte
 void SetPixel4(u8* pSheet, u32 x, u32 y, u8 value) {
     const u32 block = y / 8 * (SHEET_SIZE / 8) + x / 8;
     const u32 pixel = y % 8 * 8 + x % 8;
     pSheet[block * 32 + pixel / 2] |= pixel % 2 == 0 ? value << 4 : value;
 }
 
+// The place of a letter in the picture that Windows draws
 RECT GetCell(u32 index) {
     RECT cell;
     cell.left = index % COLUMNS * CELL_SIZE;
@@ -185,6 +189,8 @@ u32 ReadChar(const char** ppStr) {
     return spFont->invalidChar - FIRST_CHAR;
 }
 
+// The Japanese letters are not in the font of the SDK, so they have a table of
+// their own
 u32 GetWidth(u32 index) {
     return index < CHAR_NUM ? GetWidths(spFont)[index]
                             : sJapaneseWidths[index - CHAR_NUM];
@@ -198,6 +204,7 @@ u16 OSGetFontEncode(void) {
     return OS_FONT_ENCODE_UTF8;
 }
 
+// Fills the header, and lets Windows draw the letters
 BOOL OSInitFont(OSFontHeader* font) {
     std::memset(font, 0, SHEET_OFFSET + SHEET_BYTES);
 
@@ -231,6 +238,7 @@ BOOL OSInitFont(OSFontHeader* font) {
     return TRUE;
 }
 
+// Both give the text behind the letter
 const char* OSGetFontTexture(const char* str, void** texOut, u32* xOut, u32* yOut,
                              u32* widthOut) {
     const u32 index = ReadChar(&str);

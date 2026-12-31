@@ -72,6 +72,7 @@ def nodes(archive):
 
 
 def get(archive, node):
+    """The file at this entry of an archive"""
     start, size = struct.unpack(">II", archive[node + 4:node + 12])
     return bytes(archive[start:start + size])
 
@@ -132,6 +133,7 @@ def read_png(path):
 
 
 def halve(plane, width, height):
+    """One color of a picture at half the size. Each dot is the mean of four"""
     out = bytearray()
     for y in range(height // 2):
         a = plane[y * 2 * width:y * 2 * width + width // 2 * 2]
@@ -164,6 +166,8 @@ def encode(planes, width, height, form):
 
 
 def make(job):
+    """Makes a TPL file from a PNG file, with smaller copies for a small picture on the screen.
+    "old" is the file that it replaces, which tells the format"""
     name, path, old = job
     head = struct.unpack(">I", old[struct.unpack(">I", old[8:12])[0]:][:4])[0]
     form = I8 if struct.unpack(">I", old[head + 4:head + 8])[0] == I8 else RGBA8

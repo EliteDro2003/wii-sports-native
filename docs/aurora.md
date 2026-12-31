@@ -100,18 +100,18 @@ Of the 28 names that Bowling and `RPUtility` call directly, 27 are covered (13 u
 | VF | 2 |  |  |  |  | 2 |
 | WENC | 1 |  |  |  |  | 1 |
 
-## What we have to write
+## What we had to write
 
 | Part | Size | Notes |
 | --- | --- | --- |
 | Sound: AX, AXFX, AI | 51 | Done, `src/port/PortSound*.cpp` and `src/revolution/AXFX`. Nothing in Aurora |
 | Threads, mutexes, messages, alarms, interrupts | 31 | Done, `src/port/PortThread.cpp`. Aurora only declares them. The most used are `OSLockMutex` (27 files) and `OSDisableInterrupts` (22 files) |
-| Save data: NAND, ESP, VF | 30 | Files on the PC. Aurora has only GameCube memory cards |
+| Save data: NAND, ESP, VF | 30 | Done, `src/port/PortNand.cpp`, as files on the PC. Aurora has only GameCube memory cards |
 | Screen timing: VI | 11 | Done, `src/port/PortVideo.cpp` |
-| Settings: SC | 7 | Fixed answers are enough at first |
-| Wii Remote pairing and Mii data: 10 of WPAD, 1 of KPAD | 11 | |
-| Message board: NWC24, WENC | 13 | Candidates to leave out. Look at the callers first |
-| The rest: 10 of GX, 25 of OS, 4 of BASE | 39 | Memory areas, system font, reset, power and clock |
+| Settings: SC | 7 | Done, fixed answers in `src/port/PortSystem.cpp` |
+| Wii Remote pairing and Mii data: 10 of WPAD, 1 of KPAD | 11 | Done, `src/port/PortDevice.cpp` and `src/port_aurora` |
+| Message board: NWC24, WENC | 13 | Done, `src/port/PortDevice.cpp`. The message board always fails, and the callers accept that |
+| The rest: 10 of GX, 25 of OS, 4 of BASE | 39 | Done, `PortGraphics.cpp`, `PortSystem.cpp` and `PortFont.cpp` in `src/port` |
 
 ## Our headers match Aurora since 2026-12-25
 

@@ -12,16 +12,17 @@ Facts and tasks for the native version. Most come from the notes of the decompil
 | NW4R, EGG, RVLFaceLib, homebuttonMiniLib | The Bluetooth stack (BTE). Its headers are here, because `WPAD.h` and `scapi.h` need them |
 | SDK parts without hardware access: `ARC`, `CNT`, `MEM`, `TPL` | The C library (MSL), the compiler runtime and the debugger (MetroTRK) |
 
-Two files that the source includes hold game data, so they are not in the repository: `Pack/RPAudio/rp_Static_sound.brsar.inc` and `Pack/RPSports/RPSportsCommon/strap.szs.inc`. The decompilation build extracts them from the disc. The port must load this data from the player's own disc.
+Two files that the source includes hold game data, so they are not in the repository: `Pack/RPAudio/rp_Static_sound.brsar.inc` and `Pack/RPSports/RPSportsCommon/strap.szs.inc`. The decompilation build extracts them from the disc. The port reads this data from the program on the player's own disc (`PortDiscGetProgramData` in `src/port/PortDisc.cpp`).
 
 ## Tasks
 
 - [ ] Compile the game code with Clang. Remove MWCC pragmas, inline asm and paired-single intrinsics.
 - [x] Use [Aurora](https://github.com/encounter/aurora) for GX and disc access. The saves are our own files
-- [ ] Replace the RVL SDK functions that the game calls: OS, VI, AX audio, WPAD/KPAD
-- [ ] Endianness: byte-swap assets and files on load (big-endian to little-endian)
-- [ ] 64-bit: fix assumptions about 4-byte pointers in structs and file formats
-- [ ] Boot to the title screen, then make Bowling playable with a real Wii Remote, a mouse or a gamepad
+- [x] Replace the RVL SDK functions that the game calls: OS, VI, AX audio, WPAD/KPAD. See [port_code.md](port_code.md)
+- [x] Endianness: byte-swap assets and files on load (big-endian to little-endian)
+- [x] 64-bit: fix assumptions about 4-byte pointers in structs and file formats
+- [x] Boot to the title screen, then make Bowling playable with a real Wii Remote. The owner played all five sports with one
+- [ ] Play the sports without a real Wii Remote. The mouse works in the menus only
 - [ ] Compare the behavior with Dolphin
 
 ## Facts from SportsRecomp

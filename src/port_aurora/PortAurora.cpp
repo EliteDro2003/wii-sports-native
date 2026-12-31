@@ -37,6 +37,7 @@
  */
 
 namespace aurora::wpad::detail {
+// Lets the remotes use another clock, for --speed
 void set_clock(uint64_t (*clock)()); // In a header that is not public
 }
 
@@ -45,6 +46,7 @@ namespace {
 bool sStarted;
 bool sFrame;
 
+// From the settings of the player, before the window opens
 struct WindowSettings {
     int type = PORT_AURORA_NORMAL;
     int width = 1280;
@@ -107,6 +109,7 @@ public:
         return mSample;
     }
 
+    // acc and nunchuk are in G and in the axes of KPAD
     void Set(unsigned int buttons, float x, float y, const float acc[3], const float nunchuk[3]) {
         const std::lock_guard lock(mMutex);
         mSample.core.err = WPAD_ERR_NONE;
@@ -128,6 +131,7 @@ public:
     }
 
 private:
+    // From G to the numbers of the sensor
     static s16 Raw(float acc, float unit, float limit) {
         const float raw = acc * unit;
         return static_cast<s16>(raw < -limit ? -limit : raw > limit ? limit : raw);
@@ -139,6 +143,7 @@ private:
 
 std::shared_ptr<TestRemote> sRemotes[4];
 
+// Everything that Windows and SDL have for the window
 PortAuroraResult HandleEvents() {
     PortAuroraResult result = PORT_AURORA_OK;
     PortRemoteUpdate();
@@ -153,6 +158,7 @@ PortAuroraResult HandleEvents() {
     return result;
 }
 
+// Aurora can only draw while a frame is open. Waits until it gives one
 PortAuroraResult OpenFrame() {
     PortAuroraResult result = PORT_AURORA_OK;
 
@@ -175,6 +181,7 @@ PortAuroraResult OpenFrame() {
 
 } // namespace
 
+// Opens the window hidden, the first time. The caller shows it
 SDL_Window* PortWindowOpen() {
     if (spWindow != nullptr) {
         return spWindow;
@@ -243,6 +250,7 @@ void PortAuroraSetScreen(int x, int y) {
     sScreen = {x, y};
 }
 
+// Starts Aurora with the window of the pages before the game, if there is one
 void PortAuroraStart(int hidden) {
     if (sStarted) {
         return;
@@ -288,6 +296,7 @@ void PortAuroraStart(int hidden) {
     OpenFrame();
 }
 
+// Settings that GXInit would set back, so this comes after it
 void PortAuroraSetup(void) {
     // The Wii stretches 640 x 456 dots to the whole screen, 4:3 or 16:9
     AuroraSetViewportPolicy(AURORA_VIEWPORT_STRETCH);
@@ -341,6 +350,7 @@ void PortAuroraShowShaders(void) {
     sShowShaders = true;
 }
 
+// Ends the frame, which shows it, and opens the next one
 PortAuroraResult PortAuroraPresent(void) {
     if (sShowShaders) {
         static Uint64 sLast, sNext;

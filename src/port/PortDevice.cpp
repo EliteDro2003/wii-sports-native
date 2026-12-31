@@ -25,6 +25,7 @@ namespace {
 WPADSyncDeviceCallback spSyncCallback;
 WPADClearDeviceCallback spClearCallback;
 
+// The functions that start with "Run" call back the game as interrupts
 void RunSyncDone(void*) {
     if (spSyncCallback != NULL) {
         spSyncCallback(WPAD_SYNC_DONE, 0);
@@ -49,6 +50,7 @@ void RunDpdDone(void* pArg) {
     }
 }
 
+// The Wii needs some time to switch the camera, and then calls back
 void PostDpdDone(s32 chan) {
     if (chan >= 0 && chan < WPAD_MAX_CONTROLLERS) {
         PortInterruptPost(RunDpdDone,
@@ -69,6 +71,7 @@ struct {
 bool sHasMiis;
 u8 sMiis[PORT_AURORA_MII_SIZE];
 
+// Asks every 50 ms whether the Miis of the remote are there
 void OnMiiAlarm(OSAlarm*, OSContext*) {
     int state = 1;
     if (sHasMiis) {
@@ -94,6 +97,7 @@ void OnMiiAlarm(OSAlarm*, OSContext*) {
  ******************************************************************************/
 u8 sSpeakerVolume = 89; // 7 of the 10 bars in the HOME Menu
 
+// The answer for WPADControlSpeaker, until the interrupt gives it to the game
 struct SpeakerAnswer {
     WPADCallback pCallback;
     s32 chan;
@@ -144,6 +148,7 @@ BOOL WPADStartFastSimpleSync(void) {
     return TRUE;
 }
 
+// The real pairing is a part of the window before the game, see PortPair.cpp
 BOOL WPADStopSimpleSync(void) {
     PortInterruptPost(RunSyncDone, NULL);
     return TRUE;
@@ -175,6 +180,7 @@ void WPADControlMotor(s32 chan, u32 command) {
     }
 }
 
+// The PC has no plug for the sensor bar, and nowhere to save these settings
 BOOL WPADSetSensorBarPower(BOOL) {
     return TRUE;
 }
@@ -259,6 +265,7 @@ void WPADSetSpeakerVolume(u8 volume) {
                                                       : WPAD_MAX_SPEAKER_VOLUME;
 }
 
+// Only asks. The remote has a small list of sounds
 BOOL WPADCanSendStreamData(s32 chan) {
     return PortAuroraPlaySpeaker(chan, NULL);
 }
@@ -327,6 +334,8 @@ s32 NWC24SuspendScheduler(void) {
     return NWC24_ERR_FATAL;
 }
 
+// The message board. There is none, so the first call fails, and the game does
+// not write a message
 NWC24Err NWC24OpenLib(NWC24Work*) {
     return NWC24_ERR_FATAL;
 }
@@ -379,6 +388,8 @@ s32 ESP_ReadContentFile(s32, void*, u32) {
     return -1;
 }
 
+// Files inside of the installed game, and a file system in the save data. The
+// game asks for both, and goes on without them
 s32 ESP_SeekContentFile(s32, s32, s32) {
     return -1;
 }

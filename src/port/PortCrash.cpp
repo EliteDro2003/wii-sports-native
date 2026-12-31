@@ -13,6 +13,8 @@
 
 namespace {
 
+// Prints the file (program or DLL) and the offset in it. The map of the linker,
+// or a debugger, turns that into a function
 void PrintAddress(const void* pAddress) {
     PVOID pBase = NULL;
     char path[MAX_PATH] = "";
@@ -27,6 +29,7 @@ void PrintAddress(const void* pAddress) {
                      static_cast<const char*>(pBase)));
 }
 
+// Prints up to 48 calls, the newest first
 void PrintStack() {
     PVOID stack[48];
     const int count = CaptureStackBackTrace(0, 48, stack, NULL);
@@ -36,6 +39,8 @@ void PrintStack() {
     }
 }
 
+// Windows calls this for an exception that nobody handles. The code of the
+// exception becomes the exit code of the program
 LONG WINAPI OnCrash(EXCEPTION_POINTERS* pInfo) {
     const EXCEPTION_RECORD& rRecord = *pInfo->ExceptionRecord;
     std::fprintf(stderr, "Crash: exception %08lx", rRecord.ExceptionCode);

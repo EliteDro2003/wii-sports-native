@@ -74,6 +74,8 @@ def exports(env):
 
 
 def make_dll(env):
+    """Links the static libraries and src/port_aurora to one DLL. aurora.def lists the names that the
+    game can use. The ones in RENAMED get "Aurora" in front, because the port has its own versions"""
     os.makedirs(AURORA_DLL, exist_ok=True)
     names = {n: f for n, f in exports(env).items() if n not in LEFT_OUT}
     if lost := RENAMED - names.keys():
@@ -119,6 +121,7 @@ def make_dll(env):
 
 
 def apply_patch():
+    """Puts tools/aurora.patch on the source, if it is not there yet"""
     git = ["git", "-C", SOURCE]
     if subprocess.run([*git, "apply", "--reverse", "--check", PATCH], capture_output=True).returncode == 0:
         return  # Already there. The files keep their dates, so Ninja builds nothing twice

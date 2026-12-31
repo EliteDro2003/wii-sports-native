@@ -750,6 +750,7 @@ s32 RPSportsLytTopMenu::SetNextScene() {
     }
 
     RP_GET_INSTANCE(RPSysGameOption)->setNextSceneID(sSceneIds[mSelect]);
+    // PORT: makes the shaders of the picked sport before all others
     PortShaderPickScene(sSceneIds[mSelect]);
     return RPSysSceneCreator::ESceneID_RPSysPlayerSelectScene;
 }

@@ -13,6 +13,7 @@
  */
 void PortRemoteUpdate();
 
+// What the pages before the game need to know of a remote
 struct PortRemoteState {
     bool connected;
     unsigned int buttons; // Of WPAD

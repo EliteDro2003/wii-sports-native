@@ -18,6 +18,7 @@ public:
     ModelFile(void* pBase, u32 size)
         : PortEndian(pBase, size), mpFile(static_cast<const char*>(pBase)) {}
 
+    // Compares the four letters at the start of a resource
     bool IsKind(u32 offset, const char* pKind) const {
         return std::memcmp(mpFile + offset, pKind, 4) == 0;
     }
@@ -84,6 +85,7 @@ private:
     const char* mpFile;
 };
 
+// Whether a flag is set
 bool Bit(u32 flags, u32 bit) {
     return (flags >> bit & 1) != 0;
 }
@@ -93,6 +95,8 @@ bool Bit(u32 flags, u32 bit) {
  ******************************************************************************/
 enum VertexKind { VERTEX_POS, VERTEX_NRM, VERTEX_CLR, VERTEX_TEX };
 
+// A list of positions, normals, colors or texture coordinates. The values are
+// turned too, because the game and Aurora read them in the order of the PC
 void Vertices(ModelFile& rFile, u32 base, VertexKind kind) {
     const u32 size = rFile.Word(base);
     rFile.Words(base + 0x4, 6);
@@ -120,6 +124,7 @@ void Vertices(ModelFile& rFile, u32 base, VertexKind kind) {
     }
 }
 
+// The display lists at its end stay as they are, see PortEndianModels
 void Material(ModelFile& rFile, u32 base) {
     rFile.Words(base, 5);
     rFile.Name(base, 0x8);
@@ -148,6 +153,8 @@ void Material(ModelFile& rFile, u32 base) {
     }
 }
 
+// Which vertices belong together, and which matrices they use. The drawing
+// commands themselves stay as they are
 void Shape(ModelFile& rFile, u32 base) {
     rFile.Words(base, 3);
     rFile.Words(base + 0x18, 12);
@@ -160,6 +167,7 @@ void Shape(ModelFile& rFile, u32 base) {
     }
 }
 
+// The parts of a model are in dictionaries: bones, vertices, materials, shapes
 void Model(ModelFile& rFile, u32 base) {
     rFile.Words(base + 0x4, 15);
     rFile.Name(base, 0x3C);
@@ -205,6 +213,7 @@ void Texture(ModelFile& rFile, u32 base) {
     rFile.Words(base + 0x20, 6);
 }
 
+// Only the header. The colors stay as they are
 void Palette(ModelFile& rFile, u32 base) {
     rFile.Words(base + 0x4, 6);
     rFile.Name(base, 0x14);
@@ -224,6 +233,8 @@ u32 AnimationHeader(ModelFile& rFile, u32 base, u32 words) {
     return rFile.Half(base + 0x1C);
 }
 
+// The formats of ResAnmChr. FVS has a value and a slope for each key, with 32,
+// 48 or 96 bits. CV has a value for each picture, with 8, 16 or 32 bits
 enum ChrFormat {
     CHR_CONST,
     CHR_FVS32,
@@ -234,6 +245,12 @@ enum ChrFormat {
     CHR_CV32,
 };
 
+/**
+ * @param node Offset of the bone. The offsets of its values start here
+ * @param field Offset of the field with the value, or with the offset of its keys
+ * @param constant Whether the field has the value itself
+ * @param frames Length of the animation
+ */
 void ChrValue(ModelFile& rFile, u32 node, u32 field, u32 format, bool constant,
               u32 frames) {
     const u32 offset = rFile.Word(field);
@@ -268,6 +285,7 @@ void ChrValue(ModelFile& rFile, u32 node, u32 field, u32 format, bool constant,
     }
 }
 
+// Movement of the bones
 void AnmChr(ModelFile& rFile, u32 base) {
     const u32 frames = AnimationHeader(rFile, base, 2);
 
@@ -293,6 +311,7 @@ void AnmChr(ModelFile& rFile, u32 base) {
     });
 }
 
+// Which bones are visible, one bit for each picture
 void AnmVis(ModelFile& rFile, u32 base) {
     const u32 frames = AnimationHeader(rFile, base, 1);
 
@@ -304,6 +323,7 @@ void AnmVis(ModelFile& rFile, u32 base) {
     });
 }
 
+// Colors of the materials
 void AnmClr(ModelFile& rFile, u32 base) {
     const u32 frames = AnimationHeader(rFile, base, 1);
 
@@ -321,6 +341,7 @@ void AnmClr(ModelFile& rFile, u32 base) {
     });
 }
 
+// Which texture a material has at which time
 void AnmTexPat(ModelFile& rFile, u32 base) {
     rFile.Words(base + 0x4, 10);
     rFile.Name(base, 0x24);
@@ -354,6 +375,7 @@ void AnmTexPat(ModelFile& rFile, u32 base) {
     });
 }
 
+// Scale, rotation and place of the textures
 void AnmTexSrt(ModelFile& rFile, u32 base) {
     AnimationHeader(rFile, base, 2);
 
@@ -394,6 +416,7 @@ void AnmTexSrt(ModelFile& rFile, u32 base) {
     });
 }
 
+// Mixes the vertices of several shapes
 void AnmShp(ModelFile& rFile, u32 base) {
     rFile.Words(base + 0x4, 7);
     rFile.Name(base, 0x18);
@@ -434,6 +457,7 @@ const SceneValue CAMERA_VALUES[] = {
 };
 
 template <u32 N>
+// Turns all values of a table that a part of a scene has
 void SceneValues(ModelFile& rFile, u32 base, u32 flags,
                  const SceneValue (&rValues)[N]) {
     for (u32 i = 0; i < N; i++) {
@@ -441,6 +465,7 @@ void SceneValues(ModelFile& rFile, u32 base, u32 flags,
     }
 }
 
+// Lights, fog and cameras of a scene
 void AnmScn(ModelFile& rFile, u32 base) {
     rFile.Words(base + 0x4, 11);
     rFile.Name(base, 0x28);
@@ -496,6 +521,7 @@ void AnmScn(ModelFile& rFile, u32 base) {
     });
 }
 
+// The four letters of a resource, and the function for it
 struct Kind {
     const char* pName;
     void (*pFunc)(ModelFile& rFile, u32 base);

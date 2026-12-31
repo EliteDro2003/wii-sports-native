@@ -7,6 +7,7 @@
  * wii-sports-config.exe changes them, and the game reads them when it starts.
  */
 
+// Kind of the window. Borderless is a window without a frame, on the chosen screen
 enum PortWindowType {
     PORT_WINDOW_NORMAL,
     PORT_WINDOW_BORDERLESS,
@@ -15,6 +16,7 @@ enum PortWindowType {
     PORT_WINDOW_MAX
 };
 
+// Shape of the picture. The game itself knows only 16:9 and 4:3
 enum PortAspect {
     PORT_ASPECT_WIDE,    // 16:9, with black bars if the window has another shape
     PORT_ASPECT_STD,     // 4:3, the same
@@ -23,6 +25,7 @@ enum PortAspect {
     PORT_ASPECT_MAX
 };
 
+// What is in the file. window is a PortWindowType, and aspect a PortAspect
 struct PortSettings {
     bool found; // whether there is a file
     int window;
@@ -39,6 +42,7 @@ struct PortSettings {
     bool terminal; // a window for the messages of the game
 };
 
+// Limits for width and height. Other values count as wrong
 const int PORT_SIZE_MIN_X = 640;
 const int PORT_SIZE_MIN_Y = 480;
 const int PORT_SIZE_MAX = 7680;
@@ -48,6 +52,10 @@ const int PORT_SIZE_MAX = 7680;
  */
 void PortSettingsLoad(PortSettings& rSettings);
 
+/**
+ * @brief Writes all settings
+ * @returns false if the file cannot be written
+ */
 bool PortSettingsSave(const PortSettings& rSettings);
 
 /**

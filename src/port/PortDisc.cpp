@@ -45,6 +45,8 @@ Request sRequests[REQUEST_MAX];
 u32 sNextNumber;
 SRWLOCK sLock = SRWLOCK_INIT;
 
+// Runs the callback of a read that is done. This is an interrupt, so it runs on
+// a thread of the game
 void Finish(void* pArg) {
     const u32 number = static_cast<u32>(reinterpret_cast<uintptr_t>(pArg));
 
@@ -84,6 +86,7 @@ void OnRead(s32 result, DVDFileInfo* pInfo) {
     }
 }
 
+// Drops all reads of a file. Their callbacks do not come any more
 void Forget(const void* pInfo) {
     AcquireSRWLockExclusive(&sLock);
     for (Request& rRequest : sRequests) {
@@ -107,6 +110,7 @@ struct Wait {
 Wait* spWaits;
 OSThreadQueue sWaitQueue;
 
+// Wakes the thread that waits in DVDReadPrio
 void OnWaitDone(s32 result, DVDFileInfo* pInfo) {
     for (Wait* pWait = spWaits; pWait != NULL; pWait = pWait->pNext) {
         if (pWait->pInfo == pInfo) {
@@ -123,6 +127,7 @@ void OnWaitDone(s32 result, DVDFileInfo* pInfo) {
 const u8* spProgram;
 u32 sProgramSize;
 
+// Reads a number of the program on the disc (main.dol)
 u32 GetWord(u32 offset) {
     const u8* p = spProgram + offset;
     return p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3];
@@ -135,6 +140,7 @@ u32 GetWord(u32 offset) {
     std::_Exit(1);
 }
 
+// Aurora takes the path as UTF-8
 bool Open(const wchar_t* pPath) {
     char path[PORT_PATH_MAX * 3];
     return WideCharToMultiByte(CP_UTF8, 0, pPath, -1, path, sizeof(path), NULL,
@@ -144,6 +150,7 @@ bool Open(const wchar_t* pPath) {
 
 } // namespace
 
+// Without a path: game.iso next to the program, then the one from settings.ini
 void PortDiscOpen(const char* pPath) {
     wchar_t path[PORT_PATH_MAX];
     bool open = false;
@@ -188,6 +195,8 @@ void PortDiscOpen(const char* pPath) {
     OSInitThreadQueue(&sWaitQueue);
 }
 
+// A DOL file has 18 sections. Its header has their offsets in the file at 0,
+// their addresses on the Wii at 0x48, and their sizes at 0x90
 const void* PortDiscGetProgramData(u32 address, u32 size) {
     const int SECTION_MAX = 18;
     for (int i = 0; i < SECTION_MAX && spProgram != NULL; i++) {
@@ -205,6 +214,8 @@ const void* PortDiscGetProgramData(u32 address, u32 size) {
 
 extern "C" {
 
+// Aurora calls back on a thread of its own, which must not run code of the
+// game. So the callback of the game waits in a list until Finish runs it
 BOOL DVDReadAsyncPrio(DVDFileInfo* info, void* dst, s32 size, s32 offset,
                       DVDAsyncCallback callback, s32 prio) {
     if (callback == NULL) {
@@ -263,6 +274,7 @@ s32 DVDCancel(DVDCommandBlock* block) {
     return result;
 }
 
+// Aurora cancels at once, so the callback comes before this returns
 BOOL DVDCancelAsync(DVDCommandBlock* block, DVDCommandCallback callback) {
     DVDCancel(block);
     if (callback != NULL) {

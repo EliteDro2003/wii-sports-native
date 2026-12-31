@@ -4,9 +4,11 @@
 
 /**
  * @brief Reads the parameters of the program, see src/port/PortOptions.cpp
- * @details These are for tests:
- * Without a settings.ini, the game first opens wii-sports-config.exe, see
+ * @details Without a settings.ini, the game first opens wii-sports-config.exe, see
  * PortSettingsShow. Not with --hidden, --play or --speed.
+ *
+ * A parameter without "--" is the path of the disc image. The others are mostly for
+ * tests:
  * --hidden            runs the game without a window and without sound
  * --pictures SECONDS  saves the picture on the screen again and again
  * --play FILE         takes the place of the first Wii Remote. Each line of the
@@ -43,6 +45,11 @@
  *                     or without a disc image the same as --test-remote
  * --test-remote       prints what a real Wii Remote sends, for a minute, and does
  *                     not start the game
+ * --test-speaker      plays notes on the speaker of a real Wii Remote with several
+ *                     speeds, prints how the sending went, and does not start the
+ *                     game
+ * --shaders           prints each picture that took long, and how many shaders are
+ *                     left to make
  * --pair-helper       pairs for another program of ours. Nobody should use it by hand
  * --wait-remotes FILE PROGRAM  pairs Wii Remotes and can copy their Miis into a
  *                     file, until the program with this number ends. It does not

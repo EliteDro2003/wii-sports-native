@@ -236,6 +236,7 @@ void ResMdl::Init() {
 void ResMdl::Terminate() {
     u32 i;
 
+    // PORT: the texture objects of the materials are not in the file
     u32 matNum = GetResMatNumEntries();
     for (i = 0; i < matNum; i++) {
         GetResMat(i).Terminate();

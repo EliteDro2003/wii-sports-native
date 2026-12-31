@@ -5,6 +5,10 @@
 #include <cstring>
 #include <string>
 
+// Makes a sound of the game before the game runs, for the pages before it. The sound library of the
+// game is not started then, so this reads the archive (BRSAR) itself. It knows only what these few
+// sounds need: short lists of notes (RSEQ) with the instruments of a bank (RBNK).
+
 namespace {
 
 const double TICK = 60.0 / (120 * 48); // Seconds. 120 beats per minute, and 48 ticks each
@@ -35,6 +39,7 @@ public:
         std::memcpy(&value, &bits, sizeof(value));
         return value;
     }
+    // Whether this text is there, with its zero
     bool IsText(size_t at, const char* pText) const {
         const size_t length = std::strlen(pText) + 1;
         return at + length <= mData.size() && std::memcmp(&mData[at], pText, length) == 0;
@@ -52,6 +57,7 @@ struct File {
     size_t waves = 0;
 };
 
+// The tables of a sound archive
 class Archive {
 public:
     explicit Archive(const Data& in) : mIn(in), mInfo(in.Get32(0x18) + 8), mNames(in.Get32(0x10) + 8) {}
@@ -64,6 +70,7 @@ public:
         return i < std::min(mIn.Get32(at), ENTRY_MAX) ? mInfo + mIn.Get32(at + 8 + 8 * i) : 0;
     }
 
+    // The entry of a sound, or 0. The names are in a list of their own
     size_t FindSound(const char* pName) const {
         const size_t names = mNames + mIn.Get32(mNames);
         const uint32_t num = mIn.Get32(names);
@@ -97,6 +104,7 @@ public:
         }
     }
 
+    // Offsets in the tables start here
     size_t GetInfo(uint32_t offset) const {
         return mInfo + offset;
     }
@@ -143,6 +151,7 @@ size_t FindPart(const Data& in, size_t base, size_t place, int value) {
     return 0;
 }
 
+// Format 0 has 8 bits, 1 has 16 bits, and 2 is ADPCM. "codes" is where its factors are
 std::vector<float> ReadSamples(const Data& in, size_t at, uint32_t format, size_t codes, int num) {
     std::vector<float> samples(num);
     if (format != 2) {
@@ -171,11 +180,13 @@ std::vector<float> ReadSamples(const Data& in, size_t at, uint32_t format, size_
     return samples;
 }
 
+// How many samples are before an address
 int GetSampleNum(uint32_t address, uint32_t format) {
     // An address of ADPCM counts half bytes, and the first two of 16 are no samples
     return static_cast<int>(format == 2 ? address / 16 * 14 + std::max<int>(address % 16, 2) - 2 : address);
 }
 
+// Finds the wave that a program (instrument) uses for this key and loudness
 bool ReadInstrument(const Data& in, const File& rBank, int program, int key, int velocity, Instrument* pOut) {
     const size_t base = rBank.data + in.Get32(rBank.data + 0x10) + 8;
     if (program >= static_cast<int>(in.Get32(base))) {
@@ -229,11 +240,13 @@ bool ReadInstrument(const Data& in, const File& rBank, int program, int key, int
 // Volumes in tenths of a decibel, as in EnvGenerator
 class Envelope {
 public:
+    // How the loudness of a note goes up, down to a level, and out at its end
     explicit Envelope(const Instrument& r)
         : mAttack(GetAttack(r.attack)), mDecay(GetFall(r.decay)), mRelease(GetFall(r.release)),
           // The table of the game follows this curve closely
           mSustain(r.sustain == 0 ? -723.0f : std::max(-723.0f, 400 * std::log10(r.sustain / 127.0f))) {}
 
+    // The loudness for the next 3 ms, from 0 to 1
     float Next(bool released) {
         if (released) {
             mValue -= mRelease * 3;
@@ -250,6 +263,7 @@ public:
     }
 
 private:
+    // A small number is slow. The numbers are those of the game
     static float GetAttack(int attack) {
         // Part of the way that is left after one millisecond
         const float ends[] = {0.8900599f, 0.8824622f, 0.8759247f, 0.8691861f, 0.8636406f, 0.8535788f, 0.8430189f,
@@ -258,6 +272,7 @@ private:
         return attack >= 109 ? ends[attack - 109] : 0.9992175f - attack * (0.9992175f - 0.8949844f) / 108;
     }
 
+    // How much it falls in one millisecond. A small number is slow
     static float GetFall(int speed) {
         return speed == 127   ? 65535.0f
                : speed == 126 ? 24.0f
@@ -273,6 +288,7 @@ private:
     bool mStarts = true;
 };
 
+// Plays the tracks of one sound into a list of samples
 class Player {
 public:
     Player(const Data& in, const File& rBank, float volume) : mIn(in), mBank(rBank), mVolume(volume) {}
@@ -358,11 +374,13 @@ public:
         }
     }
 
+    // The result. Only once
     std::vector<float> Take() {
         return std::move(mOut);
     }
 
 private:
+    // A number of the note list: 7 bits in each byte, and the highest bit says that more follow
     int GetNumber(size_t* pAt) const {
         uint32_t value = 0;
         uint32_t byte;
@@ -374,6 +392,7 @@ private:
         return static_cast<int>(std::min(value, 0xFFFFu));
     }
 
+    // Adds one note to the result. tick and length count in TICK. With length 0 it plays to its end
     void AddNote(const Instrument& r, float key, float volume, int filter, int tick, int length) {
         const double step = r.rate / PortRemoteSound::RATE * r.tune * std::pow(2.0, key / 12);
         const size_t start = static_cast<size_t>(tick * TICK * PortRemoteSound::RATE);
@@ -430,6 +449,7 @@ private:
 
 } // namespace
 
+// Gives an empty sound if the archive has none with this name
 PortRemoteSound PortRemoteSoundMake(const std::vector<uint8_t>& rArchive, const char* pName) {
     const Data in(rArchive);
     if (in.Get32(0) != 0x52534152) { // RSAR

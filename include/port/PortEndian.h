@@ -14,6 +14,7 @@
 extern "C" {
 #endif
 
+// One function for each format. The names behind them are those of the files
 void PortEndianArchive(void* pFile);              // ARC
 void PortEndianTexturePalette(void* pFile);       // TPL
 void PortEndianFont(void* pFile);                 // RFNT
@@ -61,10 +62,12 @@ public:
     PortEndian(void* pBase, u32 size);
     ~PortEndian();
 
+    //! One number with 1, 2 or 4 bytes
     u8 Byte(u32 offset);
     u16 Half(u32 offset);
     u32 Word(u32 offset);
 
+    //! Several numbers, one behind the other
     void Halves(u32 offset, u32 count);
     void Words(u32 offset, u32 count);
 
@@ -72,8 +75,9 @@ public:
     static u16 ReadHalf(const void* pData, u32 offset);
     static u32 ReadWord(const void* pData, u32 offset);
 
-    //! The first 16 bytes of all files of NW4R
+    //! Whether the mark in the header of a file of NW4R says that it is turned
     static bool IsTurnedFile(const void* pFile);
+    //! The first 16 bytes of all files of NW4R. Also turns the mark
     void FileHeader();
     //! Turns the headers of all blocks. Needs the file header first
     void BlockHeaders();
@@ -82,6 +86,7 @@ private:
     PortEndian(const PortEndian&);
     PortEndian& operator=(const PortEndian&);
 
+    //! Marks bytes as turned. False if they are outside of the file
     bool Take(u32 offset, u32 size, bool& rTurn);
 
 private:

@@ -4,10 +4,12 @@
 
 namespace {
 
+// What all kinds of panes have in common
 void Pane(PortEndian& rFile, u32 pane) {
     rFile.Words(pane + 0x24, 10); // Position, rotation, scale and size
 }
 
+// Each set has four corners with two numbers
 void TextureCoords(PortEndian& rFile, u32 offset, u32 count) {
     rFile.Words(offset, count * 4 * 2);
 }
@@ -20,6 +22,8 @@ void Names(PortEndian& rFile, u32 block) {
     }
 }
 
+// The header says how many parts of each kind follow. They come in a fixed
+// order, one behind the other, and parts that are not there take no space
 void Material(PortEndian& rFile, u32 material) {
     rFile.Halves(material + 0x14, 3 * 4); // Colors of the TEV registers
 
@@ -52,6 +56,8 @@ void Material(PortEndian& rFile, u32 material) {
 
 } // namespace
 
+// Panes, pictures, windows, text boxes, materials, and the names of textures
+// and fonts. The other blocks have only names
 void PortEndianLayout(void* pFile) {
     if (PortEndian::IsTurnedFile(pFile)) {
         return;
@@ -123,6 +129,7 @@ void PortEndianLayout(void* pFile) {
     }
 }
 
+// All kinds of animations of a layout have this one format
 void PortEndianLayoutAnimation(void* pFile) {
     if (PortEndian::IsTurnedFile(pFile)) {
         return;

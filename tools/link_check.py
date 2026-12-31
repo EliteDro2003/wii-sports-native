@@ -61,6 +61,7 @@ def vs_environment(bits):
 
 
 def run(args, env, log=None):
+    """Runs a program. Returns its exit code and what it printed, which also goes into the log"""
     # Through the shell, so that the PATH in env finds the program
     res = subprocess.run(subprocess.list2cmdline(args), shell=True, env=env, cwd=ROOT,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -104,6 +105,7 @@ def aurora_static_libraries():
 
 
 def aurora_library():
+    """The library to link with. tools/aurora_build.py makes it"""
     path = os.path.join(AURORA_DLL, "aurora.lib")
     if not os.path.exists(path):
         sys.exit("Aurora is not there, run tools/aurora_build.py first")
@@ -126,6 +128,7 @@ def copy_libraries(build):
 
 
 def build_config(env, name):
+    """Compiles the settings program. It needs neither the game nor Aurora"""
     folder = f"{name}/config"
     os.makedirs(os.path.join(ROOT, folder), exist_ok=True)
     code, text = run(["cl", "/nologo", "/std:c++17", "/EHsc", "/O2", "/MT", "/W3", "/utf-8", "/DUNICODE", "/D_UNICODE",

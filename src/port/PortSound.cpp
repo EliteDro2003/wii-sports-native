@@ -54,6 +54,7 @@ const s32 RMT_SAMPLES_MAX = AX_SAMPLES_PER_FRAME_RMT * 40;
 s32 sRmtSamples;
 s16 sRmtBuffers[AX_RMT_MAX][RMT_SAMPLES_MAX];
 
+// Keeps the alarm of the sound away while it exists
 class InterruptLock {
 public:
     InterruptLock() : mOld(OSDisableInterrupts()) {}
@@ -65,6 +66,7 @@ private:
     BOOL mOld;
 };
 
+// The time of one frame (3 ms), in ticks of the clock of the Wii
 s64 GetFrameTicks() {
     return static_cast<s64>(OS_TIME_SPEED) * AX_SAMPLES_PER_FRAME /
            AX_SAMPLE_RATE;
@@ -93,6 +95,8 @@ void ProcessFrame() {
     }
 }
 
+// Takes the place of the interrupt that asks for more sound. If the program was
+// busy, this makes the missing frames at once, but only up to a limit
 void AlarmHandler(OSAlarm* /* pAlarm */, OSContext* /* pCtx */) {
     const s64 period = GetFrameTicks();
     const s64 now = OSGetTime();
@@ -109,6 +113,7 @@ void AlarmHandler(OSAlarm* /* pAlarm */, OSContext* /* pCtx */) {
     }
 }
 
+// Sets a voice back for a new owner. A voice that still plays fades out
 void SetVoice(AXVPB* pVoice, u32 prio, AXVoiceCallback pCallback,
               uintptr_t userContext) {
     if (pVoice->pb.state == AX_VOICE_RUN) {
@@ -236,6 +241,8 @@ void AXSetVoicePriority(AXVPB* vpb, u32 prio) {
     sVoiceAge[vpb->index] = sNextAge++;
 }
 
+// The mixer takes the change with the next frame. The same goes for all
+// functions that change a voice: they set a flag in "sync"
 void AXSetVoiceState(AXVPB* vpb, u16 state) {
     InterruptLock lock;
     if (vpb->pb.state == state) {
@@ -303,6 +310,8 @@ s32 AXRmtGetSamplesLeft(void) {
     return sRmtSamples;
 }
 
+// The sound for the speaker of a remote, with 6000 samples per second. The game
+// reads it here and says with AXRmtAdvancePtr how much it took
 s32 AXRmtGetSamples(s32 chan, s16* out, s32 num) {
     InterruptLock lock;
     if (num > sRmtSamples) {

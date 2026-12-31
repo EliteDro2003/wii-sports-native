@@ -30,6 +30,8 @@ namespace {
 const size_t MEM1_SIZE = 48 * 1024 * 1024;
 const size_t MEM2_SIZE = 128 * 1024 * 1024;
 
+// One of the two memories of the Wii. The heaps of the game take it from both
+// ends
 struct Arena {
     size_t size;
     u8* pLo;
@@ -82,6 +84,7 @@ void Exit() {
     TerminateProcess(GetCurrentProcess(), 0);
 }
 
+// The game saves and shuts down in its callback. Runs as an interrupt
 void RunPowerCallback(void*) {
     if (spPowerCallback != NULL) {
         spPowerCallback();
@@ -98,6 +101,7 @@ void PortSystemPowerButton(void) {
 
 extern "C" {
 
+// The free part of the memory. The first call makes it
 void* OSGetMEM1ArenaLo(void) {
     return GetArena(sMem1).pLo;
 }
@@ -164,6 +168,7 @@ void OSPanic(const char* file, int line, const char* msg, ...) {
 // crash of the PC goes to Windows.
 u32 __OSFpscrEnableBits;
 
+// Nothing calls these handlers. A crash goes to PortCrash.cpp
 OSErrorHandler OSSetErrorHandler(u16 error, OSErrorHandler handler) {
     if (error >= OS_ERROR_MAX) {
         return NULL;
@@ -174,6 +179,8 @@ OSErrorHandler OSSetErrorHandler(u16 error, OSErrorHandler handler) {
     return old;
 }
 
+// The PC needs neither of these two. Windows saves the numbers of a thread, and
+// protects the memory
 void OSFillFPUContext(OSContext* /* ctx */) {}
 
 void OSProtectRange(u32 /* chan */, void* /* pAddr */, u32 /* nBytes */,
@@ -182,8 +189,8 @@ void OSProtectRange(u32 /* chan */, void* /* pAddr */, u32 /* nBytes */,
 /******************************************************************************
  * Reset and power
  ******************************************************************************/
-// The buttons of the console. Nothing presses them yet: closing the window should
-// call the power callback.
+// The buttons of the console. Closing the window is the power button, see Handle in
+// PortVideo.cpp. Nothing presses reset.
 OSStateCallback OSSetResetCallback(OSStateCallback callback) {
     OSStateCallback old = spResetCallback;
     spResetCallback = callback;
@@ -201,6 +208,7 @@ void OSShutdownSystem(void) {
     Exit();
 }
 
+// There is no Wii Menu, so the program ends
 void OSReturnToMenu(void) {
     Exit();
 }
@@ -210,6 +218,7 @@ void OSReturnToMenu(void) {
  ******************************************************************************/
 void SCInit(void) {}
 
+// The settings of the console. All but the shape of the picture are fixed
 u32 SCCheckStatus(void) {
     return SC_STATUS_OK;
 }
@@ -248,6 +257,7 @@ u32 PPCMfmsr(void) {
     return sMsr;
 }
 
+// Only keeps the value
 void PPCMtmsr(u32 val) {
     sMsr = val;
 }

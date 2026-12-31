@@ -1,5 +1,6 @@
-# Build of the PC port. So far it only compiles the game code: nothing here
-# makes a program that runs. Use tools/link_check.py, which sets up MSVC.
+# Compiles the game and the platform code (src/port) into object files. Do not run
+# it by hand: "tools/link_check.py --aurora" sets up MSVC, runs it, and links the
+# object files with Aurora to the program.
 
 cmake_minimum_required(VERSION 3.25)
 project(wii-sports-native LANGUAGES C CXX)
@@ -87,8 +88,8 @@ endfunction()
 add_source_folder(RPUtility Pack/RPUtility)
 add_source_folder(RPBowScene Pack/RPSports/RPBowScene)
 
-# The rest of the source. Not all of it compiles yet, so it is not part of the
-# normal build.
+# The rest of the source. It is a target of its own, so that a check of Bowling
+# alone stays short. tools/link_check.py builds it with --others and --aurora.
 set(other_folders
     Pack/RPAudio
     Pack/RPGraphics
@@ -115,9 +116,8 @@ foreach(folder IN LISTS other_folders)
     add_dependencies(other_source ${name})
 endforeach()
 
-# Links Bowling without a main. This fails until the platform code exists: the
-# linker's errors are the list of what is missing. tools/link_check.py --others
-# links the whole source, without the files that do not compile yet.
+# Links Bowling without a main and without the rest of the game. This fails on
+# purpose: the linker's errors are the list of what Bowling needs from outside.
 add_library(bowling_link_check SHARED EXCLUDE_FROM_ALL
     $<TARGET_OBJECTS:RPUtility>
     $<TARGET_OBJECTS:RPBowScene>)

@@ -154,6 +154,7 @@ bool RPSysSceneCreator::changeSoftReset() {
  */
 EGG::Scene* RPSysSceneCreator::create(s32 id) {
     RPSysScene* pScene = NULL;
+    // PORT: the list of shaders notes which sport uses them
     PortShaderStartScene(id);
 
     // Only the scenes of the current pack exist in the program

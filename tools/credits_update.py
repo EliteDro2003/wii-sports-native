@@ -53,7 +53,7 @@ HISTORY = """query($owner: String!, $name: String!, $after: String) {
 
 
 class GitHubError(Exception):
-    pass
+    """GitHub did not answer, or said no. The text has the reason"""
 
 
 def gh(*args, partial=False):
@@ -75,6 +75,7 @@ def gh(*args, partial=False):
 
 
 def is_person(login):
+    """No bot, and no commit without an account"""
     return bool(login) and not login.endswith("[bot]") and login.lower() not in BOTS
 
 
@@ -97,6 +98,7 @@ def get_authors(repository):
 
 
 def get_pages(path):
+    """All entries of a list, which GitHub gives in parts of 100"""
     found = []
     page = 1
     while True:
@@ -108,6 +110,7 @@ def get_pages(path):
 
 
 def has_own_commits(fork):
+    """Whether the owner of a fork wrote something that the original does not have"""
     owner = fork["owner"]["login"]
     try:
         compared = gh(f"repos/{DECOMPILATION}/compare/master...{owner}:{fork['name']}:{fork['default_branch']}")
@@ -144,6 +147,7 @@ def get_profiles(names):
 
 
 def get_profile_by_number(number):
+    """For an account that has changed its name: the number stays. None if it is gone"""
     try:
         found = gh(f"user/{number}")
     except GitHubError as error:
@@ -160,10 +164,12 @@ def name_of(line):
 
 
 def photos(folder, name):
+    """The photo of an account. More than one if an old one has another file type"""
     return [p for p in (os.path.join(folder, name + kind) for kind in KINDS.values()) if os.path.exists(p)]
 
 
 def download(url):
+    """A photo, as its file type and its bytes"""
     request = urllib.request.Request(url, headers={"User-Agent": "credits-update"})
     with urllib.request.urlopen(request, timeout=30) as answer:
         data = answer.read()

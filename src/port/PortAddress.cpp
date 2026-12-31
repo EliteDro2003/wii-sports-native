@@ -7,11 +7,16 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+// Numbers of 32 bits in place of pointers, see the header. Each block of memory
+// that is registered gets a range of numbers of its own. Number 0 stands for
+// NULL, and the numbers end at 0x80000000, so the highest bit stays free.
+
 // Start of the program in memory, made by the linker
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 namespace {
 
+// One block of memory, and the number of its first byte
 struct Block {
     std::uintptr_t base;
     u32 size;
@@ -26,6 +31,7 @@ u32 sBlockNum = 0;
 // Not 0, which stands for NULL
 u32 sNextAddress = 32;
 
+// Without the right address nothing can go on, so this ends the program
 void Fail(const char* pMsg, unsigned long long value) {
     std::fprintf(stderr, "PortAddress: %s (0x%llx)\n", pMsg, value);
     std::abort();

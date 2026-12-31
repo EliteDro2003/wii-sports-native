@@ -83,6 +83,7 @@ Nintendo. Wii and Wii Sports are trademarks of Nintendo. There is no warranty.
 
 
 def copy_shaders(folder):
+    """Adds the starter list of shaders, after a look at what is in it"""
     path = os.path.join(BUILD, SHADERS)
     if not os.path.isfile(path):
         sys.exit(f"{SHADERS} is missing. Play each sport, then run tools/shader_list.py with the caches")

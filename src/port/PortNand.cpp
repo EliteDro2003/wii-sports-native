@@ -26,6 +26,7 @@ const char* const HOME_DIR = "/title/00010000/52535045/data";
 
 const int FILE_MAX = 16;
 
+// An open file. NANDFileInfo::fd is its place in the list
 struct File {
     HANDLE handle;
     bool safe; // changes go to a copy, which replaces the file when it closes
@@ -56,6 +57,7 @@ bool GetWiiPath(char (&rOut)[256], const char* pPath) {
 
 typedef wchar_t PathBuffer[PORT_PATH_MAX];
 
+// The file of Windows for a path of the Wii, in the folder "save"
 bool GetPath(PathBuffer& rOut, const char* pPath) {
     char wii[256];
     if (!GetWiiPath(wii, pPath)) {
@@ -102,6 +104,7 @@ void Prepare() {
     }
 }
 
+// The answer of the Wii for an error of Windows
 s32 GetResult(DWORD error) {
     switch (error) {
     case ERROR_FILE_NOT_FOUND:
@@ -126,6 +129,7 @@ s32 GetResult(DWORD error) {
     }
 }
 
+// NULL if the file is not open
 File* GetFile(const NANDFileInfo* pInfo) {
     if (pInfo == NULL || pInfo->fd < 0 || pInfo->fd >= FILE_MAX ||
         sFiles[pInfo->fd].handle == NULL) {
@@ -173,10 +177,15 @@ s32 Delete(const char* pPath) {
     return done ? NAND_RESULT_OK : GetResult(GetLastError());
 }
 
+// Where a file with "safe" is written until it closes
 void GetCopyPath(PathBuffer& rOut, const wchar_t* pPath) {
     std::swprintf(rOut, PORT_PATH_MAX, L"%ls.new", pPath);
 }
 
+/**
+ * @param safe Whether changes go to a copy first. If the program ends in the
+ * middle, the old file is still whole
+ */
 s32 Open(const char* pPath, NANDFileInfo* pInfo, u8 mode, bool safe) {
     Prepare();
     PathBuffer path;
@@ -222,6 +231,7 @@ s32 Open(const char* pPath, NANDFileInfo* pInfo, u8 mode, bool safe) {
     return NAND_RESULT_OK;
 }
 
+// Puts the copy in the place of the file, if there is one
 s32 Close(NANDFileInfo* pInfo) {
     File* pFile = GetFile(pInfo);
     if (pFile == NULL) {
@@ -307,11 +317,15 @@ s32 GetLength(NANDFileInfo* pInfo, u32* pLength) {
     return NAND_RESULT_OK;
 }
 
+// Runs as an interrupt
 void RunCallback(void* pArg) {
     NANDCommandBlock* pBlock = static_cast<NANDCommandBlock*>(pArg);
     pBlock->callback(pBlock->state, pBlock);
 }
 
+// All of the "Async" functions do their work at once. The callback gets the
+// result later, as on the Wii, because the game does not expect it inside of
+// the call
 s32 Finish(s32 result, NANDAsyncCallback callback, NANDCommandBlock* pBlock) {
     pBlock->state = result;
     pBlock->callback = callback;

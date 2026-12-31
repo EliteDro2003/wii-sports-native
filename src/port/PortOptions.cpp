@@ -21,6 +21,8 @@
 
 extern "C" {
 
+// The same as in Aurora. It asks for the dots of a picture, which come a few
+// pictures later
 struct AuroraReadback {
     u64 key;
     void* pDest;
@@ -53,10 +55,12 @@ u32 sHeight;
 u8* spDots; // Not NULL while a picture is on its way
 int sNumber;
 
+// A number in the header of a BMP file, with the low byte first
 void Put32(u8* pDest, u32 value) {
     std::memcpy(pDest, &value, 4);
 }
 
+// Writes picture-000.bmp and so on into the current folder
 void Save() {
     char name[32];
     std::snprintf(name, sizeof(name), "picture-%03d.bmp", sNumber++);
@@ -87,6 +91,7 @@ void Save() {
     std::fclose(pFile);
 }
 
+// One line of the file for --play
 struct Step {
     OSTime time;
     u32 buttons;
@@ -103,6 +108,7 @@ int sStepNext;
 int sRemoteNum = 1; // Wii Remotes that do the steps
 OSTime sStart;
 
+// Turns the letters of a line into buttons. Other letters do nothing
 u32 GetButtons(const char* pLetters) {
     const char LETTERS[] = "AB12PMHUDLRCZ";
     const u32 BUTTONS[] = {
@@ -120,6 +126,7 @@ u32 GetButtons(const char* pLetters) {
     return buttons;
 }
 
+// Reads the file for --play. The header describes its lines
 void ReadSteps(const char* pPath) {
     std::FILE* pFile = std::fopen(pPath, "r");
     if (pFile == NULL) {
@@ -160,6 +167,8 @@ void ReadSteps(const char* pPath) {
     std::fclose(pFile);
 }
 
+// Sets the remotes to the step of this moment. The buttons change at once, and
+// the movement goes evenly to the next step
 void Play() {
     if (sStepNum == 0) {
         return;

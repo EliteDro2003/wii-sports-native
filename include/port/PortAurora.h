@@ -145,6 +145,12 @@ int PortAuroraSetMotor(int player, int on);
  */
 int PortAuroraSetSpeaker(int player, int volume);
 
+/**
+ * @brief Silences the speaker of a real Wii Remote, or lets it sound again
+ * @details It stays switched on, so this is quick, and the next sound needs no new start.
+ *
+ * @param on Whether it is silent
+ */
 void PortAuroraMuteSpeaker(int player, int on);
 
 /**

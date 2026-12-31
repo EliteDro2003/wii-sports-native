@@ -43,10 +43,12 @@ std::atomic<u32> sRead;
 std::FILE* spFile;
 u32 sFileSize;
 
+// A number in the header of a WAV file, with the low byte first
 void Put32(u8* pDest, u32 value) {
     std::memcpy(pDest, &value, 4);
 }
 
+// Writes the header again with the size up to now
 void WriteHeader() {
     u8 header[44] = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E',
                      'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, CHANNELS, 0};
@@ -74,6 +76,9 @@ public:
         std::memset(mLast, 0, sizeof(mLast));
     }
 
+    // Takes num samples for Windows. The clock of the sound card is never
+    // exactly that of the PC, so this plays up to 0.5% faster or slower to keep
+    // the same reserve
     void Fill(s16* pOut, u32 num) {
         const u32 written = sWritten.load(std::memory_order_acquire);
         u32 read = sRead.load(std::memory_order_relaxed);
@@ -147,6 +152,7 @@ private:
 
 Player sPlayer;
 
+// Gives back an object of Windows
 template <typename T> void Release(T*& rpObject) {
     if (rpObject != NULL) {
         rpObject->Release();
@@ -154,6 +160,8 @@ template <typename T> void Release(T*& rpObject) {
     }
 }
 
+// One device while it plays. It ends when the device is gone or when the player
+// chooses another one
 class Device {
 public:
     explicit Device(IMMDeviceEnumerator* pEnumerator)
@@ -196,6 +204,7 @@ public:
     }
 
 private:
+    // Opens the default device. Windows converts to the format of the device
     bool Open() {
         if (mEvent == NULL ||
             FAILED(mpEnumerator->GetDefaultAudioEndpoint(eRender, eConsole,
@@ -227,6 +236,7 @@ private:
                    reinterpret_cast<void**>(&mpRender)));
     }
 
+    // Whether it is still the one that the player chose in Windows
     bool IsDefault() const {
         IMMDevice* pDevice = NULL;
         LPWSTR pId = NULL;
@@ -241,6 +251,7 @@ private:
         return same;
     }
 
+    // Fills the free part of the buffer. False if the device is gone
     bool Send(UINT32 size) {
         UINT32 waiting;
         if (FAILED(mpClient->GetCurrentPadding(&waiting))) {
@@ -267,6 +278,8 @@ private:
     HANDLE mEvent;
 };
 
+// The thread of the sound. After a device is gone, it tries again until there
+// is one
 unsigned __stdcall Run(void*) {
     IMMDeviceEnumerator* pEnumerator = NULL;
     if (FAILED(CoInitializeEx(NULL, COINIT_MULTITHREADED)) ||

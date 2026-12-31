@@ -36,6 +36,7 @@ bool Invert3x3(const Mtx m, f32 out[3][3]) {
     return true;
 }
 
+// Writes one row of a matrix
 void SetRow(f32* pRow, f32 x, f32 y, f32 z, f32 w) {
     pRow[0] = x;
     pRow[1] = y;
@@ -55,6 +56,8 @@ void PSMTXCopy(const Mtx src, Mtx dst) {
     std::memmove(dst, src, sizeof(Mtx));
 }
 
+// The result can be one of the two matrices, so it is made in a copy. The same
+// goes for PSMTXTranspose
 void PSMTXConcat(const Mtx a, const Mtx b, Mtx ab) {
     Mtx out;
 
@@ -90,6 +93,7 @@ void PSMTXTranspose(const Mtx src, Mtx dst) {
     std::memcpy(dst, out, sizeof(Mtx));
 }
 
+// Returns 0 if the matrix has no inverse. dst is not changed then
 u32 PSMTXInverse(const Mtx src, Mtx dst) {
     f32 inv[3][3];
     if (!Invert3x3(src, inv)) {
@@ -107,6 +111,7 @@ u32 PSMTXInverse(const Mtx src, Mtx dst) {
     return 1;
 }
 
+// The inverse, turned over. Normals need it. Without the translation
 u32 PSMTXInvXpose(const Mtx src, Mtx dst) {
     f32 inv[3][3];
     if (!Invert3x3(src, inv)) {
@@ -150,6 +155,7 @@ void PSMTXRotRad(Mtx m, char axis, f32 rad) {
     }
 }
 
+// Around any axis. The axis can have any length
 void PSMTXRotAxisRad(Mtx m, const Vec* axis, f32 rad) {
     const f32 s = std::sin(rad);
     const f32 c = std::cos(rad);
@@ -172,6 +178,7 @@ void PSMTXTrans(Mtx m, f32 x, f32 y, f32 z) {
     SetRow(m[2], 0.0f, 0.0f, 1.0f, z);
 }
 
+// The same as a translation after src. PSMTXScaleApply does it with a scale
 void PSMTXTransApply(const Mtx src, Mtx dst, f32 x, f32 y, f32 z) {
     PSMTXCopy(src, dst);
     dst[0][3] += x;

@@ -23,6 +23,8 @@ You need 64-bit Windows, of which only Windows 11 was tested, and a disc image o
 
 The program is not signed, so Windows may warn before the first start. No game files are included.
 
+At the first start, the program prepares its graphics in the background for up to about a minute. Short stops can happen until then.
+
 ### Controls and settings
 
 The mouse is the pointer. Its left button or Space is A, its right button is B. The left button also works while a real Wii Remote is connected. The keys 1 and 2, the arrows, Enter (plus), Tab (minus) and Backspace (Home) are the other buttons. The save data is in the folder `save` next to the program. Keep that folder when you change to a newer version.
@@ -51,7 +53,7 @@ Taken from this port at 2560x1440 with 4x anti-aliasing. Click one for the full 
 
 ## Progress
 
-_As of 2026-12-27._
+_As of 2026-12-30._
 
 ### 90% seen working
 
@@ -92,7 +94,7 @@ The code itself is further than that:
 
 | Code | Progress | | |
 | --- | --- | --- | --- |
-| Compiles, as 32-bit and 64-bit | `█████████████████████████` | **100%** | 869 of 869 files |
+| Compiles, as 32-bit and 64-bit | `█████████████████████████` | **100%** | 870 of 870 files |
 | Links, as 64-bit | `█████████████████████████` | **100%** | nothing is missing |
 
 ## Build it yourself
@@ -153,6 +155,7 @@ No. This is only the first Wii Sports.
 | [Setup guide for AI agents](AGENTS.md) | The same setup, step by step, for an AI assistant |
 | [Port notes](docs/port_notes.md) | What was copied, what is left to do |
 | [Map of the game code](docs/code_map.md) | Where things are |
+| [Map of the port's own code](docs/port_code.md) | What each file of the platform, the window and the tools does |
 | [Aurora](docs/aurora.md) | The graphics library, and what it provides |
 
 ## Credits

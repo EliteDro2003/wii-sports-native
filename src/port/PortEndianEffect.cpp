@@ -10,6 +10,7 @@
 
 namespace {
 
+// How the values of a curve are stored
 enum CurveType {
     CURVE_U8 = 0,
     CURVE_F32 = 3,
@@ -58,6 +59,7 @@ u32 Header(PortEndian& rFile) {
     return names;
 }
 
+// Of a file that is not turned yet
 u32 GetFileSize(const void* pFile) {
     return PortEndian::ReadWord(pFile, 8);
 }
@@ -83,6 +85,10 @@ u32 HighestBit(u8 bits) {
     return num;
 }
 
+/**
+ * @param table Offset of the table with the keys
+ * @param values How many values each key has
+ */
 void Keys(PortEndian& rFile, u32 table, u8 type, u32 values) {
     u32 size;
     switch (type) {
@@ -156,6 +162,8 @@ void Randoms(PortEndian& rFile, u32 table, u8 type, u32 values, bool isRange) {
     }
 }
 
+// An animation of one value of the particles. It starts with 0xAC. Behind its
+// header are up to five tables: keys, ranges, random values, names, and others
 void Curve(PortEndian& rFile, u32 curve) {
     if (rFile.Byte(curve) != 0xAC) {
         std::fprintf(stderr, "PortEndian: unknown curve %02x in an effect\n",
@@ -205,6 +213,8 @@ void Curve(PortEndian& rFile, u32 curve) {
     }
 }
 
+// One effect: the emitter (EmitterDesc), how its particles are drawn
+// (EmitterDrawSetting), the particles themselves, and their curves
 void Emitter(PortEndian& rFile, u32 emitter) {
     rFile.Word(emitter);
     const u32 size = rFile.Word(emitter + 0x4);

@@ -89,6 +89,7 @@ struct Dot {
     float y;
 };
 
+// What a remote sends about 100 times per second, in units that are easy to use
 struct Report {
     uint64_t time;
     unsigned int buttons;
@@ -99,6 +100,7 @@ struct Report {
     int stick[2]; // From -128 to 127, 0 in the middle
 };
 
+// What the sensor gives at 0 G and at 1 G, for each axis
 struct Calibration {
     int zero[3] = {530, 530, 530}; // The same as WPAD, if the remote has none
     int one[3] = {636, 636, 636};
@@ -141,6 +143,7 @@ Dot MakeDot(bool valid, int x, int y) {
             static_cast<float>(y) / 512.0f - 767.0f / 1024.0f};
 }
 
+// From the numbers of the sensor to G
 void ToG(const int raw[3], const Calibration& rCalibration, float acc[3]) {
     for (int i = 0; i < 3; i++) {
         acc[i] = static_cast<float>(raw[i] - rCalibration.zero[i]) /
@@ -201,6 +204,7 @@ class SpeakerCode {
 public:
     using Sound = std::array<uint8_t, PORT_AURORA_SPEAKER_SIZE>;
 
+    // The sample that a code stands for, and the size of the next step
     int Read(int code) {
         static const int FACTORS[8] = {230, 230, 230, 230, 307, 409, 512, 614};
         const int move = mStep * ((code & 7) * 2 + 1) / 8;
@@ -209,6 +213,7 @@ public:
         return mLast;
     }
 
+    // The code that comes closest to the sample. Then goes on as the remote does
     int Write(int sample) {
         const int change = sample - mLast;
         const int code = std::min(std::abs(change) * 4 / mStep, 7) | (change < 0 ? 8 : 0);
@@ -282,6 +287,7 @@ class SpeakerFilter {
 public:
     explicit SpeakerFilter(int rate) : mRate(rate) {}
 
+    // Takes one sample of the game. Adds one to pOut when the slower speed needs it
     void Add(int sample, std::vector<int>* pOut) {
         if (mRate == SOUND_RATE_GAME) {
             pOut->push_back(sample);
@@ -325,6 +331,7 @@ struct Vec2f {
     float y;
 };
 
+// The scalar product. 1 for the same direction, if both have the length 1
 float Dot2(Vec2f a, Vec2f b) {
     return a.x * b.x + a.y * b.y;
 }
@@ -408,14 +415,18 @@ private:
     static constexpr float DISTANCE_MAX = 4.0f;
     static constexpr int STEADY_MIN = 100;
 
+    // Whether the camera could see this place
     static bool IsInside(Vec2f dot) {
         return std::abs(dot.x) < 0.95f && std::abs(dot.y) < 0.70f;
     }
 
+    // The camera and the sensor count up and down the other way around
     static Vec2f Rolled(Vec2f direction) {
         return {direction.x, -direction.y};
     }
 
+    // How the remote is rolled and tilted. mHorizon and mVertical follow the sensor slowly, because
+    // a swing is not gravity. mSteady counts how long the roll stays the same
     void UpdateGravity(const float acc[3]) {
         // The less it is like gravity alone, the less it counts
         const auto blend = [](Vec2f* pOld, Vec2f now, float length) {
@@ -442,6 +453,8 @@ private:
         }
     }
 
+    // Looks for both ends of the bar, without knowing where they were. Takes the two dots that are
+    // level, as gravity says. Returns 2, or 0 for nothing
     int FindTwo() {
         float best = 0.9f;
         int found = 0;
@@ -456,6 +469,7 @@ private:
         return found;
     }
 
+    // The same with a known place: the two dots that moved and turned the least
     int FindTwoAgain() {
         float best = 2.0f;
         int found = 0;
@@ -476,6 +490,7 @@ private:
         return found;
     }
 
+    // Calls func for each two dots that could be the bar, from 1 to 4 m away
     template <typename Func> void ForPairs(Func func) {
         for (size_t i = 0; i < mSeen.size(); i++) {
             for (size_t j = i + 1; j < mSeen.size(); j++) {
@@ -489,6 +504,8 @@ private:
         }
     }
 
+    // The camera sees only one end. The other one must then be outside of its view, and that tells
+    // which end this is. Returns -1, or 0 if both could be
     int FindOne() {
         const Vec2f bar = {mLengthFar * mHorizon.x, -mLengthFar * mHorizon.y};
         const Vec2f dot = mSeen[0];
@@ -502,6 +519,7 @@ private:
         return -1;
     }
 
+    // Follows an end that was known before
     int FindOneAgain() {
         float best = 0.1f;
         int end = -1;
@@ -555,14 +573,17 @@ public:
         mThread.join();
     }
 
+    // The name that Windows has for the device
     const std::string& GetPath() const {
         return mPath;
     }
 
+    // Whether it answered and sends reports
     bool IsConnected() const {
         return mConnected;
     }
 
+    // Whether its thread has ended. The object can go then
     bool IsDone() const {
         return mDone;
     }
@@ -572,6 +593,7 @@ public:
         mPlayer = player;
     }
 
+    // Rumble. The next report to the remote has it
     void SetMotor(bool on) {
         mMotor = on;
     }
@@ -598,6 +620,7 @@ public:
         return true;
     }
 
+    // See PortAuroraMuteSpeaker
     void SetMute(bool on) {
         mMute = on;
     }
@@ -630,11 +653,13 @@ public:
         *pLongest = static_cast<double>(mSoundLongest) / MS;
     }
 
+    // Whether samples still wait for the remote
     bool IsPlaying() {
         const std::lock_guard lock(mMutex);
         return !mSounds.empty() || !mSamples.empty();
     }
 
+    // Whether the speaker is on and works
     bool HasSpeaker() const {
         return mSpeaker >= 0 && !mSpeakerFailed;
     }
@@ -766,6 +791,7 @@ public:
     }
 
 private:
+    // Sends a report. The first byte is its kind
     bool Write(std::vector<uint8_t> data) {
         // Every report to the remote switches the motor
         if (mMotorSent) {
@@ -834,6 +860,7 @@ private:
         return false;
     }
 
+    // Writes to the chips in the remote: the speaker, the camera, or the Nunchuk
     bool WriteRegister(uint32_t address, const std::vector<uint8_t>& rValues) {
         std::vector<uint8_t> data(22);
         data[0] = 0x16;
@@ -886,6 +913,7 @@ private:
         mMiiState = MIIS_DONE;
     }
 
+    // Each remote has its own values, in its memory
     bool LoadCalibration() {
         uint8_t values[20] = {};
         Calibration calibration;
@@ -995,10 +1023,13 @@ private:
         return mNextSound == 0 ? 20 : mNextSound <= now ? 0 : static_cast<int>(std::min<uint64_t>((mNextSound - now) / MS, 20));
     }
 
+    // How much earlier than needed a report goes out, in nanoseconds. Bluetooth is not always on
+    // time
     uint64_t GetLead() const {
         return 1000 * MS * SOUND_NUM / mSoundRate * mSoundLead;
     }
 
+    // Does what SetSpeaker and SetMute asked for, and sends the sound reports that are due
     void UpdateSpeaker() {
         const int change = mSpeakerChange;
         if (change != mSpeakerDone) {
@@ -1066,6 +1097,7 @@ private:
         }
     }
 
+    // Sets up the remote. False if there is none behind the device
     bool Start() {
         // An adapter such as the DolphinBar shows four remotes that may not exist.
         // Only a real one answers
@@ -1082,6 +1114,7 @@ private:
         return AnswerStatus() && Wait(mNunchuk ? 0x37 : 0x33, [] { return true; });
     }
 
+    // The thread of the remote
     void Run() {
         mpDevice = SDL_hid_open_path(mPath.c_str());
         if (mpDevice != nullptr) {
@@ -1100,6 +1133,7 @@ private:
         mDone = true;
     }
 
+    // Reads reports until the remote is gone or the program lets go of it
     void Listen() {
         uint64_t asked = SDL_GetTicksNS();
         int lamp = -1;
@@ -1216,12 +1250,14 @@ public:
         mThread.join();
     }
 
+    // Also those that do not answer yet
     std::vector<std::shared_ptr<Remote>> GetRemotes() {
         const std::lock_guard lock(mMutex);
         return mRemotes;
     }
 
 private:
+    // The thread that looks for new remotes and lets go of those that are gone
     void Run() {
         std::unique_lock lock(mMutex);
         while (!mStop) {
@@ -1277,6 +1313,7 @@ std::array<std::shared_ptr<Remote>, REMOTE_MAX> sPlayers;
 // Two programs cannot use one remote
 const wchar_t* const GAME_NAME = L"Local\\WiiSportsNativeGame";
 
+// Whether another program of ours has the remotes
 bool IsGameRunning() {
     const HANDLE game = OpenMutexW(SYNCHRONIZE, FALSE, GAME_NAME);
     if (game != nullptr) {
@@ -1309,6 +1346,7 @@ void AssignPlayers() {
     }
 }
 
+// For the terminal. pText needs room for all names
 const char* GetButtonNames(unsigned int buttons, char* pText) {
     static const struct {
         unsigned int bit;
@@ -1333,6 +1371,7 @@ std::atomic<SDL_FPoint> sClickPlace = SDL_FPoint{};
 std::mutex sReleaseMutex;
 std::optional<SDL_Event> sRelease;
 
+// SDL calls this for each event, before anybody else sees it. False takes the event away
 bool SDLCALL FilterMouse(void*, SDL_Event* pEvent) {
     if ((pEvent->type != SDL_EVENT_MOUSE_BUTTON_DOWN && pEvent->type != SDL_EVENT_MOUSE_BUTTON_UP) ||
         pEvent->button.button != SDL_BUTTON_LEFT) {
@@ -1351,6 +1390,7 @@ bool SDLCALL FilterMouse(void*, SDL_Event* pEvent) {
     return true;
 }
 
+// Sends the release that FilterMouse kept, and hides an arrow that does not move
 void UpdateMouse() {
     static bool filtered = false;
     if (!filtered) {

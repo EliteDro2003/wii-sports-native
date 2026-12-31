@@ -45,6 +45,7 @@ struct Host {
     bool cancelled;
 };
 
+// An interrupt that waits, from PortInterruptPost
 struct Post {
     Post* pNext;
     PortInterruptFunc pFunc;
@@ -86,11 +87,13 @@ u32 sKeeperStack[4]; // Only for the mark at its end
 OSThread* spOutside;
 OSThreadQueue sOutsideQueue;
 
+// An error in the use of the functions. The Wii would hang or crash
 void Fail(const char* pMsg) {
     std::fprintf(stderr, "PortThread: %s\n", pMsg);
     std::abort();
 }
 
+// Lets one thread go on, and then closes again
 HANDLE MakeEvent() {
     HANDLE event = CreateEventW(NULL, FALSE, FALSE, NULL);
     if (event == NULL) {
@@ -166,6 +169,7 @@ void Enqueue(OSThreadQueue* pQueue, OSThread* pThread) {
     (pNext != NULL ? pNext->prev : pQueue->tail) = pThread;
 }
 
+// Takes a thread out of the queue where it waits, if there is one
 void Dequeue(OSThread* pThread) {
     OSThreadQueue* pQueue = pThread->queue;
     if (pQueue == NULL) {
@@ -182,6 +186,7 @@ void Dequeue(OSThread* pThread) {
     pThread->next = NULL;
 }
 
+// The thread can run now, but does not yet. See SelectThread
 void MakeReady(OSThread* pThread) {
     pThread->state = OS_THREAD_STATE_READY;
     if (pThread->suspend <= 0) {
@@ -189,6 +194,7 @@ void MakeReady(OSThread* pThread) {
     }
 }
 
+// The caller then has to call Reschedule
 void WakeAll(OSThreadQueue* pQueue) {
     while (pQueue->head != NULL) {
         OSThread* pThread = pQueue->head;
@@ -231,6 +237,7 @@ void UpdatePriority(OSThread* pThread) {
  * Interrupts
  ******************************************************************************/
 
+// Does nothing if the alarm is not set
 void RemoveAlarm(OSAlarm* pAlarm) {
     // An alarm that was never created can hold anything, so look for it
     OSAlarm* pIt = sAlarms.head;
@@ -247,6 +254,7 @@ void RemoveAlarm(OSAlarm* pAlarm) {
     pIt->next = NULL;
 }
 
+// The list has the next alarm first. Alarms of the same time keep their order
 void InsertAlarm(OSAlarm* pAlarm) {
     OSAlarm* pPrev = sAlarms.tail;
     while (pPrev != NULL && pPrev->fire > pAlarm->fire) {
@@ -271,11 +279,13 @@ void InsertPeriodicAlarm(OSAlarm* pAlarm, OSTime now) {
     InsertAlarm(pAlarm);
 }
 
+// Whether an interrupt or an alarm waits
 bool IsInterruptDue() {
     return sHasPost.load() ||
            (sAlarms.head != NULL && sAlarms.head->fire <= OSGetTime());
 }
 
+// NULL if there is none
 Post* PopPost() {
     AcquireSRWLockExclusive(&sPostLock);
     Post* pPost = spFirstPost;
@@ -290,6 +300,8 @@ Post* PopPost() {
     return pPost;
 }
 
+// First the posted interrupts, then the alarms that are due. No thread of the
+// game runs in the meantime
 void RunInterrupts() {
     const bool enabled = sInterruptsEnabled;
     sInterruptsEnabled = false;
@@ -359,6 +371,7 @@ void WaitForInterrupt() {
  * Scheduler
  ******************************************************************************/
 
+// The thread of Windows for a thread of the game
 Host* FindHost(const OSThread* pThread) {
     for (Host* pIt = spHosts; pIt != NULL; pIt = pIt->pNext) {
         if (pIt->pThread == pThread) {
@@ -369,6 +382,7 @@ Host* FindHost(const OSThread* pThread) {
     return NULL;
 }
 
+// Takes it out of the list. FreeHost then frees it
 void UnlinkHost(Host* pHost) {
     Host** ppIt = &spHosts;
     while (*ppIt != pHost) {
@@ -382,6 +396,8 @@ void FreeHost(Host* pHost) {
     std::free(pHost);
 }
 
+// Stops this thread of Windows until the scheduler chooses it. Does not return
+// if the thread was cancelled
 void WaitForTurn(Host* pSelf) {
     if (WaitForSingleObject(pSelf->event, INFINITE) != WAIT_OBJECT_0) {
         Fail("cannot wait for a turn");
@@ -393,6 +409,7 @@ void WaitForTurn(Host* pSelf) {
     }
 }
 
+// Tells the game about the change too, as the Wii does
 void SetCurrent(OSThread* pThread) {
     if (spSwitchCallback != NULL) {
         spSwitchCallback(spCurrent, pThread);
@@ -456,6 +473,8 @@ void Reschedule() {
     SelectThread();
 }
 
+// Puts the running thread into a queue, and lets another one run. Returns when
+// somebody woke it and it is its turn
 void SleepOn(OSThreadQueue* pQueue) {
     if (sInHandler) {
         Fail("an interrupt cannot wait");
@@ -469,6 +488,7 @@ void SleepOn(OSThreadQueue* pQueue) {
     SelectThread();
 }
 
+// Runs what came while they were off
 void EnableInterrupts() {
     sInterruptsEnabled = true;
     if (!sInHandler && IsInterruptDue()) {
@@ -532,6 +552,8 @@ void ComeBack(void*) {
     WakeAll(&sOutsideQueue);
 }
 
+// The thread that takes the place of one that waits in PortInterruptWait. It
+// runs the interrupts, and less important threads stay stopped
 void* KeeperMain(void*) {
     sInterruptsEnabled = false;
     for (;;) {
@@ -550,6 +572,8 @@ void* KeeperMain(void*) {
     }
 }
 
+// Each thread of Windows starts here, waits for its first turn, and then runs
+// the function of the game
 unsigned __stdcall ThreadMain(void* pArg) {
     Host* pSelf = static_cast<Host*>(pArg);
     tpSelf = pSelf;
@@ -632,6 +656,7 @@ void PortInterruptWait(PortInterruptFunc pFunc, void* pArg) {
  * OSInterrupt
  ******************************************************************************/
 
+// Interrupts run only inside of these functions, so this is just a flag
 BOOL OSDisableInterrupts(void) {
     Enter();
     const BOOL enabled = sInterruptsEnabled;
@@ -681,6 +706,7 @@ BOOL OSIsThreadTerminated(OSThread* thread) {
            thread->state == OS_THREAD_STATE_MORIBUND;
 }
 
+// These two count, and return the number before the call
 s32 OSDisableScheduler(void) {
     Lock lock;
     return sSchedulerLock++;
@@ -691,6 +717,8 @@ s32 OSEnableScheduler(void) {
     return sSchedulerLock--;
 }
 
+// Lets threads with the same priority run. Interrupts come here too, so a loop
+// that waits for one has to call this
 void OSYieldThread(void) {
     Lock lock;
     if (sInHandler || sSchedulerLock > 0) {
@@ -743,6 +771,7 @@ BOOL OSCreateThread(OSThread* thread, OSThreadFunc func, void* funcArg,
     return TRUE;
 }
 
+// The thread of Windows ends the next time it would get its turn
 void OSCancelThread(OSThread* thread) {
     Lock lock;
 
@@ -805,6 +834,7 @@ void OSDetachThread(OSThread* thread) {
     Reschedule();
 }
 
+// A new thread is stopped until this call. Returns the count before it
 s32 OSResumeThread(OSThread* thread) {
     Lock lock;
 
@@ -830,6 +860,7 @@ void OSWakeupThread(OSThreadQueue* queue) {
     Reschedule();
 }
 
+// A small number is more important
 BOOL OSSetThreadPriority(OSThread* thread, s32 prio) {
     Lock lock;
 
@@ -853,6 +884,7 @@ void OSInitMutex(OSMutex* mutex) {
     mutex->lock = 0;
 }
 
+// The owner gets the priority of the most important thread that waits for it
 void OSLockMutex(OSMutex* mutex) {
     Lock lock;
     OSThread* pThread = spCurrent;
@@ -941,6 +973,7 @@ BOOL OSSendMessage(OSMessageQueue* queue, OSMessage mesg, u32 flags) {
     return TRUE;
 }
 
+// Puts the message in front of the others
 BOOL OSJamMessage(OSMessageQueue* queue, OSMessage mesg, u32 flags) {
     Lock lock;
 

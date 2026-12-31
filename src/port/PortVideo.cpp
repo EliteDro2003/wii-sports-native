@@ -28,6 +28,8 @@ const s64 RETRACE_SECONDS = 1001;
 // How many missed retraces run after a long wait. The others only count
 const s64 RETRACE_MAX = 10;
 
+// What VI shows. A change goes through three of these: sSet from the functions,
+// then sFlushed with VIFlush, and sShown with the next retrace
 struct Screen {
     void* pBuffer;
     BOOL black;
@@ -51,6 +53,7 @@ bool sBlackInWindow = true;
 VIRetraceCallback spPreCallback;
 VIRetraceCallback spPostCallback;
 
+// One picture of the TV. The threads that wait in VIWaitForRetrace go on
 void Retrace() {
     sRetraceCount++;
 
@@ -71,6 +74,8 @@ void Retrace() {
 
 void OnAlarm(OSAlarm*, OSContext*);
 
+// Counts from the start and not from the last alarm, so that errors do not add
+// up
 void SetNextAlarm(OSTime now) {
     const s64 perStep = static_cast<s64>(OS_TIME_SPEED) * RETRACE_SECONDS;
     const OSTime next =
@@ -78,6 +83,7 @@ void SetNextAlarm(OSTime now) {
     OSSetAlarm(&sAlarm, next > now ? next - now : 1, OnAlarm);
 }
 
+// Makes the retraces that are due. After a long stop most of them only count
 void OnAlarm(OSAlarm*, OSContext*) {
     const OSTime now = OSGetTime();
     const s64 perStep = static_cast<s64>(OS_TIME_SPEED) * RETRACE_SECONDS;
@@ -95,6 +101,8 @@ void OnAlarm(OSAlarm*, OSContext*) {
     SetNextAlarm(now);
 }
 
+// The player closed the window. That is the power button of the Wii: the game
+// can end by itself
 void Handle(PortAuroraResult result) {
     static bool sAsked;
 
@@ -109,6 +117,7 @@ void Handle(PortAuroraResult result) {
     PortSystemPowerButton();
 }
 
+// These two run in PortInterruptWait, which takes only this kind of function
 void Present(void* pResult) {
     *static_cast<PortAuroraResult*>(pResult) = PortAuroraPresent();
 }
@@ -157,6 +166,7 @@ void AuroraGXCopyDisp(void* dest, u8 clear);
  * Timing
  ******************************************************************************/
 
+// Starts the alarm that takes the place of the TV
 void VIInit(void) {
     if (sStarted) {
         return;
@@ -245,6 +255,8 @@ void VIFlush(void) {
  * settings of the Wii that belong to it
  ******************************************************************************/
 
+// A US console with a progressive picture. The answers fit to the settings in
+// PortSystem.cpp
 VITVFormat VIGetTvFormat(void) {
     return VI_TVFORMAT_NTSC;
 }

@@ -369,6 +369,7 @@ void RPSportsTrainingMenuScene::CalcState() {
                 mState = EState_SlideIn;
                 mTimer = SLIDE_FRAME;
                 mpExplain->SetEvent(mpMenu->GetSelect());
+                // PORT: makes the shaders of the picked sport before all others
                 PortShaderPickSport(sGameInfos[mpMenu->GetSelect()].sport);
             } else if (mpMenu->IsBack()) {
                 mState = EState_Back;

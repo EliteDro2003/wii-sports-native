@@ -39,6 +39,7 @@ template <typename T> f32 TextWriterBase<T>::Printf(const T* pStr, ...) {
 
     std::va_list args;
     va_start(args, pStr);
+    // PORT: the original passes pBuffer, which has nothing in it yet
     f32 width = VPrintf(pStr, args);
     va_end(args);
 

@@ -32,6 +32,7 @@ GROUP_TABLE = ("CREATE TABLE pipeline_groups(type INTEGER NOT NULL, hash INTEGER
 
 
 def open_cache(path):
+    """Only for reading, so that a cache of the player cannot change"""
     return sqlite3.connect("file:" + os.path.abspath(path).replace("\\", "/") + "?mode=ro", uri=True)
 
 

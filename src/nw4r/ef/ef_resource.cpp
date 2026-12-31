@@ -255,6 +255,7 @@ EffectProject* Resource::Add(u8* pData) {
     BlockHeader* pBlockHeader = reinterpret_cast<BlockHeader*>(pPtr);
     pPtr += sizeof(BlockHeader);
 
+    // PORT: the object has pointers, so it is larger than its room in the file
     EffectProject* pEffProject = static_cast<EffectProject*>(
         PortSideDataGet(pPtr, sizeof(EffectProject)));
     pEffProject->pData = reinterpret_cast<ProjectData*>(pPtr);
@@ -388,6 +389,7 @@ TextureProject* Resource::AddTexture(u8* pData) {
     BlockHeader* pBlockHeader = reinterpret_cast<BlockHeader*>(pPtr);
     pPtr += sizeof(BlockHeader);
 
+    // PORT: not in the file either, see Add
     TextureProject* pTexProject = static_cast<TextureProject*>(
         PortSideDataGet(pPtr, sizeof(TextureProject)));
     pTexProject->pData = reinterpret_cast<ProjectData*>(pPtr);

@@ -5,12 +5,15 @@
 
 namespace {
 
+// Turns the offset of a DataRef. The byte before it tells the type, and is no
+// number
 u32 Reference(PortEndian& rFile, u32 reference) {
     return rFile.Word(reference + 0x4);
 }
 
 // Turns a file up to the size in its header
 struct SoundFile : PortEndian {
+    // The header of sequences, banks and wave sounds
     explicit SoundFile(void* pFile)
         : PortEndian(pFile, PortEndian::ReadWord(pFile, 8)) {
         FileHeader();
@@ -18,14 +21,18 @@ struct SoundFile : PortEndian {
     }
 };
 
+// The four letters and the size of a block
 void Block(PortEndian& rFile, u32 block) {
     rFile.Words(block, 2);
 }
 
+// The factors of the decoder and where it starts (AdpcmInfo)
 void Adpcm(PortEndian& rFile, u32 info) {
     rFile.Halves(info, 23);
 }
 
+// One sound of an instrument or an effect. The samples themselves stay as they
+// are, and PortSoundMixer.cpp turns them while it plays
 void Wave(PortEndian& rFile, u32 wave) {
     rFile.Half(wave + 0x4);
     rFile.Words(wave + 0x8, 5);
@@ -80,6 +87,7 @@ void PortEndianSoundArchiveHeader(void* pHeader) {
     header.Words(0x10, 6);
 }
 
+// The names of the sounds, and four trees that find a name
 void PortEndianSoundArchiveNames(void* pBlock, u32 size) {
     if (PortEndian::ReadWord(pBlock, 0) != FOURCC('S', 'Y', 'M', 'B')) {
         return;
@@ -110,6 +118,7 @@ void PortEndianSoundArchiveNames(void* pBlock, u32 size) {
     }
 }
 
+// The tables of sounds, banks, players, files and groups
 void PortEndianSoundArchiveInfo(void* pBlock, u32 size) {
     if (PortEndian::ReadWord(pBlock, 0) != FOURCC('I', 'N', 'F', 'O')) {
         return;
@@ -198,6 +207,8 @@ void PortEndianSequence(void* pFile) {
     file.Word(file.Word(0x10) + 0x8);
 }
 
+// The instruments, with a tree for the ranges of keys and loudness, and their
+// waves
 void PortEndianBank(void* pFile) {
     if (PortEndian::IsTurnedFile(pFile)) {
         return;
@@ -275,6 +286,7 @@ void PortEndianStreamHeader(void* pFile) {
     header.Words(0x10, 6);
 }
 
+// The header block has the tracks and the channels. The rest are samples
 void PortEndianStream(void* pFile) {
     PortEndianStreamHeader(pFile);
 

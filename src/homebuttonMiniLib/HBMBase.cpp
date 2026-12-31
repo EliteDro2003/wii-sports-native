@@ -1257,6 +1257,8 @@ void HomeButton::calc(const HBMControllerData* pController) {
             break;
         }
 
+        // PORT: this is "Return", which only closes the menu. The buttons that the
+        // Wii has here all leave the game
         if (mSelectBtnNum == HBM_SELECT_HOMEBTN) {
             reset_btn();
             calc_fadeoutAnm();

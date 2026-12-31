@@ -17,6 +17,7 @@
 extern "C" {
 #endif
 
+// The bits of a float as a number
 static inline u32 PortPipeBits(f32 x) {
     union {
         f32 f;
@@ -26,6 +27,7 @@ static inline u32 PortPipeBits(f32 x) {
     return bits.u;
 }
 
+// The graphics chip reads the high byte first
 static inline void PortPipePut16(u8* pDst, u32 x) {
     pDst[0] = (u8)(x >> 8);
     pDst[1] = (u8)x;
@@ -38,6 +40,8 @@ static inline void PortPipePut32(u8* pDst, u32 x) {
     pDst[3] = (u8)x;
 }
 
+// One write to the pipe. The name says how many values it has, and how many
+// bits each
 static inline void PortPipe8(u8 x) {
     PortAuroraWrite(&x, sizeof(x));
 }

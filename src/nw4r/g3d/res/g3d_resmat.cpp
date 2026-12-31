@@ -1494,6 +1494,8 @@ void ResMat::Terminate() {
 
 namespace {
 
+// PORT: the texture and palette objects of a material. Those of Aurora are larger
+// than the room in the file
 struct MatObjects {
     ResTexObjData tex;
     ResTlutObjData tlut;

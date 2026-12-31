@@ -7,6 +7,9 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+// The port keeps all its files next to the program: settings, saves, Miis,
+// pictures. The current folder can be any other one.
+
 bool PortPathNextToProgram(wchar_t (&rOut)[PORT_PATH_MAX],
                            const wchar_t* pName) {
     const DWORD length = GetModuleFileNameW(NULL, rOut, PORT_PATH_MAX);

@@ -6,6 +6,8 @@ This page is for a first visit to the code: where things are, how the parts work
 - The `@brief` of a class says what it is and who owns it. Start there. The `@brief` of a function is above its definition. [readability.md](https://github.com/EliteDro2003/wii-sports-decompilation/blob/master/docs/readability.md) has the rules for comments.
 - Many names are guesses, because the original names are not known. A `NOTE:` near the top of the file usually says which ones.
 
+The code of the port itself, in `src/port` and `src/port_aurora`, has its own page: [port_code.md](port_code.md).
+
 Contents: [where to find things](#where-do-i-find-), [layers](#the-layers), [flow](#from-the-start-to-a-match), [parts of a sport](#how-a-sport-is-built), [hidden features](#hidden-features), [names](#names).
 
 ## Where do I find ...?

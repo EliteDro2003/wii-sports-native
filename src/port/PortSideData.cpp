@@ -4,8 +4,12 @@
 #include <cstdlib>
 #include <mutex>
 
+// A hash table with a lock. The key is the address of the place in the game
+// data. It uses malloc and not operator new, see the header.
+
 namespace {
 
+// The memory of one place
 struct Node {
     Node* pNext;
     std::uintptr_t place;
@@ -20,11 +24,13 @@ const u32 PLACE_SHIFT = 2;
 Node* sBuckets[BUCKET_NUM];
 std::mutex sMutex;
 
+// Mixes the bits, because the places in a file often have even distances
 u32 GetBucket(std::uintptr_t place) {
     const u32 key = static_cast<u32>(place >> PLACE_SHIFT);
     return (key ^ (key >> 10) ^ (key >> 20)) % BUCKET_NUM;
 }
 
+// Ends the program. The caller could not go on without the memory
 void Fail(const char* pMsg) {
     std::fprintf(stderr, "PortSideData: %s\n", pMsg);
     std::abort();

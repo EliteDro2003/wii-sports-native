@@ -16,6 +16,13 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+// The folder "miis" of the player, and the Mii database of the game. The game
+// finds its records by the place of a Mii in the database, so a Mii keeps its
+// place while its file is in the folder. A Mii without a file loses it.
+//
+// The database is a file of the Wii (RFL_DB.dat) in the folder "save", in the
+// byte order of the Wii.
+
 namespace {
 
 const wchar_t* const FOLDER = L"miis";
@@ -34,6 +41,7 @@ const int FILE_MAX = 256;
 
 typedef wchar_t PathBuffer[PORT_PATH_MAX];
 
+// Too large for the stack
 struct State {
     RFLiDatabase database;
     bool found[RFL_DATABASE_SIZE]; // whether the folder has the Mii of a place
@@ -41,6 +49,7 @@ struct State {
     u8 file[FILE_SIZE_MAX];
 };
 
+// Names the file that a message is about
 void Report(const wchar_t* pName, const char* pMessage) {
     std::fprintf(stderr, "miis\\%ls: %s\n", pName, pMessage);
 }
@@ -65,6 +74,7 @@ u32 ReadAll(const wchar_t* pPath, void* pOut, u32 max) {
     return done;
 }
 
+// An empty database, as the face library makes it
 void Clear(RFLiDatabase& rDatabase) {
     std::memset(&rDatabase, 0, sizeof(rDatabase));
     rDatabase.identifier = MAGIC_OFFICIAL;
@@ -118,10 +128,12 @@ bool Write(const RFLiDatabase& rDatabase) {
     return written && MoveFileExW(copy, path, MOVEFILE_REPLACE_EXISTING);
 }
 
+// Whether there is a Mii at this place
 bool IsUsed(const RFLiCharData& rMii) {
     return RFLiIsValidID(&rMii.createID);
 }
 
+// The place of a Mii in the database, or -1
 int Find(const RFLiDatabase& rDatabase, const RFLCreateID& rID) {
     for (int i = 0; i < RFL_DATABASE_SIZE; i++) {
         if (std::memcmp(&rDatabase.rawData[i].createID, &rID, sizeof(rID)) == 0) {
@@ -131,6 +143,7 @@ int Find(const RFLiDatabase& rDatabase, const RFLCreateID& rID) {
     return -1;
 }
 
+// The first place without a Mii, or -1
 int FindFree(const RFLiDatabase& rDatabase) {
     for (int i = 0; i < RFL_DATABASE_SIZE; i++) {
         if (!IsUsed(rDatabase.rawData[i])) {
@@ -153,6 +166,8 @@ void MakeID(RFLCreateID& rID, const wchar_t* pName) {
     std::memcpy(&rID, words, sizeof(rID));
 }
 
+// Asks the face library. It would refuse the Mii later, and the game would show
+// none
 bool IsValid(const RFLiCharData& rMii) {
     RFLiCharInfo info;
     RFLiConvertRaw2Info(&rMii, &info);
@@ -242,6 +257,7 @@ bool AddFile(State& rState, const wchar_t* pName) {
     return true;
 }
 
+// For qsort. The order of the files must be the same at each start
 int CompareNames(const void* pLeft, const void* pRight) {
     return _wcsicmp(static_cast<const wchar_t*>(pLeft),
                     static_cast<const wchar_t*>(pRight));
@@ -277,6 +293,8 @@ int ReadNames(State& rState) {
     return num;
 }
 
+// Reads the database and the folder, adds new Miis, removes those without a
+// file, and writes the database if something changed
 void Update(State& rState) {
     const int fileNum = ReadNames(rState);
     if (fileNum < 0) {

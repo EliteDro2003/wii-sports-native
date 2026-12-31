@@ -926,6 +926,8 @@ void RPSportsPlayerData::write(EGG::RamStream& rStrm) {
     rStrm.write_u32(mPlayerFlags);
 
     for (int i = 0; i < RFL_CREATEID_LEN; i++) {
+        // PORT: the ID is two numbers in memory, and the file has the high byte
+        // first
         rStrm.write_u8(mCreateID.data[i ^ 3]);
     }
 

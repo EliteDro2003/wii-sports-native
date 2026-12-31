@@ -72,6 +72,7 @@ void RPSportsPhysicalPreviewScene::Reset() {
     int event = GetEventIndex();
     mpExplainLyt->SetEventNo(mEventNo - 1);
     mpExplainLyt->SetEvent(event);
+    // PORT: makes the shaders of the sport of this test before all others
     PortShaderPickSport(RPSportsStaticMem::instance()->mSport);
 
     mState = EState_Explain;

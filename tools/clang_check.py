@@ -33,10 +33,12 @@ DEFINES = ["_USE_MATH_DEFINES", "VERSION_RSPE01_01", "BUILD_VERSION=1", "PACK_SP
 
 
 def folders(path):
+    """This folder and all below it"""
     return [d.replace("\\", "/") for d, _, _ in os.walk(path)]
 
 
 def flags():
+    """The options of the compiler, without the target"""
     out = ["-x", "c++", "-std=c++14", "-ferror-limit=0", "-fms-extensions", "-Wno-everything"]
     # Clang only warns about these for Windows targets. They break 64-bit code.
     out += ["-Werror=" + w for w in ("pointer-to-int-cast", "void-pointer-to-int-cast",
@@ -49,6 +51,7 @@ def flags():
 
 
 def compile_one(tool, bits, path, args):
+    """Checks one file. Returns the errors as (file, line, message), also those in headers"""
     res = subprocess.run([tool, path, "--checks=-*,misc-unused-alias-decls,clang-diagnostic-*",
                           "--quiet", "--", "--target=" + TARGETS[bits], *args],
                          capture_output=True, text=True, encoding="utf-8", errors="replace")
