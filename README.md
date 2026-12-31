@@ -11,19 +11,21 @@ It is built from the finished [Wii Sports decompilation](https://github.com/Elit
 
 [Download](#download-and-play) · [Screenshots](#screenshots) · [Progress](#progress) · [Build it](#build-it-yourself) · [FAQ](#faq) · [Documentation](#documentation) · [Credits](#credits) · [License](#license)
 
-**Status: playable, in progress.** The first version, v0.1.0, is an early one (a pre-release). The game starts from your disc image, with its menus, music, sounds and save data. All five sports run in all their modes, and so does the fitness test. A real Wii Remote works, and so does its Nunchuk, which Boxing needs. A person has played all five sports with them.
+**Status: version 1.0.0.** The [patch notes](https://github.com/EliteDro2003/wii-sports-native/releases/tag/v1.0.0) say what is new. The game starts from your disc image, with its menus, music, sounds and save data. All five sports run in all their modes, and so does the fitness test. A real Wii Remote works, and so does its Nunchuk, which Boxing needs. A person has played all five sports and all the training games with them. What nobody has confirmed yet is under [Progress](#progress).
 
 ## Download and play
 
 You need 64-bit Windows, of which only Windows 11 was tested, and a disc image of your own copy of Wii Sports, US Revision 1 (`RSPE01`). For the sports you also need a real Wii Remote and Bluetooth, and a Nunchuk for Boxing.
 
-1. Download the ZIP from [the releases](https://github.com/EliteDro2003/wii-sports-native/releases) and unpack all of it into a folder of its own.
+1. Download the ZIP from [the newest release](https://github.com/EliteDro2003/wii-sports-native/releases/latest) and unpack all of it into a folder of its own.
 2. Start `wii-sports-config.exe` and click "Launch". The first time it asks for your disc image.
 3. Hold 1 and 2 on the Wii Remote to pair it, see [Real Wii Remote](docs/wii_remote.md).
 
 The program is not signed, so Windows may warn before the first start. No game files are included.
 
-At the first start, the program prepares its graphics in the background for up to about a minute. Short stops can happen until then.
+At the first start, the program prepares its graphics in the background for up to about a minute. The sport that you pick comes first. Short stops can happen until then.
+
+**Coming from an older version?** Unpack the new one into a new folder, and copy the folders `save` and `miis` and the file `settings.ini` into it from the old one. If your disc image is in the old folder as `game.iso`, move it too.
 
 ### Controls and settings
 

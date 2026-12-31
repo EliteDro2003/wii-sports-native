@@ -46,8 +46,8 @@ LICENSES = {
 README = """Wii Sports PC port for Windows, {version}
 https://github.com/EliteDro2003/wii-sports-native
 
-This is an early version. It contains no game files. You need a disc image of
-your own copy of Wii Sports, US Revision 1 (RSPE01).
+It contains no game files. You need a disc image of your own copy of Wii
+Sports, US Revision 1 (RSPE01).
 
 How to start
 1. Unpack the whole ZIP into a folder of its own, not into "Program Files".
@@ -63,8 +63,9 @@ The sports need the motion of a real Wii Remote, and Boxing also a Nunchuk.
 The menus work with the mouse: left button or Space is A, right button is B.
 
 Your files
-The save data is in the folder "save". Keep it when you change to a newer
-version. If the picture is wrong, delete the folder "cache".
+The save data is in the folder "save", and your own Miis are in "miis". Copy
+both and settings.ini into the folder of a newer version. If the picture is
+wrong, delete the folder "cache".
 
 The first start
 The program prepares its graphics in the background, which takes up to about a
