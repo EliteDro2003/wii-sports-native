@@ -29,7 +29,6 @@ SHADERS = "initial_pipeline_cache.db"
 RUNTIME = ["msvcp140.dll", "msvcp140_atomic_wait.dll", "vcruntime140.dll", "vcruntime140_1.dll"]
 # The texts that are not in licenses/ come with the source of the libraries
 LICENSES = {
-    "aurora": "../../aurora-src/LICENSE",
     "abseil": "abseil-cpp-src/LICENSE",
     "fmt": "fmt-src/LICENSE",
     "freetype": "freetype-src/LICENSE.TXT",
@@ -75,8 +74,9 @@ Something does not work? See docs/wii_remote.md in the repository, or open an
 issue there. Never attach a disc image.
 
 Licenses
-The folder "licenses" has the licenses of the libraries. The Bluetooth headers
-from Android in the program are under Apache-2.0.txt.
+The port's own code is CC0 1.0, see LICENSE.txt. The folder "licenses" has the
+licenses of the libraries. The Bluetooth headers from Android in the program
+are under Apache-2.0.txt.
 
 This is an unofficial fan project. It is not affiliated with or endorsed by
 Nintendo. Wii and Wii Sports are trademarks of Nintendo. There is no warranty.
@@ -116,6 +116,7 @@ def main():
     for file in RUNTIME:
         shutil.copy2(glob.glob(os.path.join(redist, "x64", "Microsoft.VC*.CRT", file))[0], folder)
     shutil.copytree(os.path.join(ROOT, "assets", "credits"), os.path.join(folder, "credits"))
+    shutil.copyfile(os.path.join(ROOT, "LICENSE"), os.path.join(folder, "LICENSE.txt"))
     for file in glob.glob(os.path.join(ROOT, "licenses", "*.txt")):
         shutil.copy2(file, os.path.join(folder, "licenses"))
     for library, path in LICENSES.items():

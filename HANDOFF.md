@@ -104,7 +104,7 @@ The check finds compile errors only. It says nothing about linking or about corr
 ## Known hard parts
 
 - [Aurora](https://github.com/encounter/aurora) (MIT) covers 229 of the 422 SDK names: most of GX, DVD, the Wii Remote (without its speaker), math and the clock. It has no sound, no threads and no Wii save data. The threads are our own. Our GX and DVD headers match its types and parameters. Keep it so, because the linker does not notice a difference. Read [docs/aurora.md](docs/aurora.md) before you use it.
-- [SportsRecomp](https://github.com/Hottuck71/SportsRecomp) already runs the game as a static recompilation. Use it to compare behavior. It is GPL-3.0: take facts, not code, unless the owner chooses the GPL.
+- [SportsRecomp](https://github.com/Hottuck71/SportsRecomp) already runs the game as a static recompilation. Use it to compare behavior. It is GPL-3.0: take facts, not code, because this project is CC0.
 - Two data blocks of the program are not in the repository, because they are game data. The port reads them from `main.dol` on the player's disc (`src/port/PortDisc.cpp`).
 
 ## Machine
@@ -123,6 +123,7 @@ The check finds compile errors only. It says nothing about linking or about corr
 - End every commit message with a `Co-Authored-By` line that names the Claude model used.
 - Commits use the name `EliteDro2003` and an empty email. Both are set in the local git config of this checkout. Keep them, and set them again in a new clone.
 - Ask before you push. The repository is public since 2026-12-26, so everyone sees a push at once.
+- The port's own code is CC0 1.0 (`LICENSE`), chosen on 2026-12-31. Do not add code under the GPL or without a license. The README lists the parts with other terms.
 - Keep the documents about the desktop version only. The owner had other plans removed from them.
 - Keep slow commands short: split them and run the parts at the same time.
 - In the decompilation repository, chat replies are terse by default ("caveman mode"). Ask whether the owner wants that here too.
@@ -139,7 +140,6 @@ The first one is v0.1.0 of 2026-12-27, a pre-release. v1.0.0 of 2026-12-30 is th
 ## Open decisions for the owner
 
 - **Photos in the public repository.** `assets/credits` has the profile photos of 43 GitHub accounts, some with real faces. A push publishes them. The other way is to keep only the names in git and to load the photos while building.
-- **License** for the port's own code. The copied source is CC0, and the headers in `include/revolution/BTE` are Apache 2.0. Using SportsRecomp code would require the GPL.
 - **Install LLVM** or the Clang tools of Visual Studio, or build with MSVC first.
 
 ## Session log
@@ -202,3 +202,4 @@ The first one is v0.1.0 of 2026-12-27, a pre-release. v1.0.0 of 2026-12-30 is th
 - **2026-12-29 (shaders of the picked sport first):** the ZIP gets a starter list of shaders, the picked sport comes first, and up to four threads make them. Measured with an empty cache in Golf and Boxing, with scripts only. v1.0.0 has it. See [docs/findings.md](docs/findings.md#the-shaders-of-the-picked-sport-come-first-2026-12-29).
 - **2026-12-30 (documentation):** every file of the port says at its top what it does, and its functions have comments. Added [docs/port_code.md](docs/port_code.md), and corrected guides that were out of date. No code changed. The README has a new picture of the pairing page. The whole source compiles as 32-bit too, which was checked again.
 - **2026-12-30 (v1.0.0):** the first full release. Compared with v0.1.0, only the shaders of the picked sport first and the starter list are new for a player.
+- **2026-12-31 (license):** the owner chose CC0 1.0 for the port's own code. Added `LICENSE`, the MIT text of Aurora for `tools/aurora.patch`, and a table in the README. The ZIP of v1.0.0 does not have `LICENSE.txt` yet, the next one will.

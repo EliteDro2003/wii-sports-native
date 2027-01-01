@@ -136,5 +136,6 @@ Casts, prototypes with the right types and plain C++ in place of assembly have n
 - Say at the top of a file what it does, and which part of the Wii it stands for.
 - Explain a function in its header if other files use it, and above its code if not. Leave out what the name says already. A function of the SDK needs a comment only if it acts differently here.
 - Say why, not only what. Most of this code looks odd until one knows what the Wii did.
+- The port is [CC0](../LICENSE). Take no code from projects under the GPL, or from ones without a license. Code under MIT or Apache 2.0 is fine if its license goes into `licenses`.
 - Put `PORT:` in front of a comment in the code of the game.
 - After a change in `src/port_aurora` or `tools/aurora.patch`, run `tools/aurora_build.py` before `tools/link_check.py --aurora`.

@@ -27,7 +27,7 @@ Two files that the source includes hold game data, so they are not in the reposi
 
 ## Facts from SportsRecomp
 
-[SportsRecomp](https://github.com/Hottuck71/SportsRecomp) is a static recompilation of the same game. It is GPL-3.0: use facts from it, not code, unless this project accepts the GPL.
+[SportsRecomp](https://github.com/Hottuck71/SportsRecomp) is a static recompilation of the same game. It is GPL-3.0: use facts from it, not code, because this project is CC0.
 
 - The game draws Mii light maps into the frame buffer lines below the 456-line picture, so the buffer must stay 640×528. This port draws them into a buffer of their own.
 - A TEV alpha-read bug in Aurora made Mii bodies black. It was the same here, and `tools/aurora.patch` fixes it. EFB copies need stamps written on the CPU thread.

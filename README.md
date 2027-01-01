@@ -168,7 +168,19 @@ Are you on the list and want to change your entry or be taken out? Open an issue
 
 ## License
 
-The copied code is [CC0](licenses/wii-sports-decompilation-CC0.txt), except the headers in `include/revolution/BTE`, which are under the [Apache License 2.0](licenses/Apache-2.0.txt). The download also has libraries of others. Their licenses are in its folder `licenses`.
+The port's own code, tools and guides are [CC0 1.0](LICENSE): the wii-sports-native contributors give up their rights to them, and anyone may use them for anything, without asking and without naming anyone. There is no warranty. Who sends in a change agrees to the same.
+
+Some parts have other terms:
+
+| Part | License |
+| --- | --- |
+| The code from the decompilation | [CC0 1.0](licenses/wii-sports-decompilation-CC0.txt), given by its authors |
+| Headers in `include/revolution/BTE` | [Apache License 2.0](licenses/Apache-2.0.txt) |
+| The lines of Aurora in `tools/aurora.patch` | [MIT](licenses/aurora.txt). Our changes in it are CC0 |
+| Libraries in the download | Their own, in its folder `licenses` |
+| Profile pictures in `assets/credits` | None. They belong to the people they stand for |
+
+CC0 covers only the rights of the people who wrote this code. It gives nobody rights to the game, its design, its name or its trademarks, which belong to Nintendo.
 
 This repository does not contain any game files. You need your own copy of the game. The screenshots show the game, and what they show belongs to Nintendo.
 
